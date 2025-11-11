@@ -1,0 +1,19 @@
+[tool.black]
+line-length = 99
+target-version = ["py313"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 99
+src = ["."]
+
+[tool.ruff.format]
+preview = true
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "C4", "UP", "N", "ANN", "BLE", "A", "C90", "TCH", "ISC", "PIE", "RUF"]
+ignore = ["ANN101", "ANN102", "E501"]  # E501 = line too long → Black/ruff-format handles it
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "backend"]
+combine-as-imports = true
