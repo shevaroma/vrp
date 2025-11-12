@@ -49,7 +49,7 @@ __DISTANCE_BLOCK__
 
 __BLOCKS__
 
-    search_params = routing_enums_pb2.DefaultRoutingSearchParameters()
+    search_params = pywrapcp.DefaultRoutingSearchParameters()
     solver_options = cfg.get("solver_options", {})
     strategy_name = str(solver_options.get("first_solution_strategy", "PATH_CHEAPEST_ARC")).upper()
     if hasattr(routing_enums_pb2.FirstSolutionStrategy, strategy_name):

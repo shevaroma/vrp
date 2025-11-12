@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import textwrap
 from collections.abc import Callable, Iterable
 
 from app.models import RoutingConfig
@@ -51,9 +52,12 @@ def _build_block_context(cfg: RoutingConfig) -> BlockContext:
 
 
 def _indent_block(block: str, spaces: int = 4) -> str:
-    indent = " " * spaces
-    lines = block.strip().splitlines()
-    return "\n".join(f"{indent}{line}" if line.strip() else indent for line in lines)
+    """Normalize snippet indentation before shifting it into the template."""
+    if not block or not block.strip():
+        return ""
+
+    dedented = textwrap.dedent(block).strip("\n")
+    return textwrap.indent(dedented, " " * spaces)
 
 
 def _filter_blocks(blocks: Iterable[str]) -> list[str]:
