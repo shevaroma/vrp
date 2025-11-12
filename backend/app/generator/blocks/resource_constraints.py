@@ -18,12 +18,17 @@ def generate_resource_constraints_block(cfg):
             node = manager.IndexToNode(index)
             return int(usage[node])
 
-        resource_index = routing.RegisterUnaryTransitCallback(resource_callback)
-        routing.AddDimensionWithVehicleCapacity(
-            resource_index,
-            0,
-            [int(c) for c in capacities],
-            True,
-            name,
-        )
+        # Safe dimension creation
+        if routing.HasDimension(name):
+            resource_dim = routing.GetDimensionOrDie(name)
+        else:
+            resource_index = routing.RegisterUnaryTransitCallback(resource_callback)
+            routing.AddDimensionWithVehicleCapacity(
+                resource_index,
+                0,
+                [int(c) for c in capacities],
+                True,
+                name,
+            )
+            resource_dim = routing.GetDimensionOrDie(name)
     """

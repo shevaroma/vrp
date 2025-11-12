@@ -5,9 +5,9 @@ def generate_max_route_distance_block(cfg):
     return f"""
     # Max route distance constraint
     max_route_distance = int({int(limit)})
-    try:
+    if "Distance" in [d for d in routing.GetAllDimensionNames()]:
         distance_dimension = routing.GetDimensionOrDie("Distance")
-    except Exception:
+    else:
         def distance_callback(from_index, to_index):
             from_node = manager.IndexToNode(from_index)
             to_node = manager.IndexToNode(to_index)

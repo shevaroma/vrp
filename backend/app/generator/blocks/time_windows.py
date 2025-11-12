@@ -27,15 +27,19 @@ def generate_time_window_block(cfg):
             service = service_times[from_node]
             return travel + service
 
-        transit_index = routing.RegisterTransitCallback(time_callback)
-        routing.AddDimension(
-            transit_index,
-            0,
-            int(horizon),
-            False,
-            "Time",
-        )
-        time_dimension = routing.GetDimensionOrDie("Time")
+        # Safe dimension creation
+        if routing.HasDimension("Time"):
+            time_dimension = routing.GetDimensionOrDie("Time")
+        else:
+            transit_index = routing.RegisterTransitCallback(time_callback)
+            routing.AddDimension(
+                transit_index,
+                0,
+                int(horizon),
+                False,
+                "Time",
+            )
+            time_dimension = routing.GetDimensionOrDie("Time")
 
         for node_idx, window in enumerate(location_windows):
             if window is None:
