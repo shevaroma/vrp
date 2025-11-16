@@ -12,7 +12,6 @@ from .blocks.max_route_distance import generate_max_route_distance_block
 from .blocks.max_route_time import generate_max_route_time_block
 from .blocks.multi_depot import generate_multi_depot_block
 from .blocks.objectives import generate_objectives_block
-from .blocks.objectives_primary import generate_primary_objective_comment
 from .blocks.penalties import generate_penalties_block
 from .blocks.pickup_delivery import generate_pickup_delivery_block
 from .blocks.resource_constraints import generate_resource_constraints_block
@@ -77,7 +76,6 @@ def build_script(
 
     block_generators: list[Callable[[BlockContext], str]] = [
         generate_multi_depot_block,
-        generate_primary_objective_comment,
         generate_objectives_block,
         generate_penalties_block,
         generate_resource_constraints_block,
