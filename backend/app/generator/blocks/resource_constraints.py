@@ -19,8 +19,8 @@ def generate_resource_constraints_block(cfg):
             return int(usage[node])
 
         # Safe dimension creation
-        if routing.HasDimension(name):
-            resource_dim = routing.GetDimensionOrDie(name)
+        existing_dims = [d for d in routing.GetAllDimensionNames()]
+        if name in existing_dims:
         else:
             resource_index = routing.RegisterUnaryTransitCallback(resource_callback)
             routing.AddDimensionWithVehicleCapacity(

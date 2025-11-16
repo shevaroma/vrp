@@ -18,8 +18,8 @@ class DistanceMetric(str, Enum):
 
 class Location(BaseModel):
     id: int
-    x: float
-    y: float
+    x: float | None = None
+    y: float | None = None
     demand: int | None = 0
     service_time: int | None = 0
     time_window: tuple[int, int] | None = None
@@ -151,6 +151,13 @@ class RoutingConfig(BaseModel):
             matrix = self.distance_matrix
             if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
                 raise ValueError("distance_matrix must be square with size == number of locations")
+        else:
+            # Euclidean (default) requires coordinates (x, y) for each location
+            for idx, loc in enumerate(locs):
+                if getattr(loc, "x", None) is None or getattr(loc, "y", None) is None:
+                    raise ValueError(
+                        f"location at index {idx} (id={getattr(loc, 'id', None)}) missing x/y coordinates required for euclidean distance metric"
+                    )
 
         for vehicle in vehicles:
             if vehicle.start_index is not None and (

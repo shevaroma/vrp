@@ -7,11 +7,10 @@ def generate_max_route_time_block(cfg):
     # Max route time constraint
     max_route_time = int({int(limit)})
 
-    if routing.HasDimension("Time"):
-        # If a Time dimension already exists (e.g. due to time windows), reuse it
+    existing_dims = routing.GetAllDimensionNames()
+    if "Time" in existing_dims:
         time_dimension = routing.GetDimensionOrDie("Time")
     else:
-        # Otherwise, create a new Time dimension based on distance + service time
         def duration_callback(from_index, to_index):
             from_node = manager.IndexToNode(from_index)
             to_node = manager.IndexToNode(to_index)
@@ -29,7 +28,6 @@ def generate_max_route_time_block(cfg):
         )
         time_dimension = routing.GetDimensionOrDie("Time")
 
-    # Apply maximum allowed route time for each vehicle
     for vehicle_id in range(len(vehicles)):
         time_dimension.CumulVar(routing.End(vehicle_id)).SetMax(max_route_time)
     """

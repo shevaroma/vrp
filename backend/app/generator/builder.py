@@ -8,7 +8,6 @@ from app.models import RoutingConfig
 from .base_template import BASE_TEMPLATE
 from .blocks.capacity import generate_capacity_block
 from .blocks.distance import generate_distance_block
-from .blocks.logging import generate_logging_block
 from .blocks.max_route_distance import generate_max_route_distance_block
 from .blocks.max_route_time import generate_max_route_time_block
 from .blocks.multi_depot import generate_multi_depot_block
@@ -77,7 +76,6 @@ def build_script(
     )
 
     block_generators: list[Callable[[BlockContext], str]] = [
-        generate_logging_block,
         generate_multi_depot_block,
         generate_primary_objective_comment,
         generate_objectives_block,

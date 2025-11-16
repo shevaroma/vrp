@@ -2,7 +2,7 @@ def generate_time_window_block(cfg):
     if not cfg.constraints.time_windows:
         return ""
     return """
-    # Time windows
+    # Time windows constraint
     location_windows = []
     service_times = []
     for loc in locations:
@@ -28,7 +28,8 @@ def generate_time_window_block(cfg):
             return travel + service
 
         # Safe dimension creation
-        if routing.HasDimension("Time"):
+        existing_dims = routing.GetAllDimensionNames()
+        if "Time" in existing_dims:
             time_dimension = routing.GetDimensionOrDie("Time")
         else:
             transit_index = routing.RegisterTransitCallback(time_callback)

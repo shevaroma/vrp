@@ -4,7 +4,6 @@ def generate_pickup_delivery_block(cfg):
 
     return """
     # Pickups & Deliveries
-    # Expected format in config: pickups_deliveries: [{"pickup": idx, "delivery": idx}, ...]
     _pairs = cfg.get('pickups_deliveries') if isinstance(cfg, dict) else getattr(cfg, 'pickups_deliveries', None)
     if _pairs:
         for pd in _pairs:

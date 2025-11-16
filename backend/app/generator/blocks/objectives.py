@@ -32,5 +32,4 @@ def generate_objectives_block(cfg):
             f"# TODO: Unsupported objective weights {unknown} – extend solver logic if needed."
         )
 
-    # return "\n    ".join(lines)
     return "\n".join(lines)
