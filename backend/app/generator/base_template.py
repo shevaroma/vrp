@@ -9,6 +9,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -16,25 +17,78 @@ from typing import Any, Dict, List
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
 
-def solve_from_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
-    locations = cfg.get("locations") or []
-    vehicles = cfg.get("vehicles") or []
-    if not locations:
-        raise ValueError("Configuration must provide at least one location.")
-    if not vehicles:
-        raise ValueError("Configuration must provide at least one vehicle.")
+def create_data_model(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    \"\"\"Convert raw configuration into a clean data model used by the solver.\"\"\"
+    data: Dict[str, Any] = {}
+    data["locations"] = cfg.get("locations", [])
+    data["vehicles"] = cfg.get("vehicles", [])
+    data["depot_index"] = cfg.get("depot_index", 0)
+    data["distance_metric"] = cfg.get("distance_metric", "euclidean")
 
-    depot_index = cfg.get("depot_index", 0)
+    if data["distance_metric"] == "matrix":
+        data["distance_matrix"] = cfg.get("distance_matrix")
+
+    data["constraints"] = cfg.get("constraints", {})
+    data["solver_options"] = cfg.get("solver_options", {})
+    data["pickups_deliveries"] = cfg.get("pickups_deliveries")
+    data["penalties"] = cfg.get("penalties")
+    data["resources"] = cfg.get("resources")
+    data["objective"] = cfg.get("objective", {})
+
+    # Keep original cfg for blocks that still expect legacy access
+    data["_cfg"] = cfg
+
+    return data
+
+
+def solve_from_data(data: Dict[str, Any]) -> Dict[str, Any]:
+    \"\"\"Solve using a plain data dict (independent of config formatting).\"\"\"
+    locations = data.get("locations") or []
+    vehicles = data.get("vehicles") or []
+    if not locations:
+        raise ValueError("Data must provide at least one location.")
+    if not vehicles:
+        raise ValueError("Data must provide at least one vehicle.")
+
+    depot_index = data.get("depot_index", 0)
     if not isinstance(depot_index, int):
         raise ValueError("depot_index must be an integer.")
     if depot_index < 0 or depot_index >= len(locations):
         raise ValueError("depot_index out of range for provided locations.")
 
-    dist_matrix = None
-__DISTANCE_BLOCK__
+    metric = str(data.get("distance_metric", "euclidean")).lower()
 
-    if dist_matrix is None:
-        raise ValueError("Distance matrix was not constructed. Check distance_metric settings.")
+    dist_matrix = None
+
+    if metric == "matrix":
+        matrix = data.get("distance_matrix")
+        if not matrix:
+            raise ValueError(
+                "distance_metric=='matrix' but no distance_matrix supplied in the input data."
+            )
+        dist_matrix = matrix
+    else:
+        def _coord(loc: Dict[str, Any], key: str) -> float:
+            value = loc.get(key)
+            return float(value) if value is not None else 0.0
+
+        dist_matrix = [
+            [
+                int(
+                    round(
+                        math.hypot(
+                            _coord(a, "x") - _coord(b, "x"),
+                            _coord(a, "y") - _coord(b, "y"),
+                        )
+                    )
+                )
+                for b in locations
+            ]
+            for a in locations
+        ]
+        # Fall back to zero matrix if coordinates are missing.
+        if not any(loc.get("x") for loc in locations) and not any(loc.get("y") for loc in locations):
+            dist_matrix = [[0 for _ in locations] for _ in locations]
 
     manager = pywrapcp.RoutingIndexManager(len(locations), len(vehicles), depot_index)
     routing = pywrapcp.RoutingModel(manager)
@@ -50,7 +104,7 @@ __DISTANCE_BLOCK__
 __BLOCKS__
 
     search_params = pywrapcp.DefaultRoutingSearchParameters()
-    solver_options = cfg.get("solver_options", {})
+    solver_options = data.get("solver_options", {})
     strategy_name = str(solver_options.get("first_solution_strategy", "PATH_CHEAPEST_ARC")).upper()
     if hasattr(routing_enums_pb2.FirstSolutionStrategy, strategy_name):
         search_params.first_solution_strategy = getattr(
@@ -96,6 +150,12 @@ __BLOCKS__
         "total_distance": total_distance,
         "routes": routes,
     }
+
+
+def solve_from_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    \"\"\"Compatibility wrapper: config → data → solver.\"\"\"
+    data = create_data_model(cfg)
+    return solve_from_data(data)
 
 
 def main() -> None:

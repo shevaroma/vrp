@@ -7,7 +7,6 @@ from app.models import RoutingConfig
 
 from .base_template import BASE_TEMPLATE
 from .blocks.capacity import generate_capacity_block
-from .blocks.distance import generate_distance_block
 from .blocks.max_route_distance import generate_max_route_distance_block
 from .blocks.max_route_time import generate_max_route_time_block
 from .blocks.multi_depot import generate_multi_depot_block
@@ -67,13 +66,6 @@ def build_script(
 ) -> str:
     ctx = _build_block_context(cfg)
 
-    distance_block = generate_distance_block(ctx)
-    distance_section = (
-        _indent_block(distance_block)
-        if distance_block and distance_block.strip()
-        else "    # Distance block not provided."
-    )
-
     block_generators: list[Callable[[BlockContext], str]] = [
         generate_multi_depot_block,
         generate_objectives_block,
@@ -93,11 +85,7 @@ def build_script(
     else:
         body = "    # No optional constraints were generated."
 
-    script = (
-        BASE_TEMPLATE.replace("__ENTRY_FILENAME__", filename)
-        .replace("__DISTANCE_BLOCK__", distance_section)
-        .replace("__BLOCKS__", body)
-    )
+    script = BASE_TEMPLATE.replace("__ENTRY_FILENAME__", filename).replace("__BLOCKS__", body)
 
     if validate:
         compile(script, filename, "exec")
