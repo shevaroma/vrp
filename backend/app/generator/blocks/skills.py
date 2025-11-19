@@ -7,12 +7,12 @@ def generate_skills_block(cfg):
 
     return """
 # Skills / allowed vehicles constraints
-for loc_idx, loc in enumerate(cfg['locations']):
+for loc_idx, loc in enumerate(data["locations"]):
     required_skills = set(loc.get('skills') or [])
     allowed_ids = set(loc.get('allowed_vehicle_ids') or [])
     permitted = set()
 
-    for v_idx, vehicle in enumerate(cfg['vehicles']):
+    for v_idx, vehicle in enumerate(data["vehicles"]):
         if allowed_ids and v_idx not in allowed_ids:
             continue
         vehicle_skills = set(vehicle.get('skills') or [])
@@ -24,7 +24,7 @@ for loc_idx, loc in enumerate(cfg['locations']):
         if not permitted:
             raise ValueError(f"No vehicles meet skill/allow-list constraints for node {loc_idx}")
         var = routing.VehicleVar(manager.NodeToIndex(loc_idx))
-        for v_idx in range(len(cfg['vehicles'])):
+        for v_idx in range(len(data["vehicles"])):
             if v_idx not in permitted:
                 var.RemoveValue(v_idx)
 """

@@ -4,8 +4,10 @@ import textwrap
 from collections.abc import Callable, Iterable
 
 from app.models import RoutingConfig
+from .utils.use_case_detection import detect_use_case
 
 from .base_template import BASE_TEMPLATE
+from .blocks.pdp_capacity import generate_pdp_capacity_block
 from .blocks.capacity import generate_capacity_block
 from .blocks.max_route_distance import generate_max_route_distance_block
 from .blocks.max_route_time import generate_max_route_time_block
@@ -65,21 +67,33 @@ def build_script(
     cfg: RoutingConfig, filename: str = "generated_vrp.py", validate: bool = True
 ) -> str:
     ctx = _build_block_context(cfg)
+    use_case = detect_use_case(cfg)
 
     block_generators: list[Callable[[BlockContext], str]] = [
         generate_multi_depot_block,
-        generate_objectives_block,
         generate_penalties_block,
         generate_resource_constraints_block,
-        generate_capacity_block,
+    ]
+
+    if use_case == "pdp":
+        block_generators.append(generate_pdp_capacity_block)
+    else:
+        block_generators.append(generate_capacity_block)
+
+    block_generators += [
         generate_time_window_block,
         generate_max_route_time_block,
         generate_max_route_distance_block,
-        generate_skills_block,
-        generate_pickup_delivery_block,
     ]
 
+    block_generators.append(generate_skills_block)
+
+    if use_case == "pdp":
+        block_generators.append(generate_pickup_delivery_block)
+
+    block_generators.append(generate_objectives_block)
     rendered_blocks = _filter_blocks([fn(ctx) for fn in block_generators])
+
     if rendered_blocks:
         body = "\n\n".join(_indent_block(block) for block in rendered_blocks)
     else:

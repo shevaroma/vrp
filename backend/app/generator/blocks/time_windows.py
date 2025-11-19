@@ -19,7 +19,7 @@ if not any(location_windows):
 else:
     horizon = max(w[1] for w in location_windows if w) + max(service_times or [0])
     if horizon <= 0:
-        horizon = 3600 * len(locations)
+        horizon = 3600 * max(1, len(locations))
 
     def time_callback(from_index, to_index):
         from_node = manager.IndexToNode(from_index)
@@ -28,8 +28,8 @@ else:
         service = service_times[from_node]
         return travel + service
 
-    existing_dims = routing.GetAllDimensionNames()
-    if "Time" in existing_dims:
+    dim_names = list(routing.GetAllDimensionNames())
+    if "Time" in dim_names:
         time_dimension = routing.GetDimensionOrDie("Time")
     else:
         transit_index = routing.RegisterTransitCallback(time_callback)
