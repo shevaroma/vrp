@@ -1,110 +1,78 @@
 import ast
 import logging
-import re
-import uuid
 
 from fastapi import APIRouter, HTTPException, Request, status
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ValidationError
+from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
 
 from app.generator.builder import build_script
 from app.models import RoutingConfig
+
+from .service import MAX_CODE_BYTES, new_id, safe_filename
+
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-class GenerateResponse(BaseModel):
-    trace_id: str
-    filename: str
-    code: str
-
-
-_filename_re = re.compile(r"[^A-Za-z0-9_.-]")
-
-
-def _safe_filename(name: str) -> str:
-    if not name:
-        name = "generated_vrp"
-    safe = _filename_re.sub("_", name)
-    if not safe.lower().endswith(".py"):
-        safe += ".py"
-    return safe[:100]
-
-
-MAX_CODE_BYTES = 200_000  # defensive cap (~200 KB)
-
-
-@router.post("/generate", response_model=GenerateResponse, tags=["generator"])
+@router.post(
+    "/generate",
+    tags=["generator"],
+    summary="Generate and download Python script",
+)
 async def generate_template(request: Request):
-    trace_id = uuid.uuid4().hex
-    body = await request.body()
+    op_id = new_id()
+    logger.info("Generate request received", extra={"id": op_id})
+
     try:
-        cfg = RoutingConfig.model_validate_json(body)
+        raw_body = await request.body()
+        cfg = RoutingConfig.model_validate_json(raw_body)
     except ValidationError as exc:
-        logger.info(
-            "RoutingConfig validation failed",
-            extra={"trace_id": trace_id, "errors": exc.errors()},
-        )
+        logger.warning("Invalid configuration", extra={"id": op_id, "errors": exc.errors()})
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"trace_id": trace_id, "errors": exc.errors()},
+            detail={"id": op_id, "errors": exc.errors()},
         )
 
-    logger.info(
-        "Template generation started",
-        extra={"trace_id": trace_id, "config_name": cfg.name},
-    )
+    filename = safe_filename(getattr(cfg, "name", None))
 
     try:
-        filename = _safe_filename(cfg.name)
         code = build_script(cfg, filename=filename)
 
-        if not isinstance(code, str) or not code.strip():
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Generator produced empty code",
-            )
+        if not code or not code.strip():
+            raise ValueError("Generated code is empty")
 
-        if len(code.encode("utf-8")) > MAX_CODE_BYTES:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail="Generated code too large",
-            )
+        code_bytes = code.encode("utf-8")
+        if len(code_bytes) > MAX_CODE_BYTES:
+            raise ValueError(f"Generated code too large: {len(code_bytes)/1024:.1f} KiB")
 
-        try:
-            ast.parse(code)
-        except SyntaxError as se:
-            logger.exception(
-                "Generated code contains syntax error",
-                extra={"trace_id": trace_id},
-            )
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Generated code contains syntax error: {se}",
-            ) from se
+        ast.parse(code)
+
+        def stream():
+            yield code_bytes
+
+        headers = {
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Operation-ID": op_id,
+            "Cache-Control": "no-cache",
+        }
 
         logger.info(
-            "Template generation succeeded",
-            extra={"trace_id": trace_id, "filename": filename, "size": len(code)},
+            "Script generated → download started",
+            extra={"id": op_id, "filename": filename, "size_kb": round(len(code_bytes) / 1024, 2)},
         )
 
-        return JSONResponse(
-            status_code=status.HTTP_200_OK,
-            content={"trace_id": trace_id, "filename": filename, "code": code},
+        return StreamingResponse(
+            stream(),
+            media_type="text/x-python",
+            headers=headers,
         )
 
-    except HTTPException as exc:
-        detail = exc.detail if isinstance(exc.detail, dict) else {"message": exc.detail}
-        detail.setdefault("trace_id", trace_id)
-        logger.warning(
-            "Template generation failed",
-            extra={"trace_id": trace_id, "status": exc.status_code},
-        )
-        raise HTTPException(status_code=exc.status_code, detail=detail) from exc
+    except (ValueError, SyntaxError) as exc:
+        logger.error("Generation failed", exc_info=True, extra={"id": op_id, "error": str(exc)})
+        raise HTTPException(status_code=500, detail={"id": op_id, "error": str(exc)})
     except Exception as exc:
-        logger.exception("Unexpected error generating template", extra={"trace_id": trace_id})
+        logger.exception("Unexpected error", extra={"id": op_id})
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"trace_id": trace_id, "message": str(exc)},
-        ) from exc
+            status_code=500, detail={"id": op_id, "error": "Internal server error"}
+        )
