@@ -78,7 +78,7 @@ else:
         weight = max(1, int(weights["resource_usage"]))
         block = dedent(
             """
-resource_cfg = cfg.get("resources") if isinstance(cfg, dict) else getattr(cfg, "resources", None)
+resource_cfg = data.get("resources") or {}
 if resource_cfg:
     resource_name = resource_cfg.get("name") or "Resource"
     dim_names = list(routing.GetAllDimensionNames())

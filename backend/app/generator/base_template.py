@@ -32,9 +32,6 @@ def create_data_model(cfg: Dict[str, Any]) -> Dict[str, Any]:
     data["resources"] = cfg.get("resources")
     data["objective"] = cfg.get("objective", {})
 
-    # Keep original cfg for blocks that still expect legacy access
-    data["_cfg"] = cfg
-
     return data
 
 
