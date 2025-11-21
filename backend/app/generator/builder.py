@@ -21,8 +21,6 @@ from .blocks.time_windows import generate_time_window_block
 
 
 class BlockContext(dict):
-    """Dictionary with attribute access convenience for generator blocks."""
-
     __slots__ = ()
 
     def __getattr__(self, item):
@@ -51,7 +49,6 @@ def _build_block_context(cfg: RoutingConfig) -> BlockContext:
 
 
 def _indent_block(block: str, spaces: int = 4) -> str:
-    """Normalize snippet indentation before shifting it into the template."""
     if not block or not block.strip():
         return ""
 
@@ -75,11 +72,13 @@ def build_script(
         generate_resource_constraints_block,
     ]
 
+    # capacity vs pdp capacity
     if use_case == "pdp":
         block_generators.append(generate_pdp_capacity_block)
     else:
         block_generators.append(generate_capacity_block)
 
+    # time-based constraints
     block_generators += [
         generate_time_window_block,
         generate_max_route_time_block,

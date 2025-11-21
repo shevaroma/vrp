@@ -1,3 +1,4 @@
+# blocks/time_windows.py
 def generate_time_window_block(cfg):
     if not cfg.constraints.time_windows:
         return ""
@@ -7,12 +8,26 @@ def generate_time_window_block(cfg):
 location_windows = []
 service_times = []
 for loc in locations:
+    base_service = int(loc.get('service_time', 0) or 0)
+
+    # If this location is a depot-like node with extra loading/unloading metadata,
+    # add those to the service time (generator supports both real depots and virtual copies).
+    extra = 0
+    lt = loc.get('loading_time')
+    ut = loc.get('unloading_time')
+    if lt is not None:
+        extra += int(lt)
+    if ut is not None:
+        extra += int(ut)
+
+    total_service = max(0, base_service + extra)
+    service_times.append(total_service)
+
     window = loc.get('time_window')
     if window is None:
         location_windows.append(None)
     else:
         location_windows.append((int(window[0]), int(window[1])))
-    service_times.append(int(loc.get('service_time', 0) or 0))
 
 if not any(location_windows):
     print("Warning: Time windows enabled but no location time_window values provided.")

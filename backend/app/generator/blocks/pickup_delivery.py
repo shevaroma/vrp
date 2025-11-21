@@ -5,6 +5,8 @@ def generate_pickup_delivery_block(cfg):
     return """
 # Pickup & Delivery (PDP) constraints
 _pairs = data.get("pickups_deliveries") or []
+dim_names = list(routing.GetAllDimensionNames())
+time_dimension = routing.GetDimensionOrDie("Time") if "Time" in dim_names else None
 
 for pd in _pairs:
     # Normalize formats
@@ -40,11 +42,8 @@ for pd in _pairs:
         routing.VehicleVar(pickup_index) == routing.VehicleVar(delivery_index)
     )
 
-    # Safely enforce pickup before delivery in the Time dimension (if exists)
-    dim_names = list(routing.GetAllDimensionNames())
-    if "Time" in dim_names:
-        time_dim = routing.GetDimensionOrDie("Time")
+    if time_dimension is not None:
         routing.solver().Add(
-            time_dim.CumulVar(pickup_index) <= time_dim.CumulVar(delivery_index)
+            time_dimension.CumulVar(pickup_index) <= time_dimension.CumulVar(delivery_index)
         )
 """

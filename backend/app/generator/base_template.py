@@ -1,7 +1,5 @@
 BASE_TEMPLATE = """#!/usr/bin/env python3
 \"\"\"
-Auto-generated VRP solver produced by the VRP configurator.
-
 Usage:
     python __ENTRY_FILENAME__ <config.json>
 \"\"\"
@@ -18,7 +16,6 @@ from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
 
 def create_data_model(cfg: Dict[str, Any]) -> Dict[str, Any]:
-    \"\"\"Convert raw configuration into a clean data model used by the solver.\"\"\"
     data: Dict[str, Any] = {}
     data["locations"] = cfg.get("locations", [])
     data["vehicles"] = cfg.get("vehicles", [])
@@ -42,7 +39,6 @@ def create_data_model(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def solve_from_data(data: Dict[str, Any]) -> Dict[str, Any]:
-    \"\"\"Solve using a plain data dict (independent of config formatting).\"\"\"
     locations = data.get("locations") or []
     vehicles = data.get("vehicles") or []
     if not locations:
@@ -86,7 +82,6 @@ def solve_from_data(data: Dict[str, Any]) -> Dict[str, Any]:
             ]
             for a in locations
         ]
-        # Fall back to zero matrix if coordinates are missing.
         if not any(loc.get("x") for loc in locations) and not any(loc.get("y") for loc in locations):
             dist_matrix = [[0 for _ in locations] for _ in locations]
 
@@ -153,7 +148,6 @@ __BLOCKS__
 
 
 def solve_from_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
-    \"\"\"Compatibility wrapper: config → data → solver.\"\"\"
     data = create_data_model(cfg)
     return solve_from_data(data)
 

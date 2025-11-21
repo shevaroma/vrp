@@ -13,77 +13,73 @@ def _as_data(cfg: RoutingConfig | Mapping[str, Any]) -> dict[str, Any]:
 
 def detect_use_case(cfg: RoutingConfig | Mapping[str, Any]) -> Literal["vrp", "pdp"]:
     """
-    VRP is only selected ONLY when:
-      (1) No pickup-delivery pairs
-      (2) Uniform (or absent) service times
-      (3) Exactly one depot
-      (4) All vehicles start/end at the same depot
-      (5) All demands ≥ 0 (pure deliveries, no pickups)
-      (6) No extra zero-demand locations that would act as logical depots
+    Decide whether VRP is safe or fallback to PDP.
+
+    VRP selected only if:
+      - no pickups_deliveries
+      - vehicles start/end at same depot
+      - demands are non-negative
+      - service times are uniform *except* when differences are due to depot loading/unloading metadata
+      - not multiple zero-demand non-depot nodes
     Otherwise -> PDP.
     """
-
     data = _as_data(cfg)
 
-    locations = data.get("locations", [])
+    locations = data.get("locations", []) or []
     pickups_deliveries = data.get("pickups_deliveries") or []
-    vehicles = data.get("vehicles", [])
+    vehicles = data.get("vehicles", []) or []
     depot_index = data.get("depot_index", 0)
 
-    # (1)
+    # (1) PDP if any explicit pickup-delivery pairs
     if pickups_deliveries:
         return "pdp"
 
-    # (2)
-    service_times = [
-        loc.get("service_time") for loc in locations if loc.get("service_time") is not None
-    ]
+    # (2) service time check — allow depot load/unload metadata to diverge
+    base_service_times = []
+    for loc in locations:
+        st = loc.get("service_time")
+        if st is None:
+            continue
+        has_extra = (loc.get("loading_time") is not None) or (
+            loc.get("unloading_time") is not None
+        )
+        if has_extra:
+            # ignore depot-specific extras when deciding VRP vs PDP
+            continue
+        base_service_times.append(float(st))
 
-    if service_times:
-        unique_times = {float(t) for t in service_times}
-        if len(unique_times) > 1:
-            # different service durations -> PDP
-            return "pdp"
+    if base_service_times and len(set(base_service_times)) > 1:
+        return "pdp"
 
-    # (3)
+    # (3) ensure not multiple explicit depot markers
     depot_ids = set()
     for loc in locations:
         if loc.get("is_depot") is True:
             depot_ids.add(loc["id"])
-
-    # Case 1: explicit depot markers
     if len(depot_ids) > 1:
         return "pdp"
 
-    # Case 2: no explicit markers -> assume depot_index is depot
-    # (4) but ensure no vehicles use a different start/end depot
+    # (4) vehicles must start/end at same depot (single depot VRP)
     for v in vehicles:
         start = v.get("start_index", depot_index)
         end = v.get("end_index", depot_index)
         if start != depot_index or end != depot_index:
-            # vehicles start/end in multiple places -> PDP
             return "pdp"
 
-    # (5)
+    # (5) demands: deliveries only (>= 0)
     for loc in locations:
-        demand = loc.get("demand")
-        if demand is None:
+        if "demand" not in loc:
             continue
         try:
-            demand = float(demand)
-        except (ValueError, TypeError):
+            if float(loc["demand"]) < 0:
+                return "pdp"
+        except Exception:
             return "pdp"
 
-        # negative demand (pickup) -> PDP
-        if demand < 0:
-            return "pdp"
-
-    # (6)
+    # (6) multiple zero-demand non-depot nodes -> PDP
     zero_demand_non_depot = [
-        loc for loc in locations if loc.get("demand", 0) == 0 and loc["id"] != depot_index
+        loc for loc in locations if (loc.get("demand", 0) == 0) and (loc.get("id") != depot_index)
     ]
-
-    # multiple zero-demand non-depot points (multi-origin) -> PDP
     if len(zero_demand_non_depot) > 1:
         return "pdp"
 

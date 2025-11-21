@@ -1,5 +1,6 @@
 from enum import Enum
 
+from typing import Optional
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 
@@ -20,11 +21,30 @@ class Location(BaseModel):
     id: int
     x: float | None = None
     y: float | None = None
-    demand: int | None = 0
+    demand: float | int | str | None = 0
     service_time: int | None = 0
     time_window: tuple[int, int] | None = None
     skills: list[str] | None = None
     allowed_vehicle_ids: list[int] | None = None
+    is_depot: bool = False
+    loading_slots: Optional[int] = Field(
+        default=None, description="If > 1, expand this depot into N slot nodes."
+    )
+    loading_time: Optional[float] = Field(
+        default=None, description="Additional loading time at depot (added to service_time)."
+    )
+    unloading_time: Optional[float] = Field(
+        default=None, description="Additional unloading time at depot (added to service_time)."
+    )
+
+    @field_validator("x", "y", mode="before")
+    def validate_coord(cls, v):
+        if v is None:
+            return None
+        try:
+            return float(v)
+        except Exception:
+            raise ValueError(f"Coordinate must be numeric, got {v!r}")
 
     @field_validator("time_window", mode="before")
     def validate_time_window(cls, value):
@@ -36,6 +56,22 @@ class Location(BaseModel):
         if start < 0 or end < 0 or start > end:
             raise ValueError("time_window must be non-negative with start <= end")
         return (start, end)
+
+    @field_validator("loading_slots")
+    def validate_slots(cls, v):
+        if v is None:
+            return v
+        if not isinstance(v, int) or v < 1:
+            raise ValueError("loading_slots must be a positive integer (>= 1).")
+        return v
+
+    @field_validator("loading_time", "unloading_time")
+    def validate_times(cls, v):
+        if v is None:
+            return v
+        if v < 0:
+            raise ValueError("loading_time/unloading_time must be non-negative.")
+        return float(v)
 
 
 class Objective(BaseModel):
@@ -102,6 +138,9 @@ class Vehicle(BaseModel):
     max_route_distance: float | None = None
     max_route_time: int | None = None
     skills: list[str] | None = None
+    loading_priority: Optional[int] = Field(
+        default=0, description="Optional priority for depot queueing (lower = higher priority)."
+    )
 
 
 class RoutingConfig(BaseModel):
