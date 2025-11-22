@@ -56,7 +56,15 @@ if not _depots_to_handle:
 else:
     solver = routing.solver()
     has_interval = hasattr(solver, "FixedDurationVar") or hasattr(solver, "IntervalVar") or hasattr(solver, "AddConstraint")
-    if has_interval:
+    time_dimension = None
+    try:
+        _dim_names = list(routing.GetAllDimensionNames())
+        if "Time" in _dim_names:
+            time_dimension = routing.GetDimensionOrDie("Time")
+    except Exception:
+        time_dimension = None
+
+    if has_interval and time_dimension is not None:
         try:
             _intervals = []
             _interval_demands = []
