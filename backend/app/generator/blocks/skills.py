@@ -1,4 +1,7 @@
-def generate_skills_block(cfg):
+from app.models import RoutingConfig
+
+
+def generate_skills_block(cfg: RoutingConfig) -> str:
     has_location_skills = any(getattr(loc, "skills", None) for loc in cfg.locations)
     has_vehicle_skills = any(getattr(v, "skills", None) for v in cfg.vehicles)
     has_allowed = any(getattr(loc, "allowed_vehicle_ids", None) for loc in cfg.locations)

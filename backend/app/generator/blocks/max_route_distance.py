@@ -1,4 +1,7 @@
-def generate_max_route_distance_block(cfg):
+from app.models import RoutingConfig
+
+
+def generate_max_route_distance_block(cfg: RoutingConfig) -> str:
     limit = cfg.constraints.max_route_distance
     if not limit or limit <= 0:
         return ""
@@ -10,7 +13,7 @@ existing_dims = routing.GetAllDimensionNames()
 if "Distance" in existing_dims:
     distance_dimension = routing.GetDimensionOrDie("Distance")
 else:
-    def distance_callback(from_index, to_index):
+    def distance_callback(from_index: int, to_index: int) -> int:
         from_node = manager.IndexToNode(from_index)
         to_node = manager.IndexToNode(to_index)
         return int(dist_matrix[from_node][to_node])

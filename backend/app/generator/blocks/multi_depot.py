@@ -1,7 +1,7 @@
 from ..utils.use_case_detection import detect_use_case
 
 
-def generate_multi_depot_block(cfg):
+def generate_multi_depot_block(cfg: ResourceWarning) -> str:
     if detect_use_case(cfg) != "vrp":
         return ""
 

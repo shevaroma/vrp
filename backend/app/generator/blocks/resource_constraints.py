@@ -1,4 +1,7 @@
-def generate_resource_constraints_block(cfg):
+from app.models import RoutingConfig
+
+
+def generate_resource_constraints_block(cfg: RoutingConfig) -> str:
     if not cfg.resources:
         return ""
 

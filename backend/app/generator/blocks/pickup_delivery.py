@@ -1,4 +1,7 @@
-def generate_pickup_delivery_block(cfg):
+from app.models import RoutingConfig
+
+
+def generate_pickup_delivery_block(cfg: RoutingConfig) -> str:
     if not getattr(cfg, "pickups_deliveries", None):
         return ""
 

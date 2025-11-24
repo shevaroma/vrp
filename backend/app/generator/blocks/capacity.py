@@ -1,14 +1,15 @@
-demands = []
+from app.models import RoutingConfig
+
 from ..utils.use_case_detection import detect_use_case
 
 
-def generate_capacity_block(cfg):
+def generate_capacity_block(cfg: RoutingConfig) -> str:
     if detect_use_case(cfg) != "vrp":
         return ""
 
     return """
 # Capacity constraints (VRP mode)
-def _coerce_int(value, *, default=0):
+def _coerce_int(value, *, default: int = 0) -> int:
     if value is None:
         return default
     if isinstance(value, bool):
@@ -41,11 +42,9 @@ for loc in locations:
         )
     demands.append(demand_value)
 
-
 def demand_callback(from_index: int) -> int:
     node = manager.IndexToNode(from_index)
     return demands[node]
-
 
 demand_callback_index = routing.RegisterUnaryTransitCallback(demand_callback)
 

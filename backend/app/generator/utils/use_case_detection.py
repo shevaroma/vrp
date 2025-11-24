@@ -1,6 +1,7 @@
-from typing import Any, Literal
-from app.models import RoutingConfig
 from collections.abc import Mapping
+from typing import Any, Literal
+
+from app.models import RoutingConfig
 
 
 def _as_data(cfg: RoutingConfig | Mapping[str, Any]) -> dict[str, Any]:
@@ -73,7 +74,8 @@ def detect_use_case(cfg: RoutingConfig | Mapping[str, Any]) -> Literal["vrp", "p
         try:
             if float(loc["demand"]) < 0:
                 return "pdp"
-        except Exception:
+        except Exception:  # noqa BLE001
+
             return "pdp"
 
     # (6) multiple zero-demand non-depot nodes -> PDP

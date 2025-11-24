@@ -1,7 +1,9 @@
+from app.models import RoutingConfig
+
 from ..utils.use_case_detection import detect_use_case
 
 
-def generate_pdp_capacity_block(cfg):
+def generate_pdp_capacity_block(cfg: RoutingConfig) -> str:
     if detect_use_case(cfg) != "pdp":
         return ""
 
@@ -11,8 +13,7 @@ def generate_pdp_capacity_block(cfg):
 
     return """
 # PDP-specific capacity (signed loads)
-
-def _coerce_int(value, *, default=0):
+def _coerce_int(value, *, default: int = 0) -> int:
     if value is None:
         return default
     if isinstance(value, bool):

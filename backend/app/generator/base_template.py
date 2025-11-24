@@ -1,22 +1,16 @@
-BASE_TEMPLATE = """#!/usr/bin/env python3
-\"\"\"
-Usage:
-    python __ENTRY_FILENAME__ <config.json>
-\"\"\"
-
-from __future__ import annotations
+BASE_TEMPLATE = """from __future__ import annotations
 
 import json
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
 
-def create_data_model(cfg: Dict[str, Any]) -> Dict[str, Any]:
-    data: Dict[str, Any] = {}
+def create_data_model(cfg: dict[str, Any]) -> dict[str, Any]:
+    data: dict[str, Any] = {}
     data["locations"] = cfg.get("locations", [])
     data["vehicles"] = cfg.get("vehicles", [])
     data["depot_index"] = cfg.get("depot_index", 0)
@@ -35,7 +29,7 @@ def create_data_model(cfg: Dict[str, Any]) -> Dict[str, Any]:
     return data
 
 
-def solve_from_data(data: Dict[str, Any]) -> Dict[str, Any]:
+def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     locations = data.get("locations") or []
     vehicles = data.get("vehicles") or []
     if not locations:
@@ -61,7 +55,7 @@ def solve_from_data(data: Dict[str, Any]) -> Dict[str, Any]:
             )
         dist_matrix = matrix
     else:
-        def _coord(loc: Dict[str, Any], key: str) -> float:
+        def _coord(loc: dict[str, Any], key: str) -> float:
             value = loc.get(key)
             return float(value) if value is not None else 0.0
 
@@ -115,7 +109,7 @@ __BLOCKS__
         return {"status": "no_solution"}
 
     total_distance = 0
-    routes: List[Dict[str, Any]] = []
+    routes: list[dict[str, Any]] = []
     for vehicle_id in range(len(vehicles)):
         index = routing.Start(vehicle_id)
         route = []
@@ -144,7 +138,7 @@ __BLOCKS__
     }
 
 
-def solve_from_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
+def solve_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
     data = create_data_model(cfg)
     return solve_from_data(data)
 

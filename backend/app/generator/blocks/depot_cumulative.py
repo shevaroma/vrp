@@ -1,4 +1,7 @@
-def generate_depot_cumulative_block(cfg):
+from app.models import RoutingConfig
+
+
+def generate_depot_cumulative_block(cfg: RoutingConfig) -> str:
     """
     Emit version-tolerant depot queue / loading-slot handling code.
 

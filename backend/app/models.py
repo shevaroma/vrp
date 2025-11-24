@@ -1,6 +1,6 @@
-from enum import Enum
+from enum import StrEnum
+from typing import Any
 
-from typing import Optional
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 
@@ -12,7 +12,7 @@ class Constraints(BaseModel):
     allow_split_deliveries: bool = False  # advanced; generator can warn if enabled
 
 
-class DistanceMetric(str, Enum):
+class DistanceMetric(StrEnum):
     EUCLIDEAN = "euclidean"
     MATRIX = "matrix"
 
@@ -27,27 +27,27 @@ class Location(BaseModel):
     skills: list[str] | None = None
     allowed_vehicle_ids: list[int] | None = None
     is_depot: bool = False
-    loading_slots: Optional[int] = Field(
+    loading_slots: int | None = Field(
         default=None, description="If > 1, expand this depot into N slot nodes."
     )
-    loading_time: Optional[float] = Field(
+    loading_time: float | None = Field(
         default=None, description="Additional loading time at depot (added to service_time)."
     )
-    unloading_time: Optional[float] = Field(
+    unloading_time: float | None = Field(
         default=None, description="Additional unloading time at depot (added to service_time)."
     )
 
     @field_validator("x", "y", mode="before")
-    def validate_coord(cls, v):
-        if v is None:
+    def validate_coord(cls, value: Any) -> float | None:
+        if value is None:
             return None
         try:
-            return float(v)
-        except Exception:
-            raise ValueError(f"Coordinate must be numeric, got {v!r}")
+            return float(value)
+        except ValueError as err:
+            raise ValueError(f"Coordinate must be numeric, got {value!r}") from err
 
     @field_validator("time_window", mode="before")
-    def validate_time_window(cls, value):
+    def validate_time_window(cls, value: Any) -> tuple[int, int] | None:
         if value is None:
             return value
         if not isinstance(value, (list, tuple)) or len(value) != 2:
@@ -58,20 +58,20 @@ class Location(BaseModel):
         return (start, end)
 
     @field_validator("loading_slots")
-    def validate_slots(cls, v):
-        if v is None:
-            return v
-        if not isinstance(v, int) or v < 1:
+    def validate_slots(cls, value: Any) -> int | None:
+        if value is None:
+            return value
+        if not isinstance(value, int) or value < 1:
             raise ValueError("loading_slots must be a positive integer (>= 1).")
-        return v
+        return value
 
     @field_validator("loading_time", "unloading_time")
-    def validate_times(cls, v):
-        if v is None:
-            return v
-        if v < 0:
+    def validate_times(cls, value: Any) -> float | None:
+        if value is None:
+            return value
+        if value < 0:
             raise ValueError("loading_time/unloading_time must be non-negative.")
-        return float(v)
+        return float(value)
 
 
 class Objective(BaseModel):
@@ -79,7 +79,7 @@ class Objective(BaseModel):
     primary: str | None = "distance"
 
     @field_validator("primary")
-    def primary_in_weights(cls, value, info: ValidationInfo):
+    def primary_in_weights(cls, value: Any, info: ValidationInfo) -> str | None:
         weights = None
         if info and hasattr(info, "data"):
             weights = info.data.get("weights")
@@ -100,7 +100,7 @@ class PickupDeliveryPair(BaseModel):
     delivery: int
 
     @field_validator("pickup", "delivery", mode="before")
-    def validate_indices(cls, value):
+    def validate_indices(cls, value: Any) -> int:
         value = int(value)
         if value < 0:
             raise ValueError("pickup and delivery indices must be non-negative")
@@ -113,7 +113,7 @@ class ResourceConstraint(BaseModel):
     name: str | None = "Resource"
 
     @model_validator(mode="after")
-    def check_lengths(self):
+    def check_lengths(self) -> "ResourceConstraint":
         if not self.usage or not self.capacities:
             raise ValueError("usage and capacities cannot be empty")
         if not all(isinstance(x, int) for x in self.usage):
@@ -138,7 +138,7 @@ class Vehicle(BaseModel):
     max_route_distance: float | None = None
     max_route_time: int | None = None
     skills: list[str] | None = None
-    loading_priority: Optional[int] = Field(
+    loading_priority: int | None = Field(
         default=0, description="Optional priority for depot queueing (lower = higher priority)."
     )
 
@@ -165,13 +165,13 @@ class RoutingConfig(BaseModel):
     allow_partial_solution: bool = False
 
     @field_validator("vehicles", mode="before")
-    def vehicles_not_empty(cls, value):
+    def vehicles_not_empty(cls, value: Any) -> Any:
         if not value:
             raise ValueError("At least one vehicle is required")
         return value
 
     @model_validator(mode="after")
-    def validate_consistency(self):
+    def validate_consistency(self) -> "RoutingConfig":
         locs = self.locations or []
         vehicles = self.vehicles or []
         num_locations = len(locs)

@@ -1,4 +1,7 @@
-def generate_penalties_block(cfg):
+from app.models import RoutingConfig
+
+
+def generate_penalties_block(cfg: RoutingConfig) -> str:
     if not cfg.penalties:
         return ""
 

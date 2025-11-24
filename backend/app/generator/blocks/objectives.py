@@ -1,7 +1,9 @@
 from textwrap import dedent
 
+from app.models import RoutingConfig
 
-def generate_objectives_block(cfg):
+
+def generate_objectives_block(cfg: RoutingConfig) -> str:
     objective = getattr(cfg, "objective", None)
     weights = getattr(objective, "weights", {}) or {}
 

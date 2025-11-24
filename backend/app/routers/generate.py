@@ -6,13 +6,14 @@ from pydantic import ValidationError
 
 from app.generator.builder import build_script
 from app.models import RoutingConfig
+
 from .service import MAX_CODE_BYTES, new_id, safe_filename
 
 router = APIRouter()
 
 
 @router.post("/generate", tags=["generator"])
-async def generate_template(request: Request):
+async def generate_template(request: Request) -> StreamingResponse:
     op_id = new_id()
 
     try:
@@ -21,7 +22,7 @@ async def generate_template(request: Request):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"id": op_id, "errors": exc.errors()},
-        )
+        ) from exc
 
     filename = safe_filename(cfg.name)
 
@@ -49,9 +50,9 @@ async def generate_template(request: Request):
         )
 
     except (ValueError, SyntaxError) as exc:
-        raise HTTPException(status_code=500, detail={"id": op_id, "error": str(exc)})
-    except Exception:
+        raise HTTPException(status_code=500, detail={"id": op_id, "error": str(exc)}) from exc
+    except Exception as exc:
         raise HTTPException(
             status_code=500,
             detail={"id": op_id, "error": "Internal server error"},
-        )
+        ) from exc

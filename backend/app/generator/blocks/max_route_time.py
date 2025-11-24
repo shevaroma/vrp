@@ -1,4 +1,7 @@
-def generate_max_route_time_block(cfg):
+from app.models import RoutingConfig
+
+
+def generate_max_route_time_block(cfg: RoutingConfig) -> str:
     limit = cfg.constraints.max_route_time
     if not limit or limit <= 0:
         return ""

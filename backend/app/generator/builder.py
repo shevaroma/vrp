@@ -1,10 +1,7 @@
 from __future__ import annotations
 
 import textwrap
-from collections.abc import Callable, Iterable
-
-from app.models import RoutingConfig
-from .utils.use_case_detection import detect_use_case
+from typing import TYPE_CHECKING
 
 from .base_template import BASE_TEMPLATE
 from .blocks.capacity import generate_capacity_block
@@ -19,22 +16,34 @@ from .blocks.pickup_delivery import generate_pickup_delivery_block
 from .blocks.resource_constraints import generate_resource_constraints_block
 from .blocks.skills import generate_skills_block
 from .blocks.time_windows import generate_time_window_block
+from .utils.use_case_detection import detect_use_case
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from app.models import RoutingConfig
+
+
+type RawValue = dict[str, RawValue] | list[RawValue] | str | int | float | bool | None
+type WrappedValue = (
+    BlockContext | dict[str, WrappedValue] | list[WrappedValue] | str | int | float | bool | None
+)
 
 
 class BlockContext(dict):
     __slots__ = ()
 
-    def __getattr__(self, item):
+    def __getattr__(self, item: str) -> WrappedValue:
         try:
             return self[item]
         except KeyError as exc:
             raise AttributeError(item) from exc
 
-    def __setattr__(self, key, value):
+    def __setattr__(self, key: str, value: WrappedValue) -> None:
         self[key] = value
 
 
-def _wrap(value):
+def _wrap(value: RawValue) -> WrappedValue:
     if isinstance(value, dict):
         return BlockContext({k: _wrap(v) for k, v in value.items()})
     if isinstance(value, list):

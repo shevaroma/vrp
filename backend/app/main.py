@@ -16,5 +16,5 @@ app.include_router(generate.router, prefix="/model", tags=["generator"])
 
 
 @app.get("/", tags=["health"])
-async def root():
+async def root() -> dict:
     return {"status": "working"}

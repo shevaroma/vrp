@@ -1,5 +1,7 @@
-# blocks/time_windows.py
-def generate_time_window_block(cfg):
+from app.models import RoutingConfig
+
+
+def generate_time_window_block(cfg: RoutingConfig) -> str:
     if not cfg.constraints.time_windows:
         return ""
 
@@ -36,7 +38,7 @@ else:
     if horizon <= 0:
         horizon = 3600 * max(1, len(locations))
 
-    def time_callback(from_index, to_index):
+    def time_callback(from_index: int, to_index: int) -> int:
         from_node = manager.IndexToNode(from_index)
         to_node = manager.IndexToNode(to_index)
         travel = int(dist_matrix[from_node][to_node])
