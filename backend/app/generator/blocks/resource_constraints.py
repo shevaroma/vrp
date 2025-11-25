@@ -6,19 +6,23 @@ def generate_resource_constraints_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Resource constraints
-_resources = data.get("resources") or {}
+# Resource constraint
+resource_cfg = data.get("resources") or {}
 
-usage = list(_resources.get('usage') or [])
-capacities = list(_resources.get('capacities') or [])
-name = _resources.get('name') or 'Resource'
+usage = list(resource_cfg.get("usage") or [])
+capacities = list(resource_cfg.get("capacities") or [])
+name = resource_cfg.get("name") or "Resource"
 
 if len(usage) != len(locations):
-    raise ValueError(f"Resource usage length {len(usage)} does not match locations {len(locations)}")
+    raise ValueError(
+        f"Resource usage length {len(usage)} does not match locations {len(locations)}"
+    )
 if len(capacities) != len(vehicles):
-    raise ValueError(f"Resource capacities length {len(capacities)} does not match vehicles {len(vehicles)}")
+    raise ValueError(
+        f"Resource capacities length {len(capacities)} does not match vehicles {len(vehicles)}"
+    )
 
-def resource_callback(index):
+def resource_callback(index: int) -> int:
     node = manager.IndexToNode(index)
     return int(usage[node])
 
@@ -30,7 +34,7 @@ else:
     routing.AddDimensionWithVehicleCapacity(
         resource_index,
         0,
-        [int(c) for c in capacities],
+        [int(cap) for cap in capacities],
         True,
         name,
     )

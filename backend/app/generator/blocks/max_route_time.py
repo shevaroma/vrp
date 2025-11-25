@@ -8,16 +8,16 @@ def generate_max_route_time_block(cfg: RoutingConfig) -> str:
 
     return f"""
 # Max route time constraint
-max_route_time = int({int(limit)})
+max_route_time = {int(limit)}
 existing_dims = routing.GetAllDimensionNames()
 if "Time" in existing_dims:
     time_dimension = routing.GetDimensionOrDie("Time")
 else:
-    def duration_callback(from_index, to_index):
+    def duration_callback(from_index: int, to_index: int) -> int:
         from_node = manager.IndexToNode(from_index)
         to_node = manager.IndexToNode(to_index)
         travel = int(dist_matrix[from_node][to_node])
-        service = int(locations[from_node].get('service_time', 0) or 0)
+        service = int(locations[from_node].get("service_time", 0) or 0)
         return travel + service
 
     duration_index = routing.RegisterTransitCallback(duration_callback)

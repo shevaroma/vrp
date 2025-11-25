@@ -10,15 +10,12 @@ def generate_objectives_block(cfg: RoutingConfig) -> str:
     if not weights:
         return ""
 
-    lines = []
-    lines.append("# Objective functions")
-
-    if "distance" in weights:
-        lines.append("# Distance minimization is implicit via arc cost; distance weight ignored.")
+    distance_note = "distance" in weights
+    segments: list[str] = []
 
     if "vehicles_used" in weights:
         penalty = int(weights["vehicles_used"])
-        lines.append(
+        segments.append(
             f"routing.SetFixedCostOfAllVehicles({penalty})  # penalize each active vehicle"
         )
 
@@ -34,7 +31,7 @@ for vidx, vehicle in enumerate(vehicles):
 """
         ).replace("MULT", str(multiplier))
 
-        lines.append(block)
+        segments.append(block)
 
     if "total_time" in weights:
         weight = max(1, int(weights["total_time"]))
@@ -53,7 +50,7 @@ else:
     )
 """
         ).replace("W", str(weight))
-        lines.append(block)
+        segments.append(block)
 
     if "tardiness" in weights:
         penalty = int(weights["tardiness"])
@@ -74,7 +71,7 @@ else:
     )
 """
         ).replace("PENALTY", str(penalty))
-        lines.append(block)
+        segments.append(block)
 
     if "resource_usage" in weights:
         weight = max(1, int(weights["resource_usage"]))
@@ -94,7 +91,7 @@ if resource_cfg:
         raise ValueError("resource_usage objective requires the resource dimension to be generated.")
 """
         ).replace("W", str(weight))
-        lines.append(block)
+        segments.append(block)
 
     if "minimize_max_route" in weights:
         coeff = max(1, int(weights["minimize_max_route"]))
@@ -111,7 +108,7 @@ else:
     raise ValueError("minimize_max_route objective requires a Time or Distance dimension.")
 """
         ).replace("COEFF", str(coeff))
-        lines.append(block)
+        segments.append(block)
 
     supported = {
         "distance",
@@ -124,6 +121,18 @@ else:
     }
     unknown = [name for name in weights.keys() if name not in supported]
     if unknown:
-        lines.append(f"# Unsupported objectives {unknown}; extend generator to implement them.")
+        segments.append(
+            f"# Unsupported objectives {unknown}; extend generator to implement them."
+        )
 
+    if not segments:
+        return ""
+
+    lines = ["# Objective functions"]
+    if distance_note:
+        lines.append(
+            "# Distance minimization is implicit via arc cost; distance weight ignored."
+        )
+
+    lines.extend(segments)
     return "\n".join(lines)

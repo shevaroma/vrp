@@ -33,7 +33,9 @@ async def generate_template(request: Request) -> StreamingResponse:
 
         code_bytes = code.encode("utf-8")
         if len(code_bytes) > MAX_CODE_BYTES:
-            raise ValueError(f"Generated code too large: {len(code_bytes)/1024:.1f} KiB")
+            raise ValueError(
+                f"Generated code too large: {len(code_bytes) / 1024:.1f} KiB"
+            )
 
         ast.parse(code)
 
@@ -50,8 +52,10 @@ async def generate_template(request: Request) -> StreamingResponse:
         )
 
     except (ValueError, SyntaxError) as exc:
-        raise HTTPException(status_code=500, detail={"id": op_id, "error": str(exc)}) from exc
-    except Exception as exc:
+        raise HTTPException(
+            status_code=500, detail={"id": op_id, "error": str(exc)}
+        ) from exc
+    except RuntimeError as exc:
         raise HTTPException(
             status_code=500,
             detail={"id": op_id, "error": "Internal server error"},

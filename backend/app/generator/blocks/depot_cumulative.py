@@ -40,92 +40,110 @@ def generate_depot_cumulative_block(cfg: RoutingConfig) -> str:
 
     return """
 # Try cumulative modelling first, fall back to slot duplication if unsupported.
-_depots_to_handle = []
+depots_to_handle = []
 for idx, loc in enumerate(locations):
     ls = loc.get("loading_slots")
     lt = loc.get("loading_time")
     ut = loc.get("unloading_time")
     if (ls and int(ls) > 1) or (lt is not None) or (ut is not None):
-        _dep_entry = {
+        dep_entry = {
             "node": idx,
             "slots": int(ls) if ls is not None else 1,
             "loading_time": float(lt) if lt is not None else 0.0,
             "unloading_time": float(ut) if ut is not None else 0.0,
         }
-        _depots_to_handle.append(_dep_entry)
+        depots_to_handle.append(dep_entry)
 
-if not _depots_to_handle:
-    pass
-else:
+if depots_to_handle:
     solver = routing.solver()
-    has_interval = hasattr(solver, "FixedDurationVar") or hasattr(solver, "IntervalVar") or hasattr(solver, "AddConstraint")
+    has_interval = (
+        hasattr(solver, "FixedDurationVar")
+        or hasattr(solver, "IntervalVar")
+        or hasattr(solver, "AddConstraint")
+    )
+    safe_exceptions = (AttributeError, ValueError, RuntimeError)
     time_dimension = None
     try:
-        _dim_names = list(routing.GetAllDimensionNames())
-        if "Time" in _dim_names:
+        dimension_names = list(routing.GetAllDimensionNames())
+        if "Time" in dimension_names:
             time_dimension = routing.GetDimensionOrDie("Time")
-    except Exception:
+    except safe_exceptions:
         time_dimension = None
 
     if has_interval and time_dimension is not None:
         try:
-            _intervals = []
-            _interval_demands = []
-            _interval_capacities = []
-            for dep in _depots_to_handle:
+            intervals = []
+            interval_demands = []
+            for dep in depots_to_handle:
                 node = dep["node"]
                 slots = dep["slots"]
                 # service time base for the node (used when creating intervals)
                 base_service = int(locations[node].get("service_time", 0) or 0)
-                extra = int(dep.get("loading_time", 0.0) or 0.0) + int(dep.get("unloading_time", 0.0) or 0.0)
-                _dur = max(0, base_service + extra)
+                extra = int(dep.get("loading_time", 0.0) or 0.0) + int(
+                    dep.get("unloading_time", 0.0) or 0.0
+                )
+                interval_duration = max(0, base_service + extra)
 
                 for vid in range(len(vehicles)):
                     try:
-                        _idx = manager.NodeToIndex(node)
-                    except Exception:
+                        node_index = manager.NodeToIndex(node)
+                    except safe_exceptions:
                         continue
                     try:
-                        start_var = time_dimension.CumulVar(_idx)
+                        start_var = time_dimension.CumulVar(node_index)
                         if hasattr(solver, "FixedDurationVar"):
-                            iv = solver.FixedDurationVar(start_var, int(_dur), f"dep_iv_{node}_{vid}")
+                            iv = solver.FixedDurationVar(
+                                start_var,
+                                int(interval_duration),
+                                f"dep_iv_{node}_{vid}",
+                            )
                         elif hasattr(solver, "IntervalVar"):
-                            iv = solver.IntervalVar(start_var, start_var, int(_dur), f"dep_iv_{node}_{vid}")
+                            iv = solver.IntervalVar(
+                                start_var,
+                                start_var,
+                                int(interval_duration),
+                                f"dep_iv_{node}_{vid}",
+                            )
                         else:
                             iv = None
-                    except Exception:
+                    except safe_exceptions:
                         iv = None
 
                     if iv is not None:
-                        _intervals.append(iv)
-                        _interval_demands.append(1)
+                        intervals.append(iv)
+                        interval_demands.append(1)
 
-                if _intervals:
+                if intervals:
                     try:
                         if hasattr(solver, "AddCumulative"):
-                            solver.AddCumulative(_intervals, _interval_demands, dep["slots"], f"dep_cum_{node}")
+                            solver.AddCumulative(
+                                intervals,
+                                interval_demands,
+                                dep["slots"],
+                                f"dep_cum_{node}",
+                            )
                         elif hasattr(pywrapcp, "Cumulative"):
-                            solver.AddConstraint(pywrapcp.Cumulative(_intervals, _interval_demands, dep["slots"]))
-                        else:
-                            pass
-                    except Exception:
+                            solver.AddConstraint(
+                                pywrapcp.Cumulative(
+                                    intervals, interval_demands, dep["slots"]
+                                )
+                            )
+                    except safe_exceptions:
                         pass
 
-        except Exception:
+        except safe_exceptions:
             pass
 
     # Fallback slot duplication to enforce loading slots everywhere.
-    _new_nodes = []
-    for dep in _depots_to_handle:
+    for dep in depots_to_handle:
         node = dep["node"]
         slots = dep["slots"]
         if slots <= 1:
             continue
         base_loc = locations[node].copy()
-        for s in range(slots - 1):
+        for _ in range(slots - 1):
             copy_loc = dict(base_loc)
             copy_loc["_virtual_depot_of"] = node
             locations.append(copy_loc)
-            _new_nodes.append(len(locations) - 1)
     # Downstream blocks operate on the updated locations list automatically.
 """

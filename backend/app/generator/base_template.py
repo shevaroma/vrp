@@ -61,19 +61,19 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
 
         dist_matrix = [
             [
-                int(
-                    round(
-                        math.hypot(
-                            _coord(a, "x") - _coord(b, "x"),
-                            _coord(a, "y") - _coord(b, "y"),
-                        )
+                round(
+                    math.hypot(
+                        _coord(a, "x") - _coord(b, "x"),
+                        _coord(a, "y") - _coord(b, "y"),
                     )
                 )
                 for b in locations
             ]
             for a in locations
         ]
-        if not any(loc.get("x") for loc in locations) and not any(loc.get("y") for loc in locations):
+        if not any(loc.get("x") for loc in locations) and not any(
+            loc.get("y") for loc in locations
+        ):
             dist_matrix = [[0 for _ in locations] for _ in locations]
 
     manager = pywrapcp.RoutingIndexManager(len(locations), len(vehicles), depot_index)
@@ -88,10 +88,11 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     routing.SetArcCostEvaluatorOfAllVehicles(transit_callback_index)
 
 __BLOCKS__
-
     search_params = pywrapcp.DefaultRoutingSearchParameters()
     solver_options = data.get("solver_options", {})
-    strategy_name = str(solver_options.get("first_solution_strategy", "PATH_CHEAPEST_ARC")).upper()
+    strategy_name = str(
+        solver_options.get("first_solution_strategy", "PATH_CHEAPEST_ARC")
+    ).upper()
     if hasattr(routing_enums_pb2.FirstSolutionStrategy, strategy_name):
         search_params.first_solution_strategy = getattr(
             routing_enums_pb2.FirstSolutionStrategy, strategy_name

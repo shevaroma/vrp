@@ -4,21 +4,23 @@ from app.models import RoutingConfig
 def generate_skills_block(cfg: RoutingConfig) -> str:
     has_location_skills = any(getattr(loc, "skills", None) for loc in cfg.locations)
     has_vehicle_skills = any(getattr(v, "skills", None) for v in cfg.vehicles)
-    has_allowed = any(getattr(loc, "allowed_vehicle_ids", None) for loc in cfg.locations)
+    has_allowed = any(
+        getattr(loc, "allowed_vehicle_ids", None) for loc in cfg.locations
+    )
     if not (has_location_skills or has_vehicle_skills or has_allowed):
         return ""
 
     return """
-# Skills / allowed vehicles constraints
+# Skills / allowed vehicles constraint
 for loc_idx, loc in enumerate(data["locations"]):
-    required_skills = set(loc.get('skills') or [])
-    allowed_ids = set(loc.get('allowed_vehicle_ids') or [])
+    required_skills = set(loc.get("skills") or [])
+    allowed_ids = set(loc.get("allowed_vehicle_ids") or [])
     permitted = set()
 
     for v_idx, vehicle in enumerate(data["vehicles"]):
         if allowed_ids and v_idx not in allowed_ids:
             continue
-        vehicle_skills = set(vehicle.get('skills') or [])
+        vehicle_skills = set(vehicle.get("skills") or [])
         if required_skills and not required_skills.issubset(vehicle_skills):
             continue
         permitted.add(v_idx)

@@ -8,7 +8,7 @@ def generate_max_route_distance_block(cfg: RoutingConfig) -> str:
 
     return f"""
 # Max route distance constraint
-max_route_distance = int({int(limit)})
+max_route_distance = {int(limit)}
 existing_dims = routing.GetAllDimensionNames()
 if "Distance" in existing_dims:
     distance_dimension = routing.GetDimensionOrDie("Distance")

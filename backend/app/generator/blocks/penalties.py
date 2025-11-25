@@ -7,11 +7,11 @@ def generate_penalties_block(cfg: RoutingConfig) -> str:
 
     return """
 # Penalties / optional visits constraint
-_penalties = data.get("penalties") or []
+penalties_cfg = data.get("penalties") or []
 
-for entry in _penalties:
-    node = entry.get('node')
-    penalty = entry.get('penalty')
+for entry in penalties_cfg:
+    node = entry.get("node")
+    penalty = entry.get("penalty")
     if node is None or penalty is None:
         continue
 

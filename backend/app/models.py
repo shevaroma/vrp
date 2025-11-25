@@ -31,10 +31,12 @@ class Location(BaseModel):
         default=None, description="If > 1, expand this depot into N slot nodes."
     )
     loading_time: float | None = Field(
-        default=None, description="Additional loading time at depot (added to service_time)."
+        default=None,
+        description="Additional loading time at depot (added to service_time).",
     )
     unloading_time: float | None = Field(
-        default=None, description="Additional unloading time at depot (added to service_time)."
+        default=None,
+        description="Additional unloading time at depot (added to service_time).",
     )
 
     @field_validator("x", "y", mode="before")
@@ -139,12 +141,15 @@ class Vehicle(BaseModel):
     max_route_time: int | None = None
     skills: list[str] | None = None
     loading_priority: int | None = Field(
-        default=0, description="Optional priority for depot queueing (lower = higher priority)."
+        default=0,
+        description="Optional priority for depot queueing (lower = higher priority).",
     )
 
 
 class RoutingConfig(BaseModel):
-    name: str = Field(default="generated_vrp", description="Used to name the generated file")
+    name: str = Field(
+        default="generated_vrp", description="Used to name the generated file"
+    )
     description: str | None = None
 
     locations: list[Location]
@@ -186,12 +191,17 @@ class RoutingConfig(BaseModel):
 
         if self.distance_metric == DistanceMetric.MATRIX:
             if self.distance_matrix is None:
-                raise ValueError("distance_metric='matrix' requires distance_matrix data")
+                raise ValueError(
+                    "distance_metric='matrix' requires distance_matrix data"
+                )
             matrix = self.distance_matrix
-            if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
-                raise ValueError("distance_matrix must be square with size == number of locations")
+            if len(matrix) != num_locations or any(
+                len(row) != num_locations for row in matrix
+            ):
+                raise ValueError(
+                    "distance_matrix must be square with size == number of locations"
+                )
         else:
-            # Euclidean (default) requires coordinates (x, y) for each location
             for idx, loc in enumerate(locs):
                 if getattr(loc, "x", None) is None or getattr(loc, "y", None) is None:
                     raise ValueError(
@@ -202,7 +212,9 @@ class RoutingConfig(BaseModel):
             if vehicle.start_index is not None and (
                 vehicle.start_index < 0 or vehicle.start_index >= num_locations
             ):
-                raise ValueError(f"vehicle.start_index {vehicle.start_index} out of range")
+                raise ValueError(
+                    f"vehicle.start_index {vehicle.start_index} out of range"
+                )
             if vehicle.end_index is not None and (
                 vehicle.end_index < 0 or vehicle.end_index >= num_locations
             ):

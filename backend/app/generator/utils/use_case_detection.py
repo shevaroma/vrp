@@ -74,13 +74,14 @@ def detect_use_case(cfg: RoutingConfig | Mapping[str, Any]) -> Literal["vrp", "p
         try:
             if float(loc["demand"]) < 0:
                 return "pdp"
-        except Exception:  # noqa BLE001
-
+        except (TypeError, ValueError):
             return "pdp"
 
     # (6) multiple zero-demand non-depot nodes -> PDP
     zero_demand_non_depot = [
-        loc for loc in locations if (loc.get("demand", 0) == 0) and (loc.get("id") != depot_index)
+        loc
+        for loc in locations
+        if (loc.get("demand", 0) == 0) and (loc.get("id") != depot_index)
     ]
     if len(zero_demand_non_depot) > 1:
         return "pdp"

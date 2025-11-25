@@ -6,12 +6,12 @@ def generate_pickup_delivery_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Pickup & Delivery (PDP) constraints
-_pairs = data.get("pickups_deliveries") or []
+# Pickup & Delivery (PDP) constraint
+pairs = data.get("pickups_deliveries") or []
 dim_names = list(routing.GetAllDimensionNames())
 time_dimension = routing.GetDimensionOrDie("Time") if "Time" in dim_names else None
 
-for pd in _pairs:
+for pd in pairs:
     # Normalize formats
     if isinstance(pd, dict):
         pickup_node = pd.get("pickup")

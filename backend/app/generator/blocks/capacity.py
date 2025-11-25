@@ -8,8 +8,8 @@ def generate_capacity_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Capacity constraints (VRP mode)
-def _coerce_int(value, *, default: int = 0) -> int:
+# Capacity constraint (VRP mode)
+def _coerce_int(value: Any, *, default: int = 0) -> int:
     if value is None:
         return default
     if isinstance(value, bool):
@@ -34,7 +34,7 @@ def _coerce_int(value, *, default: int = 0) -> int:
 
 demands: list[int] = []
 for loc in locations:
-    demand_value = _coerce_int(loc.get('demand'), default=0)
+    demand_value = _coerce_int(loc.get("demand"), default=0)
     if demand_value < 0:
         raise ValueError(
             f"Negative demand detected at location {loc.get('id')}: {demand_value}. "

@@ -13,7 +13,7 @@ def generate_pdp_capacity_block(cfg: RoutingConfig) -> str:
 
     return """
 # PDP-specific capacity (signed loads)
-def _coerce_int(value, *, default: int = 0) -> int:
+def _coerce_int(value: Any, *, default: int = 0) -> int:
     if value is None:
         return default
     if isinstance(value, bool):
