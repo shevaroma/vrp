@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from app.generator.builder import build_script
 from app.models import RoutingConfig
 
-from .service import MAX_CODE_BYTES, new_id, safe_filename
+from .service import MAX_CODE_BYTES, new_id, safe_filename, sanitize_errors
 
 router = APIRouter()
 
@@ -19,9 +19,10 @@ async def generate_template(request: Request) -> StreamingResponse:
     try:
         cfg = RoutingConfig.model_validate_json(await request.body())
     except ValidationError as exc:
+        clean_errors = sanitize_errors(exc.errors())
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"id": op_id, "errors": exc.errors()},
+            detail={"id": op_id, "errors": clean_errors},
         ) from exc
 
     filename = safe_filename(cfg.name)

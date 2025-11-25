@@ -17,3 +17,18 @@ def safe_filename(name: str | None) -> str:
     if not safe.lower().endswith(".py"):
         safe += ".py"
     return safe[:100]
+
+
+def sanitize_errors(errors: list[dict]) -> list[dict]:
+    cleaned = []
+    for err in errors:
+        err = err.copy()
+        ctx = err.get("ctx")
+        if ctx:
+            ctx = ctx.copy()
+            for key, val in ctx.items():
+                if not isinstance(val, (str, int, float, bool, type(None))):
+                    ctx[key] = str(val)
+            err["ctx"] = ctx
+        cleaned.append(err)
+    return cleaned

@@ -140,8 +140,15 @@ __BLOCKS__
 
 
 def solve_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
-    data = create_data_model(cfg)
-    return solve_from_data(data)
+    try:
+        data = create_data_model(cfg)
+        return solve_from_data(data)
+    except (ValueError, KeyError) as e:
+        return {
+            "status": "error",
+            "error_type": e.__class__.__name__,
+            "message": str(e),
+        }
 
 
 def main() -> None:
@@ -157,6 +164,11 @@ def main() -> None:
         cfg = json.load(fh)
 
     result = solve_from_config(cfg)
+    if isinstance(result, dict):
+        for k, v in list(result.items()):
+            if not isinstance(v, (str, int, float, bool, list, dict, type(None))):
+                result[k] = str(v)
+
     json.dump(result, sys.stdout, indent=2)
     print()
 
