@@ -1,0 +1,15 @@
+# frontend (Next.js / TypeScript)
+*.pem
+*.tsbuildinfo
+.DS_Store
+.next/
+.turbo/
+.vercel/
+/build
+next-env.d.ts
+node_modules/
+npm-debug.log*
+out/
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*

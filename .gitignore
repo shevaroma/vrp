@@ -2,37 +2,4 @@
 .DS_Store
 ._*
 
-# VS Code & PyCharm
 .vscode/
-.idea/
-*.iml
-
-# python 
-__pycache__/
-*.py[cod]
-*$py.class
-*.pyo
-*.pyd
-.Python
-*.so
-.venv/
-.ruff_cache/
-
-# build/dist
-build/
-dist/
-*.egg-info/
-.eggs/
-*.egg
-
-# logs
-*.log
-logs/
-
-# environment variables
-.env
-.env.local
-.env.*.local
-
-# temporary folder
-generated/

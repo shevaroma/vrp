@@ -1,0 +1,55 @@
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { DataEditorProps } from "@/types/builder-components";
+
+export function DataEditor({
+  label,
+  description,
+  value,
+  onChange,
+  rows = 11,
+  error,
+  structureExample,
+}: DataEditorProps) {
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-col gap-1">
+        <Label className="text-xs uppercase tracking-wide text-zinc-600">
+          {label}
+        </Label>
+        {description ? (
+          <p className="text-xs text-zinc-500">{description}</p>
+        ) : null}
+      </div>
+      {structureExample ? (
+        <Accordion type="single" collapsible>
+          <AccordionItem value="structure">
+            <AccordionTrigger className="text-xs font-medium uppercase tracking-wide">
+              Structure
+            </AccordionTrigger>
+            <AccordionContent>
+              <pre className="max-h-64 overflow-auto rounded border bg-muted/50 p-3 font-mono text-[11px] leading-snug">
+                {structureExample}
+              </pre>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      ) : null}
+      <Textarea
+        placeholder="Start typing..."
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        rows={rows}
+        spellCheck={false}
+        className="font-mono text-xs"
+      />
+      {error ? <p className="text-xs text-red-600">{error}</p> : null}
+    </div>
+  );
+}

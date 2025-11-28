@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+._*
+
+# python 
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+*.so
+.venv/
+.ruff_cache/
+*.iml
+
+# temporary folder
+generated/
