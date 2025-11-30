@@ -22,7 +22,7 @@ import type {
   Location,
   RoutingConfigPayload,
   Vehicle,
-} from "@/types/builder";
+} from "@/types/builder-models";
 
 export const buildPayload = (
   values: BuilderFormValues,

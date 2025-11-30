@@ -12,10 +12,10 @@ import type {
   BuilderEditors,
   BuilderFormValues,
   EditorKey,
-} from "@/types/builder";
-import type { EditorErrorMap } from "@/types/builder-components";
+  EditorErrorMap,
+} from "@/types/builder-models";
 
-export interface DataBlocksCardProps {
+interface DataBlocksCardProps {
   editors: BuilderEditors;
   editorErrors: EditorErrorMap;
   distanceMetric: BuilderFormValues["distance_metric"];
@@ -33,13 +33,12 @@ export function DataBlocksCard({
       <CardHeader>
         <CardTitle className="text-lg">Data blocks</CardTitle>
         <CardDescription>
-          Paste or fine-tune the raw JSON arrays the backend validates.
+          Paste in structured JSON arrays for backend validation.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <DataEditor
           label="Locations"
-          //   description="Each record requires id, x, y, and optional demand/time window info."
           value={editors.locations}
           onChange={(value) => {
             onEditorChange("locations", value);
@@ -50,7 +49,6 @@ export function DataBlocksCard({
         />
         <DataEditor
           label="Vehicles"
-          //   description="Provide start/end indices, capacities, and optional priorities."
           value={editors.vehicles}
           onChange={(value) => {
             onEditorChange("vehicles", value);
@@ -62,7 +60,6 @@ export function DataBlocksCard({
         {distanceMetric === "matrix" ? (
           <DataEditor
             label="Distance matrix"
-            // description="Square cost matrix indexed by location order."
             value={editors.distanceMatrix}
             onChange={(value) => {
               onEditorChange("distanceMatrix", value);

@@ -7,15 +7,13 @@ import {
 } from "@/components/ui/card";
 import { API_BASE_URL } from "@/lib/utils";
 
-import type { SubmissionState } from "@/types/builder";
-
-export interface BackendConnectionCardProps {
-  submission: SubmissionState;
-}
+import type { SubmissionState } from "@/types/builder-models";
 
 export function BackendConnectionCard({
   submission,
-}: BackendConnectionCardProps) {
+}: {
+  submission: SubmissionState;
+}) {
   return (
     <Card>
       <CardHeader>

@@ -23,13 +23,13 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { STRATEGIES } from "@/lib/builder-constants";
 
-import type { BuilderFormValues } from "@/types/builder";
+import type { BuilderFormValues } from "@/types/builder-models";
 
-export interface SolverObjectiveCardProps {
+export function SolverObjectiveCard({
+  form,
+}: {
   form: UseFormReturn<BuilderFormValues>;
-}
-
-export function SolverObjectiveCard({ form }: SolverObjectiveCardProps) {
+}) {
   return (
     <Card>
       <CardHeader>
@@ -120,7 +120,7 @@ export function SolverObjectiveCard({ form }: SolverObjectiveCardProps) {
               render={({ field }) => (
                 <WeightSlider
                   label="Distance"
-                  value={field.value ?? 0}
+                  value={field.value}
                   max={10}
                   step={0.1}
                   onChange={(next) => {
@@ -136,7 +136,7 @@ export function SolverObjectiveCard({ form }: SolverObjectiveCardProps) {
               render={({ field }) => (
                 <WeightSlider
                   label="Vehicles used"
-                  value={field.value ?? 0}
+                  value={field.value}
                   max={200}
                   step={1}
                   onChange={(next) => {
@@ -152,7 +152,7 @@ export function SolverObjectiveCard({ form }: SolverObjectiveCardProps) {
               render={({ field }) => (
                 <WeightSlider
                   label="Fixed costs"
-                  value={field.value ?? 0}
+                  value={field.value}
                   max={10}
                   step={0.1}
                   onChange={(next) => {

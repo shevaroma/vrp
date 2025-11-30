@@ -22,9 +22,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { OBJECTIVES, DISTANCE_METRICS } from "@/lib/builder-constants";
 
-import type { BuilderFormValues } from "@/types/builder";
+import type { BuilderFormValues } from "@/types/builder-models";
 
-export interface ScenarioBasicsCardProps {
+interface ScenarioBasicsCardProps {
   form: UseFormReturn<BuilderFormValues>;
 }
 

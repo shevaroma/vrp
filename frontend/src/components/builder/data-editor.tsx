@@ -7,7 +7,15 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-import type { DataEditorProps } from "@/types/builder-components";
+interface DataEditorProps {
+  label?: string;
+  description?: string;
+  value: string;
+  onChange: (value: string) => void;
+  rows?: number;
+  error?: string;
+  structureExample?: string;
+}
 
 export function DataEditor({
   label,
@@ -19,9 +27,9 @@ export function DataEditor({
   structureExample,
 }: DataEditorProps) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-1">
       <div className="flex flex-col gap-1">
-        <Label className="text-xs uppercase tracking-wide text-zinc-600">
+        <Label className="text-xs uppercase tracking-wide font-semibold">
           {label}
         </Label>
         {description ? (
@@ -31,7 +39,7 @@ export function DataEditor({
       {structureExample ? (
         <Accordion type="single" collapsible>
           <AccordionItem value="structure">
-            <AccordionTrigger className="text-xs font-medium uppercase tracking-wide">
+            <AccordionTrigger className="text-xs  uppercase tracking-wide text-zinc-600">
               Structure
             </AccordionTrigger>
             <AccordionContent>

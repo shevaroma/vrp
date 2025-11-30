@@ -109,3 +109,10 @@ export interface BuilderStore {
   resetEditors: () => BuilderEditors;
   setSubmission: (submission: SubmissionState) => void;
 }
+
+export type EditorErrorMap = Partial<Record<EditorKey, string>>;
+
+export interface SummaryMetric {
+  label: string;
+  value: number | string;
+}

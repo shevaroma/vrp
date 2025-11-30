@@ -9,9 +9,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-import type { SummaryMetric } from "@/types/builder-components";
+import type { SummaryMetric } from "@/types/builder-models";
 
-export interface RequestPreviewCardProps {
+interface RequestPreviewCardProps {
   metrics: SummaryMetric[];
   previewJson: string;
   error?: string | null;

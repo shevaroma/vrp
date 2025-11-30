@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Download, RefreshCcw } from "lucide-react";
-import * as React from "react";
+import { useMemo, useEffect } from "react";
 import {
   useForm,
   useWatch,
@@ -26,8 +26,12 @@ import { downloadBlob, extractFilename } from "@/lib/download";
 import { API_BASE_URL } from "@/lib/utils";
 import { builderFormSchema } from "@/schemas/builder-form";
 
-import type { BuilderFormValues, EditorKey } from "@/types/builder";
-import type { EditorErrorMap, SummaryMetric } from "@/types/builder-components";
+import type {
+  BuilderFormValues,
+  EditorKey,
+  EditorErrorMap,
+  SummaryMetric,
+} from "@/types/builder-models";
 
 export default function BuilderPage() {
   const editors = useBuilderStore((state) => state.editors);
@@ -36,7 +40,8 @@ export default function BuilderPage() {
   const submission = useBuilderStore((state) => state.submission);
   const setSubmission = useBuilderStore((state) => state.setSubmission);
 
-  const initialValues = React.useMemo(() => cloneFormDefaults(), []);
+  const initialValues = useMemo(() => cloneFormDefaults(), []);
+
   const form = useForm<BuilderFormValues>({
     resolver: zodResolver(builderFormSchema) as Resolver<BuilderFormValues>,
     defaultValues: initialValues,
@@ -48,7 +53,7 @@ export default function BuilderPage() {
     defaultValue: initialValues,
   }) as BuilderFormValues;
 
-  const previewState = React.useMemo(() => {
+  const previewState = useMemo(() => {
     try {
       const payload = buildPayload(watchedValues, editors);
       return {
@@ -65,7 +70,7 @@ export default function BuilderPage() {
     }
   }, [watchedValues, editors]);
 
-  const editorErrors = React.useMemo<EditorErrorMap>(() => {
+  const editorErrors = useMemo<EditorErrorMap>(() => {
     if (!previewState.error) {
       return {};
     }
@@ -80,17 +85,17 @@ export default function BuilderPage() {
     }, {});
   }, [previewState.error]);
 
-  const hasCapacityKeyword = React.useMemo(
+  const hasCapacityKeyword = useMemo(
     () => /capacity/i.test(editors.vehicles),
     [editors.vehicles],
   );
 
-  const hasTimeWindowKeyword = React.useMemo(
+  const hasTimeWindowKeyword = useMemo(
     () => /time_window/i.test(editors.locations),
     [editors.locations],
   );
 
-  React.useEffect(() => {
+  useEffect(() => {
     const current = form.getValues("constraints.capacity");
     if (hasCapacityKeyword && !current) {
       form.setValue("constraints.capacity", true, {
@@ -106,7 +111,7 @@ export default function BuilderPage() {
     }
   }, [form, hasCapacityKeyword]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const current = form.getValues("constraints.time_windows");
     if (hasTimeWindowKeyword && !current) {
       form.setValue("constraints.time_windows", true, {
@@ -122,7 +127,7 @@ export default function BuilderPage() {
     }
   }, [form, hasTimeWindowKeyword]);
 
-  const summaryMetrics = React.useMemo<SummaryMetric[]>(() => {
+  const summaryMetrics = useMemo<SummaryMetric[]>(() => {
     return [
       {
         label: "Locations",
@@ -143,7 +148,7 @@ export default function BuilderPage() {
 
   const isGenerating = submission.status === "loading";
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (typeof window === "undefined") {
       return;
     }

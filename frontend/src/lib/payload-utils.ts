@@ -1,4 +1,4 @@
-import type { BuilderFormValues, Objective } from "@/types/builder";
+import type { BuilderFormValues, Objective } from "@/types/builder-models";
 import type { z } from "zod";
 
 export const parseOptionalJSON = <S extends z.ZodType>(

@@ -1,4 +1,4 @@
-import type { EditorKey } from "@/types/builder";
+import type { EditorKey } from "@/types/builder-models";
 
 export const STRATEGIES = [
   "AUTOMATIC",

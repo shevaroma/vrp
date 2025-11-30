@@ -1,6 +1,4 @@
-import type { FieldErrorProps } from "@/types/builder-components";
-
-export function FieldError({ message }: FieldErrorProps) {
+export function FieldError({ message }: { message?: string }) {
   if (!message) {
     return null;
   }

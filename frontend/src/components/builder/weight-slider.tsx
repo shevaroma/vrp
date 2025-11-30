@@ -1,6 +1,14 @@
 import { Slider } from "@/components/ui/slider";
 
-import type { WeightSliderProps } from "@/types/builder-components";
+interface WeightSliderProps {
+  label: string;
+  value: number | undefined;
+  min?: number;
+  max?: number;
+  step?: number;
+  description?: string;
+  onChange: (next: number) => void;
+}
 
 export function WeightSlider({
   label,
@@ -11,19 +19,21 @@ export function WeightSlider({
   description,
   onChange,
 }: WeightSliderProps) {
+  const numericValue = value ?? 0;
+
   return (
     <div className="space-y-2 rounded-xl border border-border bg-card/40 p-3">
       <div className="flex items-center justify-between text-sm font-medium">
         <span>{label}</span>
         <span className="font-mono text-xs text-muted-foreground">
-          {value.toFixed(1)}
+          {numericValue.toFixed(1)}
         </span>
       </div>
       <Slider
         min={min}
         max={max}
         step={step}
-        value={[value]}
+        value={[numericValue]}
         onValueChange={(vals: number[]) => {
           onChange(vals[0]);
         }}

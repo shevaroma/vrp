@@ -14,9 +14,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
-import type { BuilderFormValues } from "@/types/builder";
+import type { BuilderFormValues } from "@/types/builder-models";
 
-export interface ConstraintsCardProps {
+interface ConstraintsCardProps {
   form: UseFormReturn<BuilderFormValues>;
   autoStates: {
     capacityAvailable: boolean;

@@ -1,4 +1,4 @@
-import * as React from "react";
+import { useState, useEffect } from "react";
 
 import { DataEditor } from "@/components/builder/data-editor";
 import {
@@ -11,10 +11,14 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
 
-import type { BuilderEditors, EditorKey } from "@/types/builder";
-import type { EditorErrorMap } from "@/types/builder-components";
+import type {
+  BuilderEditors,
+  EditorKey,
+  EditorErrorMap,
+} from "@/types/builder-models";
+import type { ReactNode } from "react";
 
-export interface AdvancedConstraintsCardProps {
+interface AdvancedConstraintsCardProps {
   editors: BuilderEditors;
   editorErrors: EditorErrorMap;
   onEditorChange: (key: EditorKey, value: string) => void;
@@ -25,29 +29,29 @@ export function AdvancedConstraintsCard({
   editorErrors,
   onEditorChange,
 }: AdvancedConstraintsCardProps) {
-  const [pickupEnabled, setPickupEnabled] = React.useState(() =>
+  const [pickupEnabled, setPickupEnabled] = useState(() =>
     Boolean(editors.pickupsDeliveries.trim()),
   );
-  const [penaltiesEnabled, setPenaltiesEnabled] = React.useState(() =>
+  const [penaltiesEnabled, setPenaltiesEnabled] = useState(() =>
     Boolean(editors.penalties.trim()),
   );
-  const [resourcesEnabled, setResourcesEnabled] = React.useState(() =>
+  const [resourcesEnabled, setResourcesEnabled] = useState(() =>
     Boolean(editors.resources.trim()),
   );
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (editors.pickupsDeliveries.trim()) {
       setPickupEnabled(true);
     }
   }, [editors.pickupsDeliveries]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (editors.penalties.trim()) {
       setPenaltiesEnabled(true);
     }
   }, [editors.penalties]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (editors.resources.trim()) {
       setResourcesEnabled(true);
     }
@@ -78,8 +82,6 @@ export function AdvancedConstraintsCard({
           }}
         >
           <DataEditor
-            // label="Pickup & delivery JSON"
-            // description="Paste pickup/delivery index pairs."
             value={editors.pickupsDeliveries}
             onChange={(value) => {
               onEditorChange("pickupsDeliveries", value);
@@ -102,8 +104,6 @@ export function AdvancedConstraintsCard({
           }}
         >
           <DataEditor
-            // label=""
-            // description=""
             value={editors.penalties}
             onChange={(value) => {
               onEditorChange("penalties", value);
@@ -126,8 +126,6 @@ export function AdvancedConstraintsCard({
           }}
         >
           <DataEditor
-            // label="Resource constraint JSON"
-            // description="Describe custom resource usage and capacity arrays."
             value={editors.resources}
             onChange={(value) => {
               onEditorChange("resources", value);
@@ -147,7 +145,7 @@ interface ConstraintToggleSectionProps {
   description?: string;
   enabled: boolean;
   onToggle: (checked: boolean) => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 function ConstraintToggleSection({
