@@ -1,18 +1,17 @@
-import type { z } from "zod";
-
 import type { builderFormSchema } from "@/schemas/builder-form";
+import type { z } from "zod";
 
 export type DistanceMetric = "euclidean" | "matrix";
 
-export type Constraints = {
+export interface Constraints {
   capacity: boolean;
   time_windows: boolean;
   max_route_distance: number | null;
   max_route_time: number | null;
   allow_split_deliveries: boolean;
-};
+}
 
-export type Vehicle = {
+export interface Vehicle {
   id: number;
   capacity?: number | null;
   start_index?: number | null;
@@ -22,9 +21,9 @@ export type Vehicle = {
   max_route_time?: number | null;
   skills?: string[] | null;
   loading_priority?: number | null;
-};
+}
 
-export type Location = {
+export interface Location {
   id: number;
   x?: number | null;
   y?: number | null;
@@ -37,36 +36,36 @@ export type Location = {
   loading_slots?: number | null;
   loading_time?: number | null;
   unloading_time?: number | null;
-};
+}
 
-export type PickupDelivery = {
+export interface PickupDelivery {
   pickup: number;
   delivery: number;
-};
+}
 
-export type PenaltyNode = {
+export interface PenaltyNode {
   node: number;
   penalty: number;
-};
+}
 
-export type ResourceConstraint = {
+export interface ResourceConstraint {
   usage: number[];
   capacities: number[];
   name?: string | null;
-};
+}
 
-export type SolverOptions = {
+export interface SolverOptions {
   first_solution_strategy: string;
   time_limit_seconds: number | null;
   log_search: boolean;
-};
+}
 
-export type Objective = {
+export interface Objective {
   primary: string | null;
   weights: Record<string, number>;
-};
+}
 
-export type RoutingConfigPayload = {
+export interface RoutingConfigPayload {
   name: string;
   description?: string | null;
   locations: Location[];
@@ -81,32 +80,32 @@ export type RoutingConfigPayload = {
   penalties?: PenaltyNode[] | null;
   resources?: ResourceConstraint | null;
   allow_partial_solution: boolean;
-};
+}
 
 export type BuilderFormValues = z.infer<typeof builderFormSchema>;
 
-export type BuilderEditors = {
+export interface BuilderEditors {
   locations: string;
   vehicles: string;
   distanceMatrix: string;
   pickupsDeliveries: string;
   penalties: string;
   resources: string;
-};
+}
 
 export type EditorKey = keyof BuilderEditors;
 
-export type SubmissionState = {
+export interface SubmissionState {
   status: "idle" | "loading" | "success" | "error";
   message?: string;
   filename?: string;
   operationId?: string;
-};
+}
 
-export type BuilderStore = {
+export interface BuilderStore {
   editors: BuilderEditors;
   submission: SubmissionState;
   setEditor: (key: EditorKey, value: string) => void;
   resetEditors: () => BuilderEditors;
   setSubmission: (submission: SubmissionState) => void;
-};
+}

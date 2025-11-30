@@ -14,31 +14,30 @@ import {
   resourceSchema,
   vehicleSchema,
 } from "@/schemas/payload";
+
 import type {
   BuilderEditors,
   BuilderFormValues,
   BuilderStore,
   Location,
-  PenaltyNode,
-  PickupDelivery,
-  ResourceConstraint,
   RoutingConfigPayload,
   Vehicle,
 } from "@/types/builder";
 
 export const buildPayload = (
   values: BuilderFormValues,
-  editors: BuilderEditors
+  editors: BuilderEditors,
 ): RoutingConfigPayload => {
   const locations = parseRequiredArray<Location>(
     "locations",
     editors.locations,
-    locationSchema
+    locationSchema,
   );
+
   const vehicles = parseRequiredArray<Vehicle>(
     "vehicles",
     editors.vehicles,
-    vehicleSchema
+    vehicleSchema,
   );
 
   const distance_matrix =
@@ -52,27 +51,28 @@ export const buildPayload = (
             return distanceMatrixSchema.parse(JSON.parse(trimmed));
           } catch (error) {
             throw new Error(
-              `Invalid distance matrix JSON: ${(error as Error).message}`
+              `Invalid distance matrix JSON: ${(error as Error).message}`,
             );
           }
         })()
       : null;
 
-  const pickups_deliveries = parseOptionalJSON<PickupDelivery[]>(
+  const pickups_deliveries = parseOptionalJSON(
     "pickup & delivery pairs",
     editors.pickupsDeliveries,
-    pickupSchema.array()
+    pickupSchema.array(),
   );
 
-  const penalties = parseOptionalJSON<PenaltyNode[]>(
+  const penalties = parseOptionalJSON(
     "penalties",
     editors.penalties,
-    penaltySchema.array()
+    penaltySchema.array(),
   );
-  const resources = parseOptionalJSON<ResourceConstraint>(
+
+  const resources = parseOptionalJSON(
     "resources",
     editors.resources,
-    resourceSchema
+    resourceSchema,
   );
 
   return {
@@ -106,12 +106,15 @@ export const buildPayload = (
 export const useBuilderStore = create<BuilderStore>((set) => ({
   editors: cloneEditorDefaults(),
   submission: { status: "idle" },
-  setEditor: (key, value) =>
-    set((state) => ({ editors: { ...state.editors, [key]: value } })),
+  setEditor: (key, value) => {
+    set((state) => ({ editors: { ...state.editors, [key]: value } }));
+  },
   resetEditors: () => {
     const cloned = cloneEditorDefaults();
     set({ editors: cloned });
     return cloned;
   },
-  setSubmission: (submission) => set({ submission }),
+  setSubmission: (submission) => {
+    set({ submission });
+  },
 }));

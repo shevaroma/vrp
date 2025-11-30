@@ -1,11 +1,11 @@
 export const extractFilename = (
   disposition: string | null,
-  fallback: string
+  fallback: string,
 ) => {
   if (!disposition) {
     return fallback;
   }
-  const match = disposition.match(/filename="?([^";]+)"?/i);
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
   return match?.[1] ?? fallback;
 };
 
@@ -15,5 +15,7 @@ export const downloadBlob = (blob: Blob, filename: string) => {
   anchor.href = href;
   anchor.download = filename;
   anchor.click();
-  setTimeout(() => URL.revokeObjectURL(href), 500);
+  setTimeout(() => {
+    URL.revokeObjectURL(href);
+  }, 500);
 };

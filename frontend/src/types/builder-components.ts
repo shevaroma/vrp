@@ -1,6 +1,6 @@
 import type { EditorKey } from "@/types/builder";
 
-export type DataEditorProps = {
+export interface DataEditorProps {
   label?: string;
   description?: string;
   value: string;
@@ -8,36 +8,42 @@ export type DataEditorProps = {
   rows?: number;
   error?: string;
   structureExample?: string;
-};
+}
 
-export type StructuredListProps = {
+export interface StructuredListProps {
   value: string;
   onChange: (value: string) => void;
   error?: string;
-};
+}
 
-export type PairRow = { pickup: string; delivery: string };
-export type PenaltyRow = { node: string; penalty: string };
+export interface PairRow {
+  pickup: string;
+  delivery: string;
+}
+export interface PenaltyRow {
+  node: string;
+  penalty: string;
+}
 
-export type ResourceFormState = {
+export interface ResourceFormState {
   enabled: boolean;
   name: string;
   usageInput: string;
   capacitiesInput: string;
-};
+}
 
 export type EditorErrorMap = Partial<Record<EditorKey, string>>;
 
-export type SummaryMetric = {
+export interface SummaryMetric {
   label: string;
   value: number | string;
-};
+}
 
-export type FieldErrorProps = {
+export interface FieldErrorProps {
   message?: string;
-};
+}
 
-export type WeightSliderProps = {
+export interface WeightSliderProps {
   label: string;
   value: number;
   min?: number;
@@ -45,9 +51,9 @@ export type WeightSliderProps = {
   step?: number;
   description?: string;
   onChange: (next: number) => void;
-};
+}
 
-export type ResourceFieldErrors = {
+export interface ResourceFieldErrors {
   usage?: string;
   capacities?: string;
-};
+}

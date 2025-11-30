@@ -1,15 +1,16 @@
 "use client";
 
-import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
+import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { parseJSONList } from "@/lib/editor-utils";
+
 import type {
   PenaltyRow,
   StructuredListProps,
 } from "@/types/builder-components";
-import { parseJSONList } from "@/lib/editor-utils";
 
 export function PenaltyBuilder({
   value,
@@ -22,9 +23,9 @@ export function PenaltyBuilder({
         (entry) => ({
           node: String(entry.node),
           penalty: String(entry.penalty),
-        })
+        }),
       ),
-    [value]
+    [value],
   );
 
   const [rows, setRows] = React.useState<PenaltyRow[]>(() => deserialize());
@@ -47,7 +48,7 @@ export function PenaltyBuilder({
         (row) =>
           Number.isFinite(row.node) &&
           Number.isFinite(row.penalty) &&
-          row.penalty > 0
+          row.penalty > 0,
       );
     return clean.length ? JSON.stringify(clean, null, 2) : "";
   }, []);
@@ -62,7 +63,7 @@ export function PenaltyBuilder({
         return next;
       });
     },
-    [onChange, serialize]
+    [onChange, serialize],
   );
 
   return (
@@ -79,9 +80,9 @@ export function PenaltyBuilder({
           size="sm"
           variant="outline"
           className="gap-1"
-          onClick={() =>
-            applyChange((prev) => [...prev, { node: "", penalty: "" }])
-          }
+          onClick={() => {
+            applyChange((prev) => [...prev, { node: "", penalty: "" }]);
+          }}
         >
           <Plus className="h-3.5 w-3.5" /> Add penalty
         </Button>
@@ -92,7 +93,7 @@ export function PenaltyBuilder({
         <div className="space-y-2">
           {rows.map((row, index) => (
             <div
-              key={`penalty-${index}`}
+              key={`penalty-${index.toString()}`}
               className="grid grid-cols-[repeat(2,minmax(0,1fr))_auto] gap-2"
             >
               <Input
@@ -100,22 +101,21 @@ export function PenaltyBuilder({
                 inputMode="numeric"
                 min={0}
                 value={row.node}
-                onChange={(event) =>
+                onChange={(event) => {
                   applyChange((prev) => {
                     const next = [...prev];
                     next[index] = { ...next[index], node: event.target.value };
                     return next;
-                  })
-                }
+                  });
+                }}
                 placeholder="Location index"
-                aria-label={`Penalty node ${index + 1}`}
               />
               <Input
                 type="number"
                 inputMode="numeric"
                 min={1}
                 value={row.penalty}
-                onChange={(event) =>
+                onChange={(event) => {
                   applyChange((prev) => {
                     const next = [...prev];
                     next[index] = {
@@ -123,19 +123,17 @@ export function PenaltyBuilder({
                       penalty: event.target.value,
                     };
                     return next;
-                  })
-                }
+                  });
+                }}
                 placeholder="Penalty cost"
-                aria-label={`Penalty cost ${index + 1}`}
               />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Remove penalty"
-                onClick={() =>
-                  applyChange((prev) => prev.filter((_, idx) => idx !== index))
-                }
+                onClick={() => {
+                  applyChange((prev) => prev.filter((_, idx) => idx !== index));
+                }}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>

@@ -1,12 +1,13 @@
 "use client";
 
-import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
+import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { PairRow, StructuredListProps } from "@/types/builder-components";
 import { parseJSONList } from "@/lib/editor-utils";
+
+import type { PairRow, StructuredListProps } from "@/types/builder-components";
 
 export function PickupDeliveryBuilder({
   value,
@@ -19,9 +20,9 @@ export function PickupDeliveryBuilder({
         (pair) => ({
           pickup: String(pair.pickup),
           delivery: String(pair.delivery),
-        })
+        }),
       ),
-    [value]
+    [value],
   );
 
   const [rows, setRows] = React.useState<PairRow[]>(() => deserialize());
@@ -41,7 +42,7 @@ export function PickupDeliveryBuilder({
         delivery: Number(row.delivery),
       }))
       .filter(
-        (row) => Number.isFinite(row.pickup) && Number.isFinite(row.delivery)
+        (row) => Number.isFinite(row.pickup) && Number.isFinite(row.delivery),
       );
     return clean.length ? JSON.stringify(clean, null, 2) : "";
   }, []);
@@ -56,7 +57,7 @@ export function PickupDeliveryBuilder({
         return next;
       });
     },
-    [onChange, serialize]
+    [onChange, serialize],
   );
 
   return (
@@ -73,9 +74,9 @@ export function PickupDeliveryBuilder({
           size="sm"
           variant="outline"
           className="gap-1"
-          onClick={() =>
-            applyChange((prev) => [...prev, { pickup: "", delivery: "" }])
-          }
+          onClick={() => {
+            applyChange((prev) => [...prev, { pickup: "", delivery: "" }]);
+          }}
         >
           <Plus className="h-3.5 w-3.5" /> Add pair
         </Button>
@@ -88,7 +89,7 @@ export function PickupDeliveryBuilder({
         <div className="space-y-2">
           {rows.map((row, index) => (
             <div
-              key={`pair-${index}`}
+              key={`pair-${index.toString()}`}
               className="grid grid-cols-[repeat(2,minmax(0,1fr))_auto] gap-2"
             >
               <Input
@@ -96,7 +97,7 @@ export function PickupDeliveryBuilder({
                 inputMode="numeric"
                 min={0}
                 value={row.pickup}
-                onChange={(event) =>
+                onChange={(event) => {
                   applyChange((prev) => {
                     const next = [...prev];
                     next[index] = {
@@ -104,17 +105,16 @@ export function PickupDeliveryBuilder({
                       pickup: event.target.value,
                     };
                     return next;
-                  })
-                }
+                  });
+                }}
                 placeholder="Pickup index"
-                aria-label={`Pickup index ${index + 1}`}
               />
               <Input
                 type="number"
                 inputMode="numeric"
                 min={0}
                 value={row.delivery}
-                onChange={(event) =>
+                onChange={(event) => {
                   applyChange((prev) => {
                     const next = [...prev];
                     next[index] = {
@@ -122,19 +122,17 @@ export function PickupDeliveryBuilder({
                       delivery: event.target.value,
                     };
                     return next;
-                  })
-                }
+                  });
+                }}
                 placeholder="Delivery index"
-                aria-label={`Delivery index ${index + 1}`}
               />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Remove pair"
-                onClick={() =>
-                  applyChange((prev) => prev.filter((_, idx) => idx !== index))
-                }
+                onClick={() => {
+                  applyChange((prev) => prev.filter((_, idx) => idx !== index));
+                }}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>

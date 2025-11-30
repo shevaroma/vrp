@@ -6,11 +6,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { API_BASE_URL } from "@/lib/utils";
+
 import type { SubmissionState } from "@/types/builder";
 
-export type BackendConnectionCardProps = {
+export interface BackendConnectionCardProps {
   submission: SubmissionState;
-};
+}
 
 export function BackendConnectionCard({
   submission,

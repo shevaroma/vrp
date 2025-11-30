@@ -1,6 +1,8 @@
 "use client";
 
 import { Controller, type UseFormReturn } from "react-hook-form";
+
+import { FieldError } from "@/components/builder/field-error";
 import {
   Card,
   CardContent,
@@ -10,7 +12,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -18,13 +19,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FieldError } from "@/components/builder/field-error";
+import { Textarea } from "@/components/ui/textarea";
 import { OBJECTIVES, DISTANCE_METRICS } from "@/lib/builder-constants";
+
 import type { BuilderFormValues } from "@/types/builder";
 
-export type ScenarioBasicsCardProps = {
+export interface ScenarioBasicsCardProps {
   form: UseFormReturn<BuilderFormValues>;
-};
+}
 
 export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
   return (
@@ -63,9 +65,9 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
           <Label htmlFor="description">Description</Label>
           <Textarea
             id="description"
-            rows={3}
             placeholder="Short note for the generated script header"
             {...form.register("description")}
+            className="resize-none"
           />
           <FieldError message={form.formState.errors.description?.message} />
         </div>

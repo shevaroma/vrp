@@ -2,6 +2,7 @@
 
 import { Controller, type UseFormReturn } from "react-hook-form";
 
+import { FieldError } from "@/components/builder/field-error";
 import {
   Card,
   CardContent,
@@ -12,16 +13,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { FieldError } from "@/components/builder/field-error";
+
 import type { BuilderFormValues } from "@/types/builder";
 
-export type ConstraintsCardProps = {
+export interface ConstraintsCardProps {
   form: UseFormReturn<BuilderFormValues>;
   autoStates: {
     capacityAvailable: boolean;
     timeWindowsAvailable: boolean;
   };
-};
+}
 
 export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
   return (
@@ -44,7 +45,7 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   <div className="space-y-0.5 text-xs text-muted-foreground">
                     {!autoStates.capacityAvailable ? (
                       <p className="text-[11px]">
-                        Add vehicle <code>capacity</code> fields in JSON to
+                        Add <code>capacity</code> fields to vehicles in JSON to
                         enable.
                       </p>
                     ) : null}
@@ -55,7 +56,6 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   checked={field.value}
                   onCheckedChange={field.onChange}
                   ref={field.ref}
-                  aria-label="Toggle vehicle capacity constraint"
                   disabled={!autoStates.capacityAvailable}
                 />
               </div>
@@ -71,8 +71,8 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   <div className="space-y-0.5 text-xs text-muted-foreground">
                     {!autoStates.timeWindowsAvailable ? (
                       <p className="text-[11px]">
-                        Define <code>time_window</code> pairs in locations to
-                        enable.
+                        Add <code>time_window</code> pairs to locations in JSON
+                        to enable.
                       </p>
                     ) : null}
                   </div>
@@ -82,7 +82,6 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   checked={field.value}
                   onCheckedChange={field.onChange}
                   ref={field.ref}
-                  aria-label="Toggle time windows constraint"
                   disabled={!autoStates.timeWindowsAvailable}
                 />
               </div>
@@ -104,7 +103,6 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   checked={field.value}
                   onCheckedChange={field.onChange}
                   ref={field.ref}
-                  aria-label="Toggle split deliveries"
                 />
               </div>
             )}
@@ -123,13 +121,13 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   step={1}
                   placeholder="300"
                   value={field.value ?? ""}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     field.onChange(
                       event.target.value === ""
                         ? null
-                        : Number(event.target.value)
-                    )
-                  }
+                        : Number(event.target.value),
+                    );
+                  }}
                 />
                 <FieldError
                   message={
@@ -152,13 +150,13 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   step={5}
                   placeholder="1000"
                   value={field.value ?? ""}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     field.onChange(
                       event.target.value === ""
                         ? null
-                        : Number(event.target.value)
-                    )
-                  }
+                        : Number(event.target.value),
+                    );
+                  }}
                 />
                 <FieldError
                   message={

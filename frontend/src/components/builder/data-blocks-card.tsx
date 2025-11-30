@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
+
 import type {
   BuilderEditors,
   BuilderFormValues,
@@ -14,12 +15,12 @@ import type {
 } from "@/types/builder";
 import type { EditorErrorMap } from "@/types/builder-components";
 
-export type DataBlocksCardProps = {
+export interface DataBlocksCardProps {
   editors: BuilderEditors;
   editorErrors: EditorErrorMap;
   distanceMetric: BuilderFormValues["distance_metric"];
   onEditorChange: (key: EditorKey, value: string) => void;
-};
+}
 
 export function DataBlocksCard({
   editors,
@@ -40,7 +41,9 @@ export function DataBlocksCard({
           label="Locations"
           //   description="Each record requires id, x, y, and optional demand/time window info."
           value={editors.locations}
-          onChange={(value) => onEditorChange("locations", value)}
+          onChange={(value) => {
+            onEditorChange("locations", value);
+          }}
           rows={13}
           error={editorErrors.locations}
           structureExample={DATA_PLACEHOLDERS.locations}
@@ -49,7 +52,9 @@ export function DataBlocksCard({
           label="Vehicles"
           //   description="Provide start/end indices, capacities, and optional priorities."
           value={editors.vehicles}
-          onChange={(value) => onEditorChange("vehicles", value)}
+          onChange={(value) => {
+            onEditorChange("vehicles", value);
+          }}
           rows={10}
           error={editorErrors.vehicles}
           structureExample={DATA_PLACEHOLDERS.vehicles}
@@ -57,9 +62,11 @@ export function DataBlocksCard({
         {distanceMetric === "matrix" ? (
           <DataEditor
             label="Distance matrix"
-            description="Square cost matrix indexed by location order."
+            // description="Square cost matrix indexed by location order."
             value={editors.distanceMatrix}
-            onChange={(value) => onEditorChange("distanceMatrix", value)}
+            onChange={(value) => {
+              onEditorChange("distanceMatrix", value);
+            }}
             rows={6}
             error={editorErrors.distanceMatrix}
             structureExample={DATA_PLACEHOLDERS.distanceMatrix}

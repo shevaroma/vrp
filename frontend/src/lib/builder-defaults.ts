@@ -1,6 +1,6 @@
 import type { BuilderEditors, BuilderFormValues } from "@/types/builder";
 
-const deepClone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+const deepClone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const DEFAULT_EDITORS: BuilderEditors = {
   locations: "",

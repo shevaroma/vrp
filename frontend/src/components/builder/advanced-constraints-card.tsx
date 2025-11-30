@@ -10,14 +10,15 @@ import {
 } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
+
 import type { BuilderEditors, EditorKey } from "@/types/builder";
 import type { EditorErrorMap } from "@/types/builder-components";
 
-export type AdvancedConstraintsCardProps = {
+export interface AdvancedConstraintsCardProps {
   editors: BuilderEditors;
   editorErrors: EditorErrorMap;
   onEditorChange: (key: EditorKey, value: string) => void;
-};
+}
 
 export function AdvancedConstraintsCard({
   editors,
@@ -25,13 +26,13 @@ export function AdvancedConstraintsCard({
   onEditorChange,
 }: AdvancedConstraintsCardProps) {
   const [pickupEnabled, setPickupEnabled] = React.useState(() =>
-    Boolean(editors.pickupsDeliveries.trim())
+    Boolean(editors.pickupsDeliveries.trim()),
   );
   const [penaltiesEnabled, setPenaltiesEnabled] = React.useState(() =>
-    Boolean(editors.penalties.trim())
+    Boolean(editors.penalties.trim()),
   );
   const [resourcesEnabled, setResourcesEnabled] = React.useState(() =>
-    Boolean(editors.resources.trim())
+    Boolean(editors.resources.trim()),
   );
 
   React.useEffect(() => {
@@ -80,7 +81,9 @@ export function AdvancedConstraintsCard({
             // label="Pickup & delivery JSON"
             // description="Paste pickup/delivery index pairs."
             value={editors.pickupsDeliveries}
-            onChange={(value) => onEditorChange("pickupsDeliveries", value)}
+            onChange={(value) => {
+              onEditorChange("pickupsDeliveries", value);
+            }}
             rows={6}
             error={editorErrors.pickupsDeliveries}
             structureExample={DATA_PLACEHOLDERS.pickups}
@@ -102,7 +105,9 @@ export function AdvancedConstraintsCard({
             // label=""
             // description=""
             value={editors.penalties}
-            onChange={(value) => onEditorChange("penalties", value)}
+            onChange={(value) => {
+              onEditorChange("penalties", value);
+            }}
             rows={6}
             error={editorErrors.penalties}
             structureExample={DATA_PLACEHOLDERS.penalties}
@@ -124,7 +129,9 @@ export function AdvancedConstraintsCard({
             // label="Resource constraint JSON"
             // description="Describe custom resource usage and capacity arrays."
             value={editors.resources}
-            onChange={(value) => onEditorChange("resources", value)}
+            onChange={(value) => {
+              onEditorChange("resources", value);
+            }}
             rows={6}
             error={editorErrors.resources}
             structureExample={DATA_PLACEHOLDERS.resources}
@@ -135,13 +142,13 @@ export function AdvancedConstraintsCard({
   );
 }
 
-type ConstraintToggleSectionProps = {
+interface ConstraintToggleSectionProps {
   title: string;
   description?: string;
   enabled: boolean;
   onToggle: (checked: boolean) => void;
   children: React.ReactNode;
-};
+}
 
 function ConstraintToggleSection({
   title,

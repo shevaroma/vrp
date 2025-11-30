@@ -1,18 +1,17 @@
-import type { ZodTypeAny } from "zod";
-
 import type { BuilderFormValues, Objective } from "@/types/builder";
+import type { z } from "zod";
 
-export const parseOptionalJSON = <T>(
+export const parseOptionalJSON = <S extends z.ZodType>(
   label: string,
   raw: string,
-  schema: ZodTypeAny
-): T | null => {
+  schema: S,
+): z.infer<S> | null => {
   const trimmed = raw.trim();
   if (!trimmed) {
     return null;
   }
   try {
-    return schema.parse(JSON.parse(trimmed)) as T;
+    return schema.parse(JSON.parse(trimmed));
   } catch (error) {
     throw new Error(`Invalid ${label} JSON: ${(error as Error).message}`);
   }
@@ -21,7 +20,7 @@ export const parseOptionalJSON = <T>(
 export const parseRequiredArray = <T>(
   label: string,
   raw: string,
-  schema: ZodTypeAny
+  schema: z.ZodType,
 ): T[] => {
   const trimmed = raw.trim();
   const capiLabel = label.charAt(0).toUpperCase() + label.slice(1);
@@ -52,6 +51,6 @@ export const buildObjective = (values: BuilderFormValues): Objective => {
   const primary =
     values.objective_primary in weights
       ? values.objective_primary
-      : Object.keys(weights)[0] ?? "distance";
+      : (Object.keys(weights)[0] ?? "distance");
   return { primary, weights };
 };

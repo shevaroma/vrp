@@ -1,8 +1,8 @@
 "use client";
 
-import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Download, RefreshCcw } from "lucide-react";
+import * as React from "react";
 import {
   useForm,
   useWatch,
@@ -19,12 +19,13 @@ import { RequestPreviewCard } from "@/components/builder/request-preview-card";
 import { ScenarioBasicsCard } from "@/components/builder/scenario-basics-card";
 import { SolverObjectiveCard } from "@/components/builder/solver-objective-card";
 import { Button } from "@/components/ui/button";
-import { builderFormSchema } from "@/schemas/builder-form";
 import { buildPayload, useBuilderStore } from "@/lib/builder";
-import { cloneFormDefaults } from "@/lib/builder-defaults";
 import { editorLabels } from "@/lib/builder-constants";
+import { cloneFormDefaults } from "@/lib/builder-defaults";
 import { downloadBlob, extractFilename } from "@/lib/download";
 import { API_BASE_URL } from "@/lib/utils";
+import { builderFormSchema } from "@/schemas/builder-form";
+
 import type { BuilderFormValues, EditorKey } from "@/types/builder";
 import type { EditorErrorMap, SummaryMetric } from "@/types/builder-components";
 
@@ -69,25 +70,24 @@ export default function BuilderPage() {
       return {};
     }
     const lowered = previewState.error.toLowerCase();
-    return (Object.entries(editorLabels) as [EditorKey, string][]).reduce(
-      (acc, [key, label]) => {
-        if (lowered.includes(label)) {
-          acc[key] = previewState.error;
-        }
-        return acc;
-      },
-      {} as EditorErrorMap
-    );
+    return (
+      Object.entries(editorLabels) as [EditorKey, string][]
+    ).reduce<EditorErrorMap>((acc, [key, label]) => {
+      if (lowered.includes(label)) {
+        acc[key] = previewState.error;
+      }
+      return acc;
+    }, {});
   }, [previewState.error]);
 
   const hasCapacityKeyword = React.useMemo(
     () => /capacity/i.test(editors.vehicles),
-    [editors.vehicles]
+    [editors.vehicles],
   );
 
   const hasTimeWindowKeyword = React.useMemo(
     () => /time_window/i.test(editors.locations),
-    [editors.locations]
+    [editors.locations],
   );
 
   React.useEffect(() => {
@@ -154,7 +154,7 @@ export default function BuilderPage() {
     const pushTextIfChanged = (
       key: string,
       value: string | null | undefined,
-      defaultValue: string | null | undefined
+      defaultValue: string | null | undefined,
     ) => {
       const trimmedValue = typeof value === "string" ? value.trim() : "";
       const trimmedDefault =
@@ -168,7 +168,7 @@ export default function BuilderPage() {
     const pushNumberIfChanged = (
       key: string,
       value: number | null | undefined,
-      defaultValue: number | null | undefined
+      defaultValue: number | null | undefined,
     ) => {
       if (value === null || value === undefined) {
         return;
@@ -186,7 +186,7 @@ export default function BuilderPage() {
     const pushBooleanIfChanged = (
       key: string,
       value: boolean,
-      defaultValue: boolean
+      defaultValue: boolean,
     ) => {
       if (value === defaultValue) {
         return;
@@ -198,7 +198,7 @@ export default function BuilderPage() {
     pushTextIfChanged(
       "description",
       watchedValues.description,
-      defaults.description
+      defaults.description,
     );
 
     if (watchedValues.depot_index !== defaults.depot_index) {
@@ -212,70 +212,70 @@ export default function BuilderPage() {
     pushBooleanIfChanged(
       "constraints.capacity",
       watchedValues.constraints.capacity,
-      defaults.constraints.capacity
+      defaults.constraints.capacity,
     );
     pushBooleanIfChanged(
       "constraints.time_windows",
       watchedValues.constraints.time_windows,
-      defaults.constraints.time_windows
+      defaults.constraints.time_windows,
     );
     pushBooleanIfChanged(
       "constraints.allow_split_deliveries",
       watchedValues.constraints.allow_split_deliveries,
-      defaults.constraints.allow_split_deliveries
+      defaults.constraints.allow_split_deliveries,
     );
     pushNumberIfChanged(
       "constraints.max_route_distance",
       watchedValues.constraints.max_route_distance,
-      defaults.constraints.max_route_distance
+      defaults.constraints.max_route_distance,
     );
     pushNumberIfChanged(
       "constraints.max_route_time",
       watchedValues.constraints.max_route_time,
-      defaults.constraints.max_route_time
+      defaults.constraints.max_route_time,
     );
 
     pushTextIfChanged(
       "solver_options.first_solution_strategy",
       watchedValues.solver_options.first_solution_strategy,
-      defaults.solver_options.first_solution_strategy
+      defaults.solver_options.first_solution_strategy,
     );
     pushNumberIfChanged(
       "solver_options.time_limit_seconds",
       watchedValues.solver_options.time_limit_seconds,
-      defaults.solver_options.time_limit_seconds
+      defaults.solver_options.time_limit_seconds,
     );
     pushBooleanIfChanged(
       "solver_options.log_search",
       watchedValues.solver_options.log_search,
-      defaults.solver_options.log_search
+      defaults.solver_options.log_search,
     );
 
     pushBooleanIfChanged(
       "allow_partial_solution",
       watchedValues.allow_partial_solution,
-      defaults.allow_partial_solution
+      defaults.allow_partial_solution,
     );
 
     pushTextIfChanged(
       "objective_primary",
       watchedValues.objective_primary,
-      defaults.objective_primary
+      defaults.objective_primary,
     );
     pushNumberIfChanged(
       "objective_distance_weight",
       watchedValues.objective_distance_weight,
-      defaults.objective_distance_weight
+      defaults.objective_distance_weight,
     );
     pushNumberIfChanged(
       "objective_vehicles_weight",
       watchedValues.objective_vehicles_weight,
-      defaults.objective_vehicles_weight
+      defaults.objective_vehicles_weight,
     );
     pushNumberIfChanged(
       "objective_fixed_costs_weight",
       watchedValues.objective_fixed_costs_weight,
-      defaults.objective_fixed_costs_weight
+      defaults.objective_fixed_costs_weight,
     );
 
     const queryString = params.toString();
@@ -306,6 +306,26 @@ export default function BuilderPage() {
     }
   };
 
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null;
+
+  const extractErrorDetail = (details: unknown): string | null => {
+    if (!isRecord(details)) {
+      return null;
+    }
+    const detail = details.detail;
+    if (typeof detail === "string") {
+      return detail;
+    }
+    if (isRecord(detail) && typeof detail.error === "string") {
+      return detail.error;
+    }
+    if (isRecord(detail) && detail.errors) {
+      return JSON.stringify(detail.errors, null, 2);
+    }
+    return null;
+  };
+
   const onSubmit: SubmitHandler<BuilderFormValues> = async (values) => {
     try {
       const payload = buildPayload(values, editors);
@@ -320,15 +340,12 @@ export default function BuilderPage() {
       const operationId = response.headers.get("X-Operation-ID") ?? undefined;
 
       if (!response.ok) {
-        let errorMessage = `Request failed with status ${response.status}`;
+        let errorMessage = `Request failed with status ${response.status.toString()}`;
         try {
-          const details = await response.json();
-          if (typeof details?.detail === "string") {
-            errorMessage = details.detail;
-          } else if (details?.detail?.error) {
-            errorMessage = details.detail.error;
-          } else if (details?.detail?.errors) {
-            errorMessage = JSON.stringify(details.detail.errors, null, 2);
+          const details = (await response.json()) as unknown;
+          const parsedDetail = extractErrorDetail(details);
+          if (parsedDetail) {
+            errorMessage = parsedDetail;
           }
         } catch (err) {
           console.error("Failed to parse error response", err);
@@ -344,7 +361,7 @@ export default function BuilderPage() {
       const blob = await response.blob();
       const filename = extractFilename(
         response.headers.get("Content-Disposition"),
-        `${payload.name}.py`
+        `${payload.name}.py`,
       );
       downloadBlob(blob, filename);
 
@@ -378,7 +395,10 @@ export default function BuilderPage() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_348px]">
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form // eslint-disable-next-line @typescript-eslint/no-misused-promises
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="space-y-6"
+        >
           <ScenarioBasicsCard form={form} />
           <DataBlocksCard
             editors={editors}
@@ -429,7 +449,6 @@ export default function BuilderPage() {
             ) : null}
           </div>
         </form>
-
         <aside className="space-y-6">
           <RequestPreviewCard
             metrics={summaryMetrics}

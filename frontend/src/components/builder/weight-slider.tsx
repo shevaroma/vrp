@@ -1,4 +1,5 @@
 import { Slider } from "@/components/ui/slider";
+
 import type { WeightSliderProps } from "@/types/builder-components";
 
 export function WeightSlider({
@@ -23,9 +24,10 @@ export function WeightSlider({
         max={max}
         step={step}
         value={[value]}
-        onValueChange={(vals: number[]) => onChange(vals[0])}
+        onValueChange={(vals: number[]) => {
+          onChange(vals[0]);
+        }}
         className="w-full"
-        aria-label={`${label} weight`}
       />
       {description ? (
         <p className="text-xs text-muted-foreground">{description}</p>

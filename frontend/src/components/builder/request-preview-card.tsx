@@ -1,5 +1,6 @@
 import { Database, Download } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -7,16 +8,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+
 import type { SummaryMetric } from "@/types/builder-components";
 
-export type RequestPreviewCardProps = {
+export interface RequestPreviewCardProps {
   metrics: SummaryMetric[];
   previewJson: string;
   error?: string | null;
   onDownloadJson: () => void;
   disableDownload?: boolean;
-};
+}
 
 export function RequestPreviewCard({
   metrics,

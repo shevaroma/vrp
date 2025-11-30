@@ -2,8 +2,8 @@
 
 import { Controller, type UseFormReturn } from "react-hook-form";
 
-import { WeightSlider } from "@/components/builder/weight-slider";
 import { FieldError } from "@/components/builder/field-error";
+import { WeightSlider } from "@/components/builder/weight-slider";
 import {
   Card,
   CardContent,
@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -21,12 +20,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { STRATEGIES } from "@/lib/builder-constants";
+
 import type { BuilderFormValues } from "@/types/builder";
 
-export type SolverObjectiveCardProps = {
+export interface SolverObjectiveCardProps {
   form: UseFormReturn<BuilderFormValues>;
-};
+}
 
 export function SolverObjectiveCard({ form }: SolverObjectiveCardProps) {
   return (
@@ -82,7 +83,7 @@ export function SolverObjectiveCard({ form }: SolverObjectiveCardProps) {
                 const displayValue =
                   field.value === 0 && !fieldState.isDirty
                     ? ""
-                    : field.value?.toString() ?? "";
+                    : (field.value?.toString() ?? "");
                 return (
                   <Input
                     id="time_limit"
@@ -121,9 +122,11 @@ export function SolverObjectiveCard({ form }: SolverObjectiveCardProps) {
                   label="Distance"
                   value={field.value ?? 0}
                   max={10}
-                  step={1}
-                  onChange={(next) => field.onChange(next)}
-                  description="Primary travel cost; keep above zero if distance should dominate."
+                  step={0.1}
+                  onChange={(next) => {
+                    field.onChange(next);
+                  }}
+                  description="Higher values make the solver prioritize minimizing total distance."
                 />
               )}
             />
@@ -136,8 +139,10 @@ export function SolverObjectiveCard({ form }: SolverObjectiveCardProps) {
                   value={field.value ?? 0}
                   max={200}
                   step={1}
-                  onChange={(next) => field.onChange(next)}
-                  description="Increase to discourage using many vehicles."
+                  onChange={(next) => {
+                    field.onChange(next);
+                  }}
+                  description="Higher values make the solver strongly avoid using extra vehicles."
                 />
               )}
             />
@@ -149,9 +154,11 @@ export function SolverObjectiveCard({ form }: SolverObjectiveCardProps) {
                   label="Fixed costs"
                   value={field.value ?? 0}
                   max={10}
-                  step={1}
-                  onChange={(next) => field.onChange(next)}
-                  description="Balances per-vehicle fixed_cost values in your dataset."
+                  step={0.1}
+                  onChange={(next) => {
+                    field.onChange(next);
+                  }}
+                  description="Higher values make the solver to prefer cheaper vehicles over expensive ones."
                 />
               )}
             />

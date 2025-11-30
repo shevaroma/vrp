@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/accordion";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+
 import type { DataEditorProps } from "@/types/builder-components";
 
 export function DataEditor({
@@ -44,7 +45,9 @@ export function DataEditor({
       <Textarea
         placeholder="Start typing..."
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
         rows={rows}
         spellCheck={false}
         className="font-mono text-xs"

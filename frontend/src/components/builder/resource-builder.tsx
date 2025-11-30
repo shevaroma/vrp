@@ -11,6 +11,7 @@ import {
   numberListFromInput,
   parseResourceState,
 } from "@/lib/editor-utils";
+
 import type {
   ResourceFieldErrors,
   ResourceFormState,
@@ -23,7 +24,7 @@ export function ResourceBuilder({
   error,
 }: StructuredListProps) {
   const [state, setState] = React.useState<ResourceFormState>(() =>
-    parseResourceState(value)
+    parseResourceState(value),
   );
   const [fieldErrors, setFieldErrors] = React.useState<ResourceFieldErrors>({});
   const lastSerialized = React.useRef(value);
@@ -61,7 +62,7 @@ export function ResourceBuilder({
       lastSerialized.current = serialized;
       onChange(serialized);
     },
-    [onChange]
+    [onChange],
   );
 
   const updateState = (patch: Partial<ResourceFormState>) => {
@@ -83,14 +84,13 @@ export function ResourceBuilder({
         </div>
         <Switch
           checked={state.enabled}
-          onCheckedChange={(checked) =>
+          onCheckedChange={(checked) => {
             updateState(
               checked
                 ? { enabled: true }
-                : { ...defaultResourceState, enabled: false }
-            )
-          }
-          aria-label="Toggle resource constraint"
+                : { ...defaultResourceState, enabled: false },
+            );
+          }}
         />
       </div>
       {state.enabled ? (
@@ -99,7 +99,9 @@ export function ResourceBuilder({
             <Label>Resource name</Label>
             <Input
               value={state.name}
-              onChange={(event) => updateState({ name: event.target.value })}
+              onChange={(event) => {
+                updateState({ name: event.target.value });
+              }}
               placeholder="Fuel"
             />
           </div>
@@ -108,9 +110,9 @@ export function ResourceBuilder({
             <Textarea
               rows={3}
               value={state.usageInput}
-              onChange={(event) =>
-                updateState({ usageInput: event.target.value })
-              }
+              onChange={(event) => {
+                updateState({ usageInput: event.target.value });
+              }}
               placeholder="e.g. 0, 2, 1, 2, ..."
             />
             {fieldErrors.usage ? (
@@ -127,9 +129,9 @@ export function ResourceBuilder({
             <Textarea
               rows={3}
               value={state.capacitiesInput}
-              onChange={(event) =>
-                updateState({ capacitiesInput: event.target.value })
-              }
+              onChange={(event) => {
+                updateState({ capacitiesInput: event.target.value });
+              }}
               placeholder="e.g. 200, 200, 200"
             />
             {fieldErrors.capacities ? (
