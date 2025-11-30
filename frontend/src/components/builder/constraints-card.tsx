@@ -48,7 +48,11 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                         Add <code>capacity</code> fields to vehicles in JSON to
                         enable.
                       </p>
-                    ) : null}
+                    ) : (
+                      <p className="text-[11px]">
+                        <code>capacity</code> added – constraint is active
+                      </p>
+                    )}
                   </div>
                 </div>
                 <Switch
@@ -56,7 +60,7 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   checked={field.value}
                   onCheckedChange={field.onChange}
                   ref={field.ref}
-                  disabled={!autoStates.capacityAvailable}
+                  disabled={true}
                 />
               </div>
             )}
@@ -74,7 +78,11 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                         Add <code>time_window</code> pairs to locations in JSON
                         to enable.
                       </p>
-                    ) : null}
+                    ) : (
+                      <p className="text-[11px]">
+                        <code>time_window</code> added – constraint is active
+                      </p>
+                    )}
                   </div>
                 </div>
                 <Switch
@@ -82,7 +90,7 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   checked={field.value}
                   onCheckedChange={field.onChange}
                   ref={field.ref}
-                  disabled={!autoStates.timeWindowsAvailable}
+                  disabled={true}
                 />
               </div>
             )}
@@ -119,8 +127,8 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   type="number"
                   min={0}
                   step={1}
-                  placeholder="300"
                   value={field.value ?? ""}
+                  placeholder="300"
                   onChange={(event) => {
                     field.onChange(
                       event.target.value === ""
@@ -148,8 +156,8 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   type="number"
                   min={0}
                   step={5}
-                  placeholder="1000"
                   value={field.value ?? ""}
+                  placeholder="1000"
                   onChange={(event) => {
                     field.onChange(
                       event.target.value === ""

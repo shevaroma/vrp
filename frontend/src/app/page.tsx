@@ -439,7 +439,7 @@ export default function BuilderPage() {
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="secondary"
                   className="gap-2"
                   onClick={handleResetForm}
                 >

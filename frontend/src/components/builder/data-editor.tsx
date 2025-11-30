@@ -51,8 +51,8 @@ export function DataEditor({
         </Accordion>
       ) : null}
       <Textarea
-        placeholder="Start typing..."
         value={value}
+        placeholder="Start typing..."
         onChange={(event) => {
           onChange(event.target.value);
         }}

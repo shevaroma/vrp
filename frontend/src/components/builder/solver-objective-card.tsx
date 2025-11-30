@@ -91,8 +91,8 @@ export function SolverObjectiveCard({
                     min={0}
                     max={7200}
                     step={5}
-                    placeholder="10"
                     value={displayValue}
+                    placeholder="10"
                     onChange={(event) => {
                       const next = event.target.value;
                       field.onChange(next === "" ? 0 : Number(next));
