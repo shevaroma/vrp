@@ -152,7 +152,7 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                 <Input
                   type="number"
                   min={0}
-                  step={5}
+                  step={1}
                   value={field.value ?? ""}
                   placeholder="1000"
                   onChange={(event) => {
