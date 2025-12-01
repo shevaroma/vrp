@@ -59,7 +59,6 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   id="constraint-capacity"
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  ref={field.ref}
                   disabled={true}
                 />
               </div>
@@ -89,7 +88,6 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   id="constraint-time-windows"
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  ref={field.ref}
                   disabled={true}
                 />
               </div>
@@ -110,7 +108,6 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   id="constraint-split-deliveries"
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  ref={field.ref}
                 />
               </div>
             )}

@@ -304,7 +304,7 @@ export default function BuilderPage() {
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
         type: "application/json",
       });
-      const filename = `${payload.name || "vrp-builder"}-preview.json`;
+      const filename = `${payload.name || "vrp-builder"}.json`;
       downloadBlob(blob, filename);
     } catch (error) {
       console.error("Unable to export JSON preview", error);

@@ -79,11 +79,7 @@ export function SolverObjectiveCard({
             <Controller
               control={form.control}
               name="solver_options.time_limit_seconds"
-              render={({ field, fieldState }) => {
-                const displayValue =
-                  field.value === 0 && !fieldState.isDirty
-                    ? ""
-                    : (field.value?.toString() ?? "");
+              render={({ field }) => {
                 return (
                   <Input
                     id="time_limit"
@@ -91,14 +87,12 @@ export function SolverObjectiveCard({
                     min={0}
                     max={7200}
                     step={5}
-                    value={displayValue}
+                    value={field.value ?? ""}
                     placeholder="10"
                     onChange={(event) => {
-                      const next = event.target.value;
-                      field.onChange(next === "" ? 0 : Number(next));
+                      const raw = event.target.value;
+                      field.onChange(raw === "" ? null : Number(raw));
                     }}
-                    onBlur={field.onBlur}
-                    ref={field.ref}
                   />
                 );
               }}
@@ -175,7 +169,6 @@ export function SolverObjectiveCard({
                   id="switch-log-search"
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  ref={field.ref}
                 />
               </label>
             )}
@@ -190,7 +183,6 @@ export function SolverObjectiveCard({
                   id="switch-partial-solution"
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  ref={field.ref}
                 />
               </label>
             )}

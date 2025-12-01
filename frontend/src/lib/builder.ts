@@ -93,7 +93,7 @@ export const buildPayload = (
     objective: buildObjective(values),
     solver_options: {
       first_solution_strategy: values.solver_options.first_solution_strategy,
-      time_limit_seconds: values.solver_options.time_limit_seconds ?? null,
+      time_limit_seconds: values.solver_options.time_limit_seconds ?? 0,
       log_search: values.solver_options.log_search,
     },
     pickups_deliveries,
