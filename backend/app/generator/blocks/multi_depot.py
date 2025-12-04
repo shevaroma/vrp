@@ -1,4 +1,5 @@
 from app.models import RoutingConfig
+
 from ..utils.use_case_detection import detect_use_case
 
 

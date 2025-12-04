@@ -11,6 +11,7 @@ exclude = [
     "__pychache__",
 ]
 
+[tool.ruff.lint]
 select = [
     "E", "W",   # pycodestyle errors + warnings
     "F",        # Pyflakes

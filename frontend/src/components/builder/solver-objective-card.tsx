@@ -87,6 +87,8 @@ export function SolverObjectiveCard({
                     min={0}
                     max={7200}
                     step={5}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
                     value={field.value ?? ""}
                     placeholder="10"
                     onChange={(event) => {
@@ -167,6 +169,8 @@ export function SolverObjectiveCard({
                 <span>OR-Tools Logs</span>
                 <Switch
                   id="switch-log-search"
+                  ref={field.ref}
+                  onBlur={field.onBlur}
                   checked={field.value}
                   onCheckedChange={field.onChange}
                 />
@@ -181,6 +185,8 @@ export function SolverObjectiveCard({
                 <span>Allow partial solutions</span>
                 <Switch
                   id="switch-partial-solution"
+                  ref={field.ref}
+                  onBlur={field.onBlur}
                   checked={field.value}
                   onCheckedChange={field.onChange}
                 />

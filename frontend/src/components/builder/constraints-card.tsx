@@ -57,6 +57,8 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                 </div>
                 <Switch
                   id="constraint-capacity"
+                  ref={field.ref}
+                  onBlur={field.onBlur}
                   checked={field.value}
                   onCheckedChange={field.onChange}
                   disabled={true}
@@ -86,6 +88,8 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                 </div>
                 <Switch
                   id="constraint-time-windows"
+                  ref={field.ref}
+                  onBlur={field.onBlur}
                   checked={field.value}
                   onCheckedChange={field.onChange}
                   disabled={true}
@@ -106,6 +110,8 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                 </div>
                 <Switch
                   id="constraint-split-deliveries"
+                  ref={field.ref}
+                  onBlur={field.onBlur}
                   checked={field.value}
                   onCheckedChange={field.onChange}
                 />
@@ -124,6 +130,8 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   type="number"
                   min={0}
                   step={1}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
                   value={field.value ?? ""}
                   placeholder="300"
                   onChange={(event) => {
@@ -153,6 +161,8 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
                   type="number"
                   min={0}
                   step={1}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
                   value={field.value ?? ""}
                   placeholder="1000"
                   onChange={(event) => {
