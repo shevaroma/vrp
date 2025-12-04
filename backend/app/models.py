@@ -184,8 +184,6 @@ class RoutingConfig(BaseModel):
         if num_locations == 0:
             raise ValueError("locations must contain at least one entry")
 
-        if not isinstance(self.depot_index, int):
-            raise ValueError("depot_index must be an integer")
         if self.depot_index < 0 or self.depot_index >= num_locations:
             raise ValueError("depot_index out of range for provided locations")
 
@@ -196,7 +194,7 @@ class RoutingConfig(BaseModel):
                 )
             matrix = self.distance_matrix
             if len(matrix) != num_locations or any(
-                len(row) != num_locations for row in matrix
+                    len(row) != num_locations for row in matrix
             ):
                 raise ValueError(
                     "distance_matrix must be square with size == number of locations"
@@ -210,13 +208,13 @@ class RoutingConfig(BaseModel):
 
         for vehicle in vehicles:
             if vehicle.start_index is not None and (
-                vehicle.start_index < 0 or vehicle.start_index >= num_locations
+                    vehicle.start_index < 0 or vehicle.start_index >= num_locations
             ):
                 raise ValueError(
                     f"vehicle.start_index {vehicle.start_index} out of range"
                 )
             if vehicle.end_index is not None and (
-                vehicle.end_index < 0 or vehicle.end_index >= num_locations
+                    vehicle.end_index < 0 or vehicle.end_index >= num_locations
             ):
                 raise ValueError(f"vehicle.end_index {vehicle.end_index} out of range")
 

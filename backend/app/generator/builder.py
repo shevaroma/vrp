@@ -76,7 +76,7 @@ def build_script(
     ctx = _build_block_context(cfg)
     use_case = detect_use_case(cfg)
 
-    block_generators: list[Callable[[BlockContext], str]] = [
+    block_generators: list[Callable[..., str]] = [
         generate_depot_cumulative_block,
         generate_multi_depot_block,
         generate_penalties_block,
