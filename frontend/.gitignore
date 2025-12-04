@@ -5,6 +5,7 @@
 .next/
 .turbo/
 .vercel/
+.idea/
 /build
 next-env.d.ts
 node_modules/

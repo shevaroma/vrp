@@ -41,7 +41,4 @@ export const cloneFormDefaults = (): BuilderFormValues =>
 export const cloneEditorDefaults = (): BuilderEditors =>
   deepClone(DEFAULT_EDITORS);
 
-export const defaultFormValues = cloneFormDefaults();
-export const defaultEditors = cloneEditorDefaults();
-
 export { deepClone };
