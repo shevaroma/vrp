@@ -44,7 +44,8 @@ export const DATA_PLACEHOLDERS = {
     "demand": 0,
     "service_time": 0,
     "time_window": [0, 100],
-    "allowed_vehicle_ids": [1, 2],
+    "allowed_vehicle_ids": [0, 1],
+    "skills": ["technician"],
     "is_depot": true,
     "loading_slots": 2,
     "loading_time": 5,
@@ -58,7 +59,8 @@ export const DATA_PLACEHOLDERS = {
     "fixed_cost": 50,
     "max_route_distance": 300,
     "max_route_time": 480,
-    "loading_priority": 1
+    "loading_priority": 1,
+    "skills": ["technician"],
 },]`,
   distanceMatrix: `[
   [0, 5, 7],

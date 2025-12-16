@@ -18,7 +18,8 @@ for loc_idx, loc in enumerate(data["locations"]):
     permitted = set()
 
     for v_idx, vehicle in enumerate(data["vehicles"]):
-        if allowed_ids and v_idx not in allowed_ids:
+        v_real_id = vehicle.get("id")
+        if allowed_ids and v_real_id not in allowed_ids:
             continue
         vehicle_skills = set(vehicle.get("skills") or [])
         if required_skills and not required_skills.issubset(vehicle_skills):
