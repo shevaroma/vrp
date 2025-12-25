@@ -19,7 +19,7 @@ async def generate_template(request: Request) -> StreamingResponse:
     try:
         cfg = RoutingConfig.model_validate_json(await request.body())
     except ValidationError as exc:
-        clean_errors = sanitize_errors(exc.errors())
+        clean_errors = sanitize_errors([dict(e) for e in exc.errors()])
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"id": op_id, "errors": clean_errors},
