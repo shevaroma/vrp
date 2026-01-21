@@ -23,14 +23,16 @@ export const parseRequiredArray = <T>(
   schema: z.ZodType,
 ): T[] => {
   const trimmed = raw.trim();
-  const capiLabel = label.charAt(0).toUpperCase() + label.slice(1);
+  const capitalizedLabel = label.charAt(0).toUpperCase() + label.slice(1);
   if (!trimmed) {
-    throw new Error(`${capiLabel} cannot be empty`);
+    throw new Error(`${capitalizedLabel} cannot be empty`);
   }
   try {
     return schema.array().parse(JSON.parse(trimmed)) as T[];
   } catch (error) {
-    throw new Error(`Invalid ${capiLabel} JSON: ${(error as Error).message}`);
+    throw new Error(
+      `Invalid ${capitalizedLabel} JSON: ${(error as Error).message}`,
+    );
   }
 };
 
