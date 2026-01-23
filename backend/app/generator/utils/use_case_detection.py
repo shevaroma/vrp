@@ -1,11 +1,16 @@
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Any, Literal, Protocol, runtime_checkable
 
 from app.models import RoutingConfig
 
 
+@runtime_checkable
+class _SupportsModelDump(Protocol):
+    def model_dump(self, *, mode: Literal["python"] | str = ...) -> dict[str, Any]: ...
+
+
 def _as_data(cfg: RoutingConfig | Mapping[str, Any]) -> dict[str, Any]:
-    if hasattr(cfg, "model_dump"):
+    if isinstance(cfg, _SupportsModelDump):
         return cfg.model_dump(mode="python")
     if isinstance(cfg, Mapping):
         return dict(cfg)
