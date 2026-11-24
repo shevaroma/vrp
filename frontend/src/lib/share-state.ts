@@ -104,14 +104,14 @@ export const paramsToFormValues = (
       continue;
     }
     if (kind === "text") {
-      setPath(values as unknown as Tree, path, raw);
+      setPath(values, path, raw);
     } else if (kind === "number") {
       const parsed = Number(raw);
       if (raw.trim() !== "" && Number.isFinite(parsed)) {
-        setPath(values as unknown as Tree, path, parsed);
+        setPath(values, path, parsed);
       }
     } else if (raw === "true" || raw === "false") {
-      setPath(values as unknown as Tree, path, raw === "true");
+      setPath(values, path, raw === "true");
     }
   }
   return values;

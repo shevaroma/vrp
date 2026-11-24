@@ -103,7 +103,7 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
                 dataField={<code>capacity</code>}
                 dataTarget="vehicles"
                 available={availability.capacity}
-                enabled={field.value === true}
+                enabled={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
               />
@@ -119,7 +119,7 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
                 dataField={<code>time_window</code>}
                 dataTarget="locations"
                 available={availability.timeWindows}
-                enabled={field.value === true}
+                enabled={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
               />
