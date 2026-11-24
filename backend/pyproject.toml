@@ -8,7 +8,7 @@ exclude = [
     ".git",
     ".venv",
     "backend/generated",
-    "__pychache__",
+    "__pycache__",
 ]
 
 [tool.ruff.lint]
@@ -37,10 +37,6 @@ ignore = [
     "N805",     # `cls` for first argument in validators (PydanticV2)
     "C901",     # allow complex methods
 ]
-
-[tool.ruff.lint.per-file-ignores]
-"app/generator/base_template.py" = ["E501"]
-"app/generator/blocks/*.py"      = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app", "backend"]

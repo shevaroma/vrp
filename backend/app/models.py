@@ -14,7 +14,13 @@ ObjectiveName = Literal[
     "minimize_max_route",
 ]
 # These weights become integer OR-Tools coefficients, so fractions would be lost.
-_INTEGER_WEIGHTS = {"vehicles_used", "total_time", "tardiness", "resource_usage", "minimize_max_route"}
+_INTEGER_WEIGHTS = {
+    "vehicles_used",
+    "total_time",
+    "tardiness",
+    "resource_usage",
+    "minimize_max_route",
+}
 _RESERVED_DIMENSIONS = {"Time", "Distance", "Capacity", "Load"}
 
 
@@ -162,9 +168,7 @@ class Vehicle(BaseModel):
 
 
 class RoutingConfig(BaseModel):
-    name: str = Field(
-        default="generated_vrp", description="Used to name the generated file"
-    )
+    name: str = Field(default="generated_vrp", description="Used to name the generated file")
     description: str | None = None
 
     locations: list[Location]
@@ -226,16 +230,10 @@ class RoutingConfig(BaseModel):
 
         if self.distance_metric == DistanceMetric.MATRIX:
             if self.distance_matrix is None:
-                raise ValueError(
-                    "distance_metric='matrix' requires distance_matrix data"
-                )
+                raise ValueError("distance_metric='matrix' requires distance_matrix data")
             matrix = self.distance_matrix
-            if len(matrix) != num_locations or any(
-                    len(row) != num_locations for row in matrix
-            ):
-                raise ValueError(
-                    "distance_matrix must be square with size == number of locations"
-                )
+            if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
+                raise ValueError("distance_matrix must be square with size == number of locations")
             if any(cell < 0 for row in matrix for cell in row):
                 raise ValueError("distance_matrix values must be non-negative")
         else:
@@ -248,13 +246,11 @@ class RoutingConfig(BaseModel):
 
         for vehicle in vehicles:
             if vehicle.start_index is not None and (
-                    vehicle.start_index < 0 or vehicle.start_index >= num_locations
+                vehicle.start_index < 0 or vehicle.start_index >= num_locations
             ):
-                raise ValueError(
-                    f"vehicle.start_index {vehicle.start_index} out of range"
-                )
+                raise ValueError(f"vehicle.start_index {vehicle.start_index} out of range")
             if vehicle.end_index is not None and (
-                    vehicle.end_index < 0 or vehicle.end_index >= num_locations
+                vehicle.end_index < 0 or vehicle.end_index >= num_locations
             ):
                 raise ValueError(f"vehicle.end_index {vehicle.end_index} out of range")
 
@@ -285,11 +281,11 @@ class RoutingConfig(BaseModel):
                             f"{label} index {node} out of range (num locations {num_locations})"
                         )
                     if node in depot_nodes:
-                        raise ValueError(
-                            f"{label} index {node} is a vehicle start/end node"
-                        )
+                        raise ValueError(f"{label} index {node} is a vehicle start/end node")
                     if node in used_nodes:
-                        raise ValueError(f"node {node} appears in more than one pickup/delivery pair")
+                        raise ValueError(
+                            f"node {node} appears in more than one pickup/delivery pair"
+                        )
                     used_nodes.add(node)
                 if pair.pickup == pair.delivery:
                     raise ValueError("pickup and delivery must be different nodes")
