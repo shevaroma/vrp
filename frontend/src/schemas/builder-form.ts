@@ -7,10 +7,10 @@ export const builderFormSchema = z.object({
   description: z.string().default(""),
   depot_index: z.number().int().min(0),
   distance_metric: z.union([z.literal("euclidean"), z.literal("matrix")]),
+  distance_scale: z.number().positive("Distance scale must be greater than 0"),
   constraints: z.object({
     capacity: z.boolean(),
     time_windows: z.boolean(),
-    allow_split_deliveries: z.boolean(),
     max_route_distance: numberOrNull,
     max_route_time: numberOrNull,
   }),

@@ -8,7 +8,6 @@ export interface Constraints {
   time_windows: boolean;
   max_route_distance: number | null;
   max_route_time: number | null;
-  allow_split_deliveries: boolean;
 }
 
 export interface Vehicle {
@@ -27,7 +26,7 @@ export interface Location {
   id: number;
   x?: number | null;
   y?: number | null;
-  demand?: number | string | null;
+  demand?: number | null;
   service_time?: number | null;
   time_window?: [number, number] | null;
   skills?: string[] | null;
@@ -73,6 +72,7 @@ export interface RoutingConfigPayload {
   vehicles: Vehicle[];
   distance_metric: DistanceMetric;
   distance_matrix?: number[][] | null;
+  distance_scale: number;
   constraints: Constraints;
   objective: Objective;
   solver_options: SolverOptions;

@@ -83,10 +83,10 @@ export const buildPayload = (
     vehicles,
     distance_metric: values.distance_metric,
     distance_matrix,
+    distance_scale: values.distance_scale,
     constraints: {
       capacity: values.constraints.capacity,
       time_windows: values.constraints.time_windows,
-      allow_split_deliveries: values.constraints.allow_split_deliveries,
       max_route_distance: values.constraints.max_route_distance,
       max_route_time: values.constraints.max_route_time,
     },

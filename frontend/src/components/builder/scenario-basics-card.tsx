@@ -36,11 +36,12 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
           Scenario basics
         </CardTitle>
         <CardDescription>
-          General VRP with smart PDP auto-detection.
+          Pickup & delivery mode turns on when pickup/delivery pairs are
+          provided.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="name">Scenario name</Label>
             <Input
@@ -59,6 +60,23 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
               {...form.register("depot_index", { valueAsNumber: true })}
             />
             <FieldError message={form.formState.errors.depot_index?.message} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="distance_scale">Distance scale</Label>
+            <Input
+              id="distance_scale"
+              type="number"
+              min={0}
+              step="any"
+              {...form.register("distance_scale", { valueAsNumber: true })}
+            />
+            <p className="text-xs text-muted-foreground">
+              Euclidean distances are multiplied by this and rounded. Raise it
+              (e.g. 1000) for lat/lon coordinates.
+            </p>
+            <FieldError
+              message={form.formState.errors.distance_scale?.message}
+            />
           </div>
         </div>
         <div className="space-y-2">

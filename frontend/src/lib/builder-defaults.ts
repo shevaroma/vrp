@@ -16,10 +16,10 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
   description: "",
   depot_index: 0,
   distance_metric: "euclidean",
+  distance_scale: 1,
   constraints: {
     capacity: true,
     time_windows: false,
-    allow_split_deliveries: false,
     max_route_distance: null,
     max_route_time: null,
   },

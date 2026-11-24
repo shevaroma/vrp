@@ -86,6 +86,11 @@ export const useShareableUrl = (
     if (watchedValues.distance_metric !== defaults.distance_metric) {
       params.set("distance_metric", watchedValues.distance_metric);
     }
+    pushNumberIfChanged(
+      "distance_scale",
+      watchedValues.distance_scale,
+      defaults.distance_scale,
+    );
 
     pushBooleanIfChanged(
       "constraints.capacity",
@@ -96,11 +101,6 @@ export const useShareableUrl = (
       "constraints.time_windows",
       watchedValues.constraints.time_windows,
       defaults.constraints.time_windows,
-    );
-    pushBooleanIfChanged(
-      "constraints.allow_split_deliveries",
-      watchedValues.constraints.allow_split_deliveries,
-      defaults.constraints.allow_split_deliveries,
     );
     pushNumberIfChanged(
       "constraints.max_route_distance",

@@ -10,22 +10,22 @@ export const locationSchema = z
     id: z.number().int(),
     x: z.number().nullish(),
     y: z.number().nullish(),
-    demand: z.union([z.number(), z.string()]).nullish(),
-    service_time: z.number().nullish(),
+    demand: z.number().int().nonnegative().nullish(),
+    service_time: z.number().int().nonnegative().nullish(),
     time_window: vectorSchema.nullish(),
     skills: z.array(z.string()).nullish(),
     allowed_vehicle_ids: z.array(z.number().int()).nullish(),
     is_depot: z.boolean().optional(),
     loading_slots: z.number().int().positive().nullish(),
-    loading_time: z.number().nullish(),
-    unloading_time: z.number().nullish(),
+    loading_time: z.number().int().nonnegative().nullish(),
+    unloading_time: z.number().int().nonnegative().nullish(),
   })
   .strict();
 
 export const vehicleSchema = z
   .object({
     id: z.number().int(),
-    capacity: z.number().nullish(),
+    capacity: z.number().int().nonnegative().nullish(),
     start_index: z.number().int().nullish(),
     end_index: z.number().int().nullish(),
     fixed_cost: z.number().nullish(),

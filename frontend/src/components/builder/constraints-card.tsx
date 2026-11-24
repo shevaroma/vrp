@@ -97,27 +97,6 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
               </div>
             )}
           />
-          <Controller
-            control={form.control}
-            name="constraints.allow_split_deliveries"
-            render={({ field }) => (
-              <div className="flex items-center justify-between rounded-xl border border-border bg-card/40 p-4">
-                <div>
-                  <p className="font-medium text-sm">Split deliveries</p>
-                  <p className="text-xs text-muted-foreground">
-                    Allow serving a node multiple times
-                  </p>
-                </div>
-                <Switch
-                  id="constraint-split-deliveries"
-                  ref={field.ref}
-                  onBlur={field.onBlur}
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                />
-              </div>
-            )}
-          />
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Controller
