@@ -36,14 +36,12 @@ def test_generate_returns_python_script() -> None:
 
 
 def test_invalid_config_returns_422_with_operation_id() -> None:
-    response = client.post(
-        "/model/generate", json=payload(constraints={"allow_split_deliveries": True})
-    )
+    response = client.post("/model/generate", json=payload(depot_index=5))
 
     assert response.status_code == 422
     detail = response.json()["detail"]
     assert detail["id"] == response.headers["x-operation-id"]
-    assert "not supported" in detail["errors"][0]["msg"]
+    assert "depot_index 5 out of range" in detail["errors"][0]["msg"]
     # the request body is not echoed back
     assert all("input" not in error for error in detail["errors"])
 
@@ -102,8 +100,6 @@ def test_openapi_documents_the_request_body() -> None:
     body = spec["paths"]["/model/generate"]["post"]["requestBody"]
 
     assert body["content"]["application/json"]["schema"]["$ref"].endswith("/RoutingConfig")
-    strategies = spec["components"]["schemas"]["SolverOptions"]["properties"][
-        "first_solution_strategy"
-    ]["enum"]
+    strategies = spec["components"]["schemas"]["FirstSolutionStrategy"]["enum"]
     assert "PATH_CHEAPEST_ARC" in strategies
     assert "EVALUATOR_STRATEGY" not in strategies

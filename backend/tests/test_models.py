@@ -30,8 +30,36 @@ def test_valid_config_passes() -> None:
     RoutingConfig.model_validate(base_cfg())
 
 
-def test_split_deliveries_are_rejected_until_supported() -> None:
-    assert_invalid(base_cfg(constraints={"allow_split_deliveries": True}), "not supported")
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"constraints": {"allow_split_deliveries": True}},  # removed, never supported
+        {"objective": {"weights": {"distance": 1}, "primary": "distance"}},  # removed no-op
+        {"typo_field": 1},
+    ],
+)
+def test_unknown_fields_are_rejected(overrides: dict[str, Any]) -> None:
+    assert_invalid(base_cfg(**overrides), "Extra inputs are not permitted")
+
+
+def test_unknown_location_and_vehicle_fields_are_rejected() -> None:
+    cfg = base_cfg()
+    cfg["vehicles"][0]["loading_priority"] = 1  # removed no-op
+    assert_invalid(cfg, "Extra inputs are not permitted")
+    cfg = base_cfg()
+    cfg["locations"][0]["is_depot"] = True  # removed no-op
+    assert_invalid(cfg, "Extra inputs are not permitted")
+
+
+def test_time_window_must_be_ordered() -> None:
+    cfg = base_cfg()
+    cfg["locations"][1]["time_window"] = [10, 5]
+    assert_invalid(cfg, "start must be <= end")
+
+
+@pytest.mark.parametrize("field", ["locations", "vehicles"])
+def test_locations_and_vehicles_are_required(field: str) -> None:
+    assert_invalid(base_cfg(**{field: []}), "at least 1 item")
 
 
 def test_unknown_objective_is_rejected() -> None:
