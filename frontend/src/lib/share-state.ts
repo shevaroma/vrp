@@ -1,0 +1,188 @@
+import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
+
+/** Hash key holding the compressed editor contents. */
+export const EDITORS_HASH_KEY = "data";
+
+type FieldKind = "text" | "number" | "boolean";
+
+// Each form field shared via the query string; the param name is its dotted path.
+const SHARED_FIELDS: { path: string; kind: FieldKind }[] = [
+  { path: "name", kind: "text" },
+  { path: "description", kind: "text" },
+  { path: "depot_index", kind: "number" },
+  { path: "distance_metric", kind: "text" },
+  { path: "distance_scale", kind: "number" },
+  { path: "constraints.capacity", kind: "boolean" },
+  { path: "constraints.time_windows", kind: "boolean" },
+  { path: "constraints.max_route_distance", kind: "number" },
+  { path: "constraints.max_route_time", kind: "number" },
+  { path: "solver_options.first_solution_strategy", kind: "text" },
+  { path: "solver_options.time_limit_seconds", kind: "number" },
+  { path: "solver_options.log_search", kind: "boolean" },
+  { path: "allow_partial_solution", kind: "boolean" },
+  { path: "objective_primary", kind: "text" },
+  { path: "objective_distance_weight", kind: "number" },
+  { path: "objective_vehicles_weight", kind: "number" },
+  { path: "objective_fixed_costs_weight", kind: "number" },
+  { path: "objective_total_time_weight", kind: "number" },
+  { path: "objective_tardiness_weight", kind: "number" },
+  { path: "objective_resource_usage_weight", kind: "number" },
+  { path: "objective_max_route_weight", kind: "number" },
+];
+
+const EDITOR_KEYS: (keyof BuilderEditors)[] = [
+  "locations",
+  "vehicles",
+  "distanceMatrix",
+  "pickupsDeliveries",
+  "penalties",
+  "resources",
+];
+
+type Tree = Record<string, unknown>;
+
+const getPath = (source: unknown, path: string): unknown =>
+  path
+    .split(".")
+    .reduce<unknown>(
+      (node, key) =>
+        typeof node === "object" && node !== null
+          ? (node as Tree)[key]
+          : undefined,
+      source,
+    );
+
+const setPath = (target: Tree, path: string, value: unknown) => {
+  const keys = path.split(".");
+  const last = keys.pop();
+  if (last === undefined) {
+    return;
+  }
+  let node = target;
+  for (const key of keys) {
+    node = node[key] as Tree;
+  }
+  node[last] = value;
+};
+
+/** Query params for every field that differs from its default. */
+export const formValuesToParams = (
+  values: BuilderFormValues,
+  defaults: BuilderFormValues,
+): URLSearchParams => {
+  const params = new URLSearchParams();
+  for (const { path, kind } of SHARED_FIELDS) {
+    const value = getPath(values, path);
+    const fallback = getPath(defaults, path);
+    if (kind === "text") {
+      const text = typeof value === "string" ? value.trim() : "";
+      const defaultText = typeof fallback === "string" ? fallback.trim() : "";
+      if (text && text !== defaultText) {
+        params.set(path, text);
+      }
+    } else if (kind === "number") {
+      if (typeof value === "number" && Number.isFinite(value)) {
+        if (value !== fallback) {
+          params.set(path, String(value));
+        }
+      }
+    } else if (typeof value === "boolean" && value !== fallback) {
+      params.set(path, String(value));
+    }
+  }
+  return params;
+};
+
+/** Defaults overlaid with whatever valid fields the query string carries. */
+export const paramsToFormValues = (
+  params: URLSearchParams,
+  defaults: BuilderFormValues,
+): BuilderFormValues => {
+  const values = structuredClone(defaults);
+  for (const { path, kind } of SHARED_FIELDS) {
+    const raw = params.get(path);
+    if (raw === null) {
+      continue;
+    }
+    if (kind === "text") {
+      setPath(values as unknown as Tree, path, raw);
+    } else if (kind === "number") {
+      const parsed = Number(raw);
+      if (raw.trim() !== "" && Number.isFinite(parsed)) {
+        setPath(values as unknown as Tree, path, parsed);
+      }
+    } else if (raw === "true" || raw === "false") {
+      setPath(values as unknown as Tree, path, raw === "true");
+    }
+  }
+  return values;
+};
+
+const toBase64Url = (bytes: Uint8Array): string => {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+};
+
+const fromBase64Url = (text: string): Uint8Array<ArrayBuffer> => {
+  const base64 = text.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+};
+
+const transform = async (
+  bytes: Uint8Array<ArrayBuffer>,
+  stream: CompressionStream | DecompressionStream,
+): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(
+    await new Response(
+      new Blob([bytes]).stream().pipeThrough(stream),
+    ).arrayBuffer(),
+  );
+
+/** Compressed, URL-safe encoding of the non-empty editors, or null if all are empty. */
+export const encodeEditors = async (
+  editors: BuilderEditors,
+): Promise<string | null> => {
+  const filled = Object.fromEntries(
+    EDITOR_KEYS.filter((key) => editors[key].trim()).map((key) => [
+      key,
+      editors[key],
+    ]),
+  );
+  if (Object.keys(filled).length === 0) {
+    return null;
+  }
+  const json = new TextEncoder().encode(JSON.stringify(filled));
+  return toBase64Url(
+    await transform(json, new CompressionStream("deflate-raw")),
+  );
+};
+
+/** Inverse of encodeEditors; ignores unknown keys. Throws on corrupt input. */
+export const decodeEditors = async (
+  encoded: string,
+): Promise<Partial<BuilderEditors>> => {
+  const bytes = await transform(
+    fromBase64Url(encoded),
+    new DecompressionStream("deflate-raw"),
+  );
+  const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  if (typeof parsed !== "object" || parsed === null) {
+    throw new Error("Shared editor data is not an object");
+  }
+  const result: Partial<BuilderEditors> = {};
+  for (const key of EDITOR_KEYS) {
+    const value = (parsed as Tree)[key];
+    if (typeof value === "string") {
+      result[key] = value;
+    }
+  }
+  return result;
+};

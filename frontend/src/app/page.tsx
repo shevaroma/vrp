@@ -43,7 +43,7 @@ export default function BuilderPage() {
     onSubmit,
   } = useBuilderSubmission(form, editors);
 
-  useShareableUrl(form, initialValues, preview.values);
+  useShareableUrl(form, initialValues, preview.values, editors, setEditor);
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">

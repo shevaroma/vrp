@@ -1,167 +1,98 @@
-import { useEffect } from "react";
-import { useWatch, type UseFormReturn } from "react-hook-form";
+import { useEffect, useState } from "react";
 
-import type { BuilderFormValues } from "@/types/builder-models";
+import {
+  decodeEditors,
+  EDITORS_HASH_KEY,
+  encodeEditors,
+  formValuesToParams,
+  paramsToFormValues,
+} from "@/lib/share-state";
 
-const trim = (value: string | null | undefined): string => {
-  if (typeof value !== "string") {
-    return "";
-  }
-  return value.trim();
-};
+import type {
+  BuilderEditors,
+  BuilderFormValues,
+  EditorKey,
+} from "@/types/builder-models";
+import type { UseFormReturn } from "react-hook-form";
 
+const WRITE_DELAY_MS = 300;
+
+/**
+ * Keeps the URL in sync with the builder so it can be shared: changed form fields
+ * go in the query string, editor contents (compressed) in the hash. On load the
+ * URL is read back into the form and editors before any write happens.
+ */
 export const useShareableUrl = (
   form: UseFormReturn<BuilderFormValues>,
   initialValues: BuilderFormValues,
-  providedValues?: BuilderFormValues,
+  values: BuilderFormValues,
+  editors: BuilderEditors,
+  setEditor: (key: EditorKey, value: string) => void,
 ) => {
-  const watchedValues =
-    providedValues ??
-    (useWatch({
-      control: form.control,
-      defaultValue: initialValues,
-    }) as BuilderFormValues);
+  const [restored, setRestored] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") {
+    let cancelled = false;
+
+    const restore = async () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.size > 0) {
+        form.reset(paramsToFormValues(params, initialValues));
+      }
+
+      const encoded = new URLSearchParams(window.location.hash.slice(1)).get(
+        EDITORS_HASH_KEY,
+      );
+      if (encoded) {
+        try {
+          const shared = await decodeEditors(encoded);
+          if (!cancelled) {
+            for (const [key, value] of Object.entries(shared)) {
+              setEditor(key as EditorKey, value);
+            }
+          }
+        } catch (error) {
+          console.warn("Ignoring unreadable shared editor data", error);
+        }
+      }
+
+      if (!cancelled) {
+        setRestored(true);
+      }
+    };
+
+    void restore();
+    return () => {
+      cancelled = true;
+    };
+  }, [form, initialValues, setEditor]);
+
+  useEffect(() => {
+    if (!restored) {
       return;
     }
+    let cancelled = false;
 
-    const params = new URLSearchParams();
-    const defaults = initialValues;
-
-    const pushTextIfChanged = (
-      key: string,
-      value: string | null | undefined,
-      defaultValue: string | null | undefined,
-    ) => {
-      const trimmedValue = trim(value);
-      const trimmedDefault = trim(defaultValue);
-      if (!trimmedValue || trimmedValue === trimmedDefault) {
+    const write = async () => {
+      const search = formValuesToParams(values, initialValues).toString();
+      const encoded = await encodeEditors(editors);
+      if (cancelled) {
         return;
       }
-      params.set(key, trimmedValue);
+      const hash = encoded ? `#${EDITORS_HASH_KEY}=${encoded}` : "";
+      const target = `${window.location.pathname}${search ? `?${search}` : ""}${hash}`;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (target !== current) {
+        window.history.replaceState(null, "", target);
+      }
     };
 
-    const pushNumberIfChanged = (
-      key: string,
-      value: number | null | undefined,
-      defaultValue: number | null | undefined,
-    ) => {
-      if (value === null || value === undefined) {
-        return;
-      }
-      if (
-        defaultValue !== null &&
-        defaultValue !== undefined &&
-        value === defaultValue
-      ) {
-        return;
-      }
-      params.set(key, String(value));
+    const timer = setTimeout(() => {
+      void write();
+    }, WRITE_DELAY_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
     };
-
-    const pushBooleanIfChanged = (
-      key: string,
-      value: boolean,
-      defaultValue: boolean,
-    ) => {
-      if (value === defaultValue) {
-        return;
-      }
-      params.set(key, String(value));
-    };
-
-    pushTextIfChanged("name", watchedValues.name, defaults.name);
-    pushTextIfChanged(
-      "description",
-      watchedValues.description,
-      defaults.description,
-    );
-
-    if (watchedValues.depot_index !== defaults.depot_index) {
-      params.set("depot_index", String(watchedValues.depot_index));
-    }
-
-    if (watchedValues.distance_metric !== defaults.distance_metric) {
-      params.set("distance_metric", watchedValues.distance_metric);
-    }
-    pushNumberIfChanged(
-      "distance_scale",
-      watchedValues.distance_scale,
-      defaults.distance_scale,
-    );
-
-    pushBooleanIfChanged(
-      "constraints.capacity",
-      watchedValues.constraints.capacity,
-      defaults.constraints.capacity,
-    );
-    pushBooleanIfChanged(
-      "constraints.time_windows",
-      watchedValues.constraints.time_windows,
-      defaults.constraints.time_windows,
-    );
-    pushNumberIfChanged(
-      "constraints.max_route_distance",
-      watchedValues.constraints.max_route_distance,
-      defaults.constraints.max_route_distance,
-    );
-    pushNumberIfChanged(
-      "constraints.max_route_time",
-      watchedValues.constraints.max_route_time,
-      defaults.constraints.max_route_time,
-    );
-
-    pushTextIfChanged(
-      "solver_options.first_solution_strategy",
-      watchedValues.solver_options.first_solution_strategy,
-      defaults.solver_options.first_solution_strategy,
-    );
-    pushNumberIfChanged(
-      "solver_options.time_limit_seconds",
-      watchedValues.solver_options.time_limit_seconds,
-      defaults.solver_options.time_limit_seconds,
-    );
-    pushBooleanIfChanged(
-      "solver_options.log_search",
-      watchedValues.solver_options.log_search,
-      defaults.solver_options.log_search,
-    );
-
-    pushBooleanIfChanged(
-      "allow_partial_solution",
-      watchedValues.allow_partial_solution,
-      defaults.allow_partial_solution,
-    );
-
-    pushTextIfChanged(
-      "objective_primary",
-      watchedValues.objective_primary,
-      defaults.objective_primary,
-    );
-    pushNumberIfChanged(
-      "objective_distance_weight",
-      watchedValues.objective_distance_weight,
-      defaults.objective_distance_weight,
-    );
-    pushNumberIfChanged(
-      "objective_vehicles_weight",
-      watchedValues.objective_vehicles_weight,
-      defaults.objective_vehicles_weight,
-    );
-    pushNumberIfChanged(
-      "objective_fixed_costs_weight",
-      watchedValues.objective_fixed_costs_weight,
-      defaults.objective_fixed_costs_weight,
-    );
-
-    const queryString = params.toString();
-    const nextSearch = queryString ? `?${queryString}` : "";
-    const target = `${window.location.pathname}${nextSearch}${window.location.hash}`;
-
-    if (window.location.search !== nextSearch) {
-      window.history.replaceState(null, "", target);
-    }
-  }, [watchedValues, initialValues]);
+  }, [restored, values, editors, initialValues]);
 };

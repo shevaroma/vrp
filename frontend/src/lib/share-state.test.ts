@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+
+import { cloneEditorDefaults, cloneFormDefaults } from "@/lib/builder-defaults";
+import {
+  decodeEditors,
+  encodeEditors,
+  formValuesToParams,
+  paramsToFormValues,
+} from "@/lib/share-state";
+
+describe("form values in the query string", () => {
+  it("omits fields that match the defaults", () => {
+    const defaults = cloneFormDefaults();
+    expect(formValuesToParams(defaults, defaults).toString()).toBe("");
+  });
+
+  it("round-trips every kind of changed field", () => {
+    const defaults = cloneFormDefaults();
+    const values = cloneFormDefaults();
+    values.name = "Kyiv depots";
+    values.distance_metric = "matrix";
+    values.distance_scale = 1000;
+    values.constraints.capacity = false;
+    values.constraints.max_route_time = 480;
+    values.solver_options.first_solution_strategy = "SAVINGS";
+    values.solver_options.log_search = true;
+    values.objective_tardiness_weight = 7;
+
+    const params = formValuesToParams(values, defaults);
+    expect(params.get("constraints.capacity")).toBe("false");
+    expect(paramsToFormValues(params, defaults)).toEqual(values);
+  });
+
+  it("keeps defaults for invalid or unknown params", () => {
+    const defaults = cloneFormDefaults();
+    const params = new URLSearchParams(
+      "distance_scale=abc&depot_index=&constraints.capacity=maybe&unknown=1",
+    );
+    expect(paramsToFormValues(params, defaults)).toEqual(defaults);
+  });
+
+  it("does not mutate the defaults", () => {
+    const defaults = cloneFormDefaults();
+    paramsToFormValues(
+      new URLSearchParams("constraints.capacity=false"),
+      defaults,
+    );
+    expect(defaults).toEqual(cloneFormDefaults());
+  });
+});
+
+describe("editors in the hash", () => {
+  it("returns null when every editor is empty", async () => {
+    expect(await encodeEditors(cloneEditorDefaults())).toBeNull();
+  });
+
+  it("round-trips editor contents through a URL-safe string", async () => {
+    const editors = {
+      ...cloneEditorDefaults(),
+      locations: JSON.stringify(
+        Array.from({ length: 200 }, (_, id) => ({
+          id,
+          x: id,
+          y: 0,
+          name: "Київ",
+        })),
+      ),
+      vehicles: '[{"id": 1, "capacity": 10}]',
+    };
+
+    const encoded = await encodeEditors(editors);
+    expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect((encoded ?? "").length).toBeLessThan(editors.locations.length);
+    expect(await decodeEditors(encoded ?? "")).toEqual({
+      locations: editors.locations,
+      vehicles: editors.vehicles,
+    });
+  });
+
+  it("rejects corrupt data", async () => {
+    await expect(decodeEditors("not-valid-data")).rejects.toThrow();
+  });
+});
