@@ -20,7 +20,6 @@ const SHARED_FIELDS: { path: string; kind: FieldKind }[] = [
   { path: "solver_options.time_limit_seconds", kind: "number" },
   { path: "solver_options.log_search", kind: "boolean" },
   { path: "allow_partial_solution", kind: "boolean" },
-  { path: "objective_primary", kind: "text" },
   { path: "objective_distance_weight", kind: "number" },
   { path: "objective_vehicles_weight", kind: "number" },
   { path: "objective_fixed_costs_weight", kind: "number" },

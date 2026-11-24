@@ -1,7 +1,5 @@
 import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 
-const deepClone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-
 const DEFAULT_EDITORS: BuilderEditors = {
   locations: "",
   vehicles: "",
@@ -30,7 +28,6 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
     log_search: false,
   },
   allow_partial_solution: false,
-  objective_primary: "distance",
   objective_distance_weight: 0,
   objective_vehicles_weight: 0,
   objective_fixed_costs_weight: 0,
@@ -41,9 +38,7 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
 };
 
 export const cloneFormDefaults = (): BuilderFormValues =>
-  deepClone(DEFAULT_FORM_VALUES);
+  structuredClone(DEFAULT_FORM_VALUES);
 
 export const cloneEditorDefaults = (): BuilderEditors =>
-  deepClone(DEFAULT_EDITORS);
-
-export { deepClone };
+  structuredClone(DEFAULT_EDITORS);

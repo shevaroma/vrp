@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { zPenaltyNode, zVehicle } from "@/api/schemas";
 import { cloneFormDefaults } from "@/lib/builder-defaults";
 import {
   buildObjective,
@@ -7,7 +8,6 @@ import {
   parseRequiredArray,
   PayloadError,
 } from "@/lib/payload-utils";
-import { penaltySchema, vehicleSchema } from "@/schemas/payload";
 
 import type { BuilderFormValues } from "@/types/builder-models";
 
@@ -26,10 +26,7 @@ const catchError = (fn: () => unknown): unknown => {
 
 describe("buildObjective", () => {
   it("falls back to distance when every weight is zero", () => {
-    expect(buildObjective(formValues())).toEqual({
-      primary: "distance",
-      weights: { distance: 1 },
-    });
+    expect(buildObjective(formValues())).toEqual({ weights: { distance: 1 } });
   });
 
   it("includes only positive weights", () => {
@@ -59,34 +56,10 @@ describe("buildObjective", () => {
       minimize_max_route: 4,
     });
   });
-
-  it("keeps the primary objective when it has a weight", () => {
-    const objective = buildObjective(
-      formValues({
-        objective_primary: "vehicles_used",
-        objective_distance_weight: 1,
-        objective_vehicles_weight: 10,
-      }),
-    );
-    expect(objective.primary).toBe("vehicles_used");
-  });
-
-  it("moves the primary objective to a weighted key when it has none", () => {
-    const objective = buildObjective(
-      formValues({
-        objective_primary: "distance",
-        objective_vehicles_weight: 10,
-      }),
-    );
-    expect(objective).toEqual({
-      primary: "vehicles_used",
-      weights: { vehicles_used: 10 },
-    });
-  });
 });
 
 describe("parseOptionalJSON", () => {
-  const schema = penaltySchema.array();
+  const schema = zPenaltyNode.array();
 
   it("returns null for blank input", () => {
     expect(parseOptionalJSON("penalties", "  \n", schema)).toBeNull();
@@ -124,24 +97,20 @@ describe("parseOptionalJSON", () => {
 
 describe("parseRequiredArray", () => {
   it("requires a value", () => {
-    expect(() => parseRequiredArray("vehicles", "", vehicleSchema)).toThrow(
+    expect(() => parseRequiredArray("vehicles", "", zVehicle)).toThrow(
       "Vehicles cannot be empty",
     );
   });
 
   it("parses an array of items", () => {
     expect(
-      parseRequiredArray(
-        "vehicles",
-        '[{"id": 1, "capacity": 10}]',
-        vehicleSchema,
-      ),
+      parseRequiredArray("vehicles", '[{"id": 1, "capacity": 10}]', zVehicle),
     ).toEqual([{ id: 1, capacity: 10 }]);
   });
 
   it("tags errors with the editor and names the offending field", () => {
     const caught = catchError(() =>
-      parseRequiredArray("vehicles", '[{"id": "one"}]', vehicleSchema),
+      parseRequiredArray("vehicles", '[{"id": "one"}]', zVehicle),
     );
     expect(caught).toBeInstanceOf(PayloadError);
     expect((caught as PayloadError).editor).toBe("vehicles");
@@ -150,7 +119,7 @@ describe("parseRequiredArray", () => {
 
   it("rejects unknown keys", () => {
     expect(() =>
-      parseRequiredArray("vehicles", '[{"id": 1, "speed": 5}]', vehicleSchema),
+      parseRequiredArray("vehicles", '[{"id": 1, "speed": 5}]', zVehicle),
     ).toThrow(/Invalid Vehicles JSON/);
   });
 });

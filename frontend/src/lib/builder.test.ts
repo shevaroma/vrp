@@ -49,7 +49,7 @@ describe("buildPayload", () => {
       penalties: null,
       resources: null,
       allow_partial_solution: false,
-      objective: { primary: "distance", weights: { distance: 1 } },
+      objective: { weights: { distance: 1 } },
     });
     expect(payload.locations).toHaveLength(2);
     expect(payload.vehicles).toEqual([{ id: 1, capacity: 10 }]);

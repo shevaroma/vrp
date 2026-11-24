@@ -2,11 +2,8 @@ import { z } from "zod";
 
 import { editorLabels } from "@/lib/builder-constants";
 
-import type {
-  BuilderFormValues,
-  EditorKey,
-  Objective,
-} from "@/types/builder-models";
+import type { Objective, ObjectiveName } from "@/api/schemas";
+import type { BuilderFormValues, EditorKey } from "@/types/builder-models";
 
 /** A payload problem tied to the data editor that caused it. */
 export class PayloadError extends Error {
@@ -29,14 +26,20 @@ const describe = (error: unknown): string => {
 const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
+/**
+ * Validates an editor's JSON against its schema and returns the JSON as written:
+ * the backend fills in its own defaults, so the request stays what the user typed.
+ */
 export const parseEditorJSON = <S extends z.ZodType>(
   editor: EditorKey,
   raw: string,
   schema: S,
   label: string = editorLabels[editor],
-): z.infer<S> => {
+): z.input<S> => {
   try {
-    return schema.parse(JSON.parse(raw));
+    const value = JSON.parse(raw) as unknown;
+    schema.parse(value);
+    return value as z.input<S>;
   } catch (error) {
     throw new PayloadError(editor, `Invalid ${label} JSON: ${describe(error)}`);
   }
@@ -46,7 +49,7 @@ export const parseOptionalJSON = <S extends z.ZodType>(
   editor: EditorKey,
   raw: string,
   schema: S,
-): z.infer<S> | null => {
+): z.input<S> | null => {
   const trimmed = raw.trim();
   return trimmed ? parseEditorJSON(editor, trimmed, schema) : null;
 };
@@ -55,7 +58,7 @@ export const parseRequiredArray = <S extends z.ZodType>(
   editor: EditorKey,
   raw: string,
   schema: S,
-): z.infer<S>[] => {
+): z.input<S>[] => {
   const label = capitalize(editorLabels[editor]);
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -75,7 +78,7 @@ export const buildObjective = (
   values: BuilderFormValues,
   context: ObjectiveContext = { timeWindows: true, resources: true },
 ): Objective => {
-  const candidates: [string, number, boolean][] = [
+  const candidates: [ObjectiveName, number, boolean][] = [
     ["distance", values.objective_distance_weight, true],
     ["vehicles_used", values.objective_vehicles_weight, true],
     ["fixed_costs", values.objective_fixed_costs_weight, true],
@@ -97,9 +100,5 @@ export const buildObjective = (
   if (Object.keys(weights).length === 0) {
     weights.distance = 1;
   }
-  const primary =
-    values.objective_primary in weights
-      ? values.objective_primary
-      : (Object.keys(weights)[0] ?? "distance");
-  return { primary, weights };
+  return { weights };
 };

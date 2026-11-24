@@ -1,0 +1,40 @@
+// Request schemas and types, all derived from the backend's OpenAPI schema.
+// Edit backend/app/models.py, then regenerate (see openapi-ts.config.ts); don't edit by hand.
+import {
+  zDistanceMetric,
+  zFirstSolutionStrategy,
+  zLocation,
+  zObjectiveName,
+  zPenaltyNode,
+  zPickupDeliveryPair,
+  zResourceConstraint,
+  zRoutingConfig,
+  zVehicle,
+} from "@/api/generated/zod.gen";
+
+import type { zObjective } from "@/api/generated/zod.gen";
+import type { z } from "zod";
+
+export {
+  zDistanceMetric,
+  zFirstSolutionStrategy,
+  zLocation,
+  zObjectiveName,
+  zPenaltyNode,
+  zPickupDeliveryPair,
+  zResourceConstraint,
+  zVehicle,
+};
+
+/** The distance matrix editor's content: `distance_matrix` without its null/undefined. */
+export const zDistanceMatrix = zRoutingConfig.shape.distance_matrix
+  .unwrap()
+  .unwrap();
+
+// Input types: what the client sends (fields with server defaults stay optional).
+export type RoutingConfigPayload = z.input<typeof zRoutingConfig>;
+export type Location = z.input<typeof zLocation>;
+export type Vehicle = z.input<typeof zVehicle>;
+export type Objective = z.input<typeof zObjective>;
+export type ObjectiveName = z.infer<typeof zObjectiveName>;
+export type DistanceMetric = z.infer<typeof zDistanceMetric>;

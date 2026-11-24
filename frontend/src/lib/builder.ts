@@ -1,5 +1,13 @@
 import { create } from "zustand";
 
+import {
+  zDistanceMatrix,
+  zLocation,
+  zPenaltyNode,
+  zPickupDeliveryPair,
+  zResourceConstraint,
+  zVehicle,
+} from "@/api/schemas";
 import { cloneEditorDefaults } from "@/lib/builder-defaults";
 import {
   buildObjective,
@@ -8,23 +16,13 @@ import {
   parseRequiredArray,
   PayloadError,
 } from "@/lib/payload-utils";
-import {
-  distanceMatrixSchema,
-  locationSchema,
-  penaltySchema,
-  pickupSchema,
-  resourceSchema,
-  vehicleSchema,
-} from "@/schemas/payload";
 
+import type { Location, RoutingConfigPayload, Vehicle } from "@/api/schemas";
 import type {
   BuilderEditors,
   BuilderFormValues,
   BuilderStore,
-  Location,
   ConstraintAvailability,
-  RoutingConfigPayload,
-  Vehicle,
 } from "@/types/builder-models";
 
 /** Which constraints the parsed data can support. */
@@ -39,18 +37,13 @@ export const constraintAvailability = (
 export const buildPayload = (
   values: BuilderFormValues,
   editors: BuilderEditors,
-): RoutingConfigPayload => {
-  const locations: Location[] = parseRequiredArray(
+) => {
+  const locations = parseRequiredArray(
     "locations",
     editors.locations,
-    locationSchema,
+    zLocation,
   );
-
-  const vehicles: Vehicle[] = parseRequiredArray(
-    "vehicles",
-    editors.vehicles,
-    vehicleSchema,
-  );
+  const vehicles = parseRequiredArray("vehicles", editors.vehicles, zVehicle);
 
   let distance_matrix: number[][] | null = null;
   if (values.distance_metric === "matrix") {
@@ -64,26 +57,26 @@ export const buildPayload = (
     distance_matrix = parseEditorJSON(
       "distanceMatrix",
       trimmed,
-      distanceMatrixSchema,
+      zDistanceMatrix,
     );
   }
 
   const pickups_deliveries = parseOptionalJSON(
     "pickupsDeliveries",
     editors.pickupsDeliveries,
-    pickupSchema.array(),
+    zPickupDeliveryPair.array(),
   );
 
   const penalties = parseOptionalJSON(
     "penalties",
     editors.penalties,
-    penaltySchema.array(),
+    zPenaltyNode.array(),
   );
 
   const resources = parseOptionalJSON(
     "resources",
     editors.resources,
-    resourceSchema,
+    zResourceConstraint,
   );
 
   const availability = constraintAvailability(locations, vehicles);
@@ -118,7 +111,7 @@ export const buildPayload = (
     penalties,
     resources,
     allow_partial_solution: values.allow_partial_solution,
-  };
+  } satisfies RoutingConfigPayload;
 };
 
 export const useBuilderStore = create<BuilderStore>((set) => ({

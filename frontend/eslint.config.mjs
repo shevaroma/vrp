@@ -19,6 +19,7 @@ export default defineConfig([
       ".git/**",
       "*.min.js",
       "src/components/ui/**",
+      "src/api/generated/**",
     ],
   },
 

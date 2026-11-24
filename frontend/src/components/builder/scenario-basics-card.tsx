@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { OBJECTIVES, DISTANCE_METRICS } from "@/lib/builder-constants";
+import { DISTANCE_METRICS } from "@/lib/builder-constants";
 
 import type { BuilderFormValues } from "@/types/builder-models";
 
@@ -106,30 +106,6 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
                     {DISTANCE_METRICS.map((metric) => (
                       <SelectItem key={metric.value} value={metric.value}>
                         {metric.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-          </div>
-
-          <div className="flex-1 flex items-center gap-2">
-            <Label htmlFor="objective_primary" className="whitespace-nowrap">
-              Primary objective
-            </Label>
-            <Controller
-              control={form.control}
-              name="objective_primary"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="objective_primary" className="w-48">
-                    <SelectValue placeholder="Pick objective" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {OBJECTIVES.map((objective) => (
-                      <SelectItem key={objective.value} value={objective.value}>
-                        {objective.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
