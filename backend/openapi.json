@@ -1,0 +1,687 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "VRP Model Configurator",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/model/generate": {
+      "post": {
+        "tags": [
+          "generator",
+          "generator"
+        ],
+        "summary": "Generate Template",
+        "operationId": "generate_template_model_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Generated OR-Tools solver script (downloaded as an attachment).",
+            "content": {
+              "text/x-python": {}
+            }
+          },
+          "422": {
+            "description": "Invalid configuration: `{detail: {id, errors}}`."
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Root",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Root  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Constraints": {
+        "properties": {
+          "capacity": {
+            "type": "boolean",
+            "title": "Capacity",
+            "default": false
+          },
+          "time_windows": {
+            "type": "boolean",
+            "title": "Time Windows",
+            "default": false
+          },
+          "max_route_distance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Route Distance",
+            "description": "0 or null = no limit"
+          },
+          "max_route_time": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Route Time",
+            "description": "0 or null = no limit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Constraints"
+      },
+      "DistanceMetric": {
+        "type": "string",
+        "enum": [
+          "euclidean",
+          "matrix"
+        ],
+        "title": "DistanceMetric"
+      },
+      "FirstSolutionStrategy": {
+        "type": "string",
+        "enum": [
+          "AUTOMATIC",
+          "PATH_CHEAPEST_ARC",
+          "PATH_MOST_CONSTRAINED_ARC",
+          "SAVINGS",
+          "PARALLEL_SAVINGS",
+          "CHRISTOFIDES",
+          "ALL_UNPERFORMED",
+          "BEST_INSERTION",
+          "PARALLEL_CHEAPEST_INSERTION",
+          "SEQUENTIAL_CHEAPEST_INSERTION",
+          "LOCAL_CHEAPEST_INSERTION",
+          "LOCAL_CHEAPEST_COST_INSERTION",
+          "GLOBAL_CHEAPEST_ARC",
+          "LOCAL_CHEAPEST_ARC",
+          "FIRST_UNBOUND_MIN_VALUE"
+        ],
+        "title": "FirstSolutionStrategy"
+      },
+      "Location": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          },
+          "demand": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demand",
+            "default": 0
+          },
+          "service_time": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Time",
+            "default": 0
+          },
+          "time_window": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer",
+                    "minimum": 0.0
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 0.0
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Window"
+          },
+          "skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills"
+          },
+          "allowed_vehicle_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Vehicle Ids",
+            "description": "Vehicle `id` values allowed to serve this location."
+          },
+          "loading_slots": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loading Slots",
+            "description": "Max vehicles loading/unloading at this depot at the same time."
+          },
+          "loading_time": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loading Time",
+            "description": "Loading time at the start of each route departing this depot."
+          },
+          "unloading_time": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unloading Time",
+            "description": "Unloading time at the end of each route returning to this depot."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Location"
+      },
+      "Objective": {
+        "properties": {
+          "weights": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                "propertyNames": {
+                  "$ref": "#/components/schemas/ObjectiveName"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Objective"
+      },
+      "ObjectiveName": {
+        "type": "string",
+        "enum": [
+          "distance",
+          "vehicles_used",
+          "fixed_costs",
+          "total_time",
+          "tardiness",
+          "resource_usage",
+          "minimize_max_route"
+        ],
+        "title": "ObjectiveName"
+      },
+      "PenaltyNode": {
+        "properties": {
+          "node": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Node"
+          },
+          "penalty": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Penalty"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "node",
+          "penalty"
+        ],
+        "title": "PenaltyNode"
+      },
+      "PickupDeliveryPair": {
+        "properties": {
+          "pickup": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pickup"
+          },
+          "delivery": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Delivery"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pickup",
+          "delivery"
+        ],
+        "title": "PickupDeliveryPair"
+      },
+      "ResourceConstraint": {
+        "properties": {
+          "usage": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Usage"
+          },
+          "capacities": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Capacities"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "default": "Resource"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "usage",
+          "capacities"
+        ],
+        "title": "ResourceConstraint"
+      },
+      "RoutingConfig": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Used to name the generated file",
+            "default": "generated_vrp"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Written as a comment at the top of the generated script."
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/Location"
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "minItems": 1,
+            "title": "Locations"
+          },
+          "depot_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Depot Index",
+            "default": 0
+          },
+          "vehicles": {
+            "items": {
+              "$ref": "#/components/schemas/Vehicle"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Vehicles"
+          },
+          "distance_metric": {
+            "$ref": "#/components/schemas/DistanceMetric",
+            "default": "euclidean"
+          },
+          "distance_matrix": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0.0
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Matrix"
+          },
+          "distance_scale": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Distance Scale",
+            "description": "Multiplier applied to euclidean distances before rounding to integers.",
+            "default": 1.0
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/Constraints",
+            "default": {
+              "capacity": false,
+              "time_windows": false
+            }
+          },
+          "objective": {
+            "$ref": "#/components/schemas/Objective",
+            "default": {
+              "weights": {
+                "distance": 1.0
+              }
+            }
+          },
+          "solver_options": {
+            "$ref": "#/components/schemas/SolverOptions",
+            "default": {
+              "first_solution_strategy": "PATH_CHEAPEST_ARC",
+              "time_limit_seconds": 10,
+              "log_search": false
+            }
+          },
+          "pickups_deliveries": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PickupDeliveryPair"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickups Deliveries"
+          },
+          "penalties": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PenaltyNode"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalties"
+          },
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResourceConstraint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allow_partial_solution": {
+            "type": "boolean",
+            "title": "Allow Partial Solution",
+            "description": "Allow dropping non-depot nodes (at a large penalty) when not all can be served.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "locations",
+          "vehicles"
+        ],
+        "title": "RoutingConfig"
+      },
+      "SolverOptions": {
+        "properties": {
+          "first_solution_strategy": {
+            "$ref": "#/components/schemas/FirstSolutionStrategy",
+            "default": "PATH_CHEAPEST_ARC"
+          },
+          "time_limit_seconds": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Time Limit Seconds",
+            "description": "0 = no time limit",
+            "default": 10
+          },
+          "log_search": {
+            "type": "boolean",
+            "title": "Log Search",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SolverOptions"
+      },
+      "Vehicle": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "start_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Index"
+          },
+          "end_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Index"
+          },
+          "fixed_cost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Cost",
+            "default": 0.0
+          },
+          "max_route_distance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Route Distance",
+            "description": "0 or null = no limit"
+          },
+          "max_route_time": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Route Time",
+            "description": "0 or null = no limit"
+          },
+          "skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Vehicle"
+      }
+    }
+  }
+}
