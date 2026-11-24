@@ -1,15 +1,35 @@
+import math
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+
+ObjectiveName = Literal[
+    "distance",
+    "vehicles_used",
+    "fixed_costs",
+    "total_time",
+    "tardiness",
+    "resource_usage",
+    "minimize_max_route",
+]
+# These weights become integer OR-Tools coefficients, so fractions would be lost.
+_INTEGER_WEIGHTS = {"vehicles_used", "total_time", "tardiness", "resource_usage", "minimize_max_route"}
+_RESERVED_DIMENSIONS = {"Time", "Distance", "Capacity", "Load"}
 
 
 class Constraints(BaseModel):
     capacity: bool = False
     time_windows: bool = False
-    max_route_distance: float | None = None
-    max_route_time: int | None = None
-    allow_split_deliveries: bool = False  # advanced; generator can warn if enabled
+    max_route_distance: float | None = Field(default=None, ge=0, description="0 or null = no limit")
+    max_route_time: int | None = Field(default=None, ge=0, description="0 or null = no limit")
+    allow_split_deliveries: bool = False
+
+    @field_validator("allow_split_deliveries")
+    def split_deliveries_unsupported(cls, value: bool) -> bool:
+        if value:
+            raise ValueError("allow_split_deliveries is not supported yet")
+        return value
 
 
 class DistanceMetric(StrEnum):
@@ -21,22 +41,26 @@ class Location(BaseModel):
     id: int
     x: float | None = None
     y: float | None = None
-    demand: float | int | str | None = 0
-    service_time: int | None = 0
+    demand: int | None = Field(default=0, ge=0)
+    service_time: int | None = Field(default=0, ge=0)
     time_window: tuple[int, int] | None = None
     skills: list[str] | None = None
     allowed_vehicle_ids: list[int] | None = None
     is_depot: bool = False
     loading_slots: int | None = Field(
-        default=None, description="If > 1, expand this depot into N slot nodes."
-    )
-    loading_time: float | None = Field(
         default=None,
-        description="Additional loading time at depot (added to service_time).",
+        ge=1,
+        description="Max vehicles loading/unloading at this depot at the same time.",
     )
-    unloading_time: float | None = Field(
+    loading_time: int | None = Field(
         default=None,
-        description="Additional unloading time at depot (added to service_time).",
+        ge=0,
+        description="Loading time at the start of each route departing this depot.",
+    )
+    unloading_time: int | None = Field(
+        default=None,
+        ge=0,
+        description="Unloading time at the end of each route returning to this depot.",
     )
 
     @field_validator("x", "y", mode="before")
@@ -59,26 +83,19 @@ class Location(BaseModel):
             raise ValueError("time_window must be non-negative with start <= end")
         return (start, end)
 
-    @field_validator("loading_slots")
-    def validate_slots(cls, value: Any) -> int | None:
-        if value is None:
-            return value
-        if not isinstance(value, int) or value < 1:
-            raise ValueError("loading_slots must be a positive integer (>= 1).")
-        return value
-
-    @field_validator("loading_time", "unloading_time")
-    def validate_times(cls, value: Any) -> float | None:
-        if value is None:
-            return value
-        if value < 0:
-            raise ValueError("loading_time/unloading_time must be non-negative.")
-        return float(value)
-
 
 class Objective(BaseModel):
-    weights: dict[str, float] | None = Field(default_factory=lambda: {"distance": 1.0})
-    primary: str | None = "distance"
+    weights: dict[ObjectiveName, float] | None = Field(default_factory=lambda: {"distance": 1.0})
+    primary: ObjectiveName | None = "distance"
+
+    @field_validator("weights")
+    def validate_weights(cls, value: dict[str, float] | None) -> dict[str, float] | None:
+        for name, weight in (value or {}).items():
+            if weight < 0:
+                raise ValueError(f"objective weight {name!r} must be non-negative")
+            if name in _INTEGER_WEIGHTS and not float(weight).is_integer():
+                raise ValueError(f"objective weight {name!r} must be a whole number")
+        return value
 
     @field_validator("primary")
     def primary_in_weights(cls, value: Any, info: ValidationInfo) -> str | None:
@@ -118,10 +135,8 @@ class ResourceConstraint(BaseModel):
     def check_lengths(self) -> "ResourceConstraint":
         if not self.usage or not self.capacities:
             raise ValueError("usage and capacities cannot be empty")
-        if not all(isinstance(x, int) for x in self.usage):
-            raise ValueError("usage values must be integers")
-        if not all(isinstance(x, int) for x in self.capacities):
-            raise ValueError("capacities values must be integers")
+        if self.name in _RESERVED_DIMENSIONS:
+            raise ValueError(f"resource name {self.name!r} is reserved; pick another name")
         return self
 
 
@@ -133,16 +148,16 @@ class SolverOptions(BaseModel):
 
 class Vehicle(BaseModel):
     id: int
-    capacity: int | None = None
+    capacity: int | None = Field(default=None, ge=0)
     start_index: int | None = None
     end_index: int | None = None
-    fixed_cost: float | None = 0.0
-    max_route_distance: float | None = None
-    max_route_time: int | None = None
+    fixed_cost: float | None = Field(default=0.0, ge=0)
+    max_route_distance: float | None = Field(default=None, ge=0, description="0 or null = no limit")
+    max_route_time: int | None = Field(default=None, ge=0, description="0 or null = no limit")
     skills: list[str] | None = None
     loading_priority: int | None = Field(
         default=0,
-        description="Optional priority for depot queueing (lower = higher priority).",
+        description="Reserved: not used by the generated solver yet.",
     )
 
 
@@ -158,6 +173,11 @@ class RoutingConfig(BaseModel):
 
     distance_metric: DistanceMetric = DistanceMetric.EUCLIDEAN
     distance_matrix: list[list[int]] | None = None
+    distance_scale: float = Field(
+        default=1.0,
+        gt=0,
+        description="Multiplier applied to euclidean distances before rounding to integers.",
+    )
 
     constraints: Constraints = Constraints()
     objective: Objective = Objective()
@@ -167,13 +187,24 @@ class RoutingConfig(BaseModel):
     penalties: list[PenaltyNode] | None = None
     resources: ResourceConstraint | None = None
 
-    allow_partial_solution: bool = False
+    allow_partial_solution: bool = Field(
+        default=False,
+        description="Allow dropping non-depot nodes (at a large penalty) when not all can be served.",
+    )
 
     @field_validator("vehicles", mode="before")
     def vehicles_not_empty(cls, value: Any) -> Any:
         if not value:
             raise ValueError("At least one vehicle is required")
         return value
+
+    def depot_nodes(self) -> set[int]:
+        """Nodes used as a vehicle start or end; depot_index is the default for both."""
+        nodes: set[int] = set()
+        for vehicle in self.vehicles:
+            nodes.add(self.depot_index if vehicle.start_index is None else vehicle.start_index)
+            nodes.add(self.depot_index if vehicle.end_index is None else vehicle.end_index)
+        return nodes
 
     @model_validator(mode="after")
     def validate_consistency(self) -> "RoutingConfig":
@@ -187,6 +218,12 @@ class RoutingConfig(BaseModel):
         if self.depot_index < 0 or self.depot_index >= num_locations:
             raise ValueError("depot_index out of range for provided locations")
 
+        if len({loc.id for loc in locs}) != num_locations:
+            raise ValueError("location ids must be unique")
+        vehicle_ids = {v.id for v in vehicles}
+        if len(vehicle_ids) != len(vehicles):
+            raise ValueError("vehicle ids must be unique")
+
         if self.distance_metric == DistanceMetric.MATRIX:
             if self.distance_matrix is None:
                 raise ValueError(
@@ -199,12 +236,15 @@ class RoutingConfig(BaseModel):
                 raise ValueError(
                     "distance_matrix must be square with size == number of locations"
                 )
+            if any(cell < 0 for row in matrix for cell in row):
+                raise ValueError("distance_matrix values must be non-negative")
         else:
             for idx, loc in enumerate(locs):
                 if getattr(loc, "x", None) is None or getattr(loc, "y", None) is None:
                     raise ValueError(
                         f"location at index {idx} (id={getattr(loc, 'id', None)}) missing x/y coordinates required for euclidean distance metric"
                     )
+            self._check_euclidean_precision()
 
         for vehicle in vehicles:
             if vehicle.start_index is not None and (
@@ -218,23 +258,54 @@ class RoutingConfig(BaseModel):
             ):
                 raise ValueError(f"vehicle.end_index {vehicle.end_index} out of range")
 
+        depot_nodes = self.depot_nodes()
+
+        for idx, loc in enumerate(locs):
+            has_loading = (
+                loc.loading_slots is not None
+                or loc.loading_time is not None
+                or loc.unloading_time is not None
+            )
+            if has_loading and idx not in depot_nodes:
+                raise ValueError(
+                    f"location {idx} has loading_slots/loading_time/unloading_time but is not a vehicle start/end node"
+                )
+            unknown = set(loc.allowed_vehicle_ids or []) - vehicle_ids
+            if unknown:
+                raise ValueError(
+                    f"location {idx} allowed_vehicle_ids reference unknown vehicle ids {sorted(unknown)}"
+                )
+
         if self.pickups_deliveries:
+            used_nodes: set[int] = set()
             for pair in self.pickups_deliveries:
-                if pair.pickup >= num_locations:
-                    raise ValueError(
-                        f"pickup index {pair.pickup} out of range (num locations {num_locations})"
-                    )
-                if pair.delivery >= num_locations:
-                    raise ValueError(
-                        f"delivery index {pair.delivery} out of range (num locations {num_locations})"
-                    )
+                for label, node in (("pickup", pair.pickup), ("delivery", pair.delivery)):
+                    if node >= num_locations:
+                        raise ValueError(
+                            f"{label} index {node} out of range (num locations {num_locations})"
+                        )
+                    if node in depot_nodes:
+                        raise ValueError(
+                            f"{label} index {node} is a vehicle start/end node"
+                        )
+                    if node in used_nodes:
+                        raise ValueError(f"node {node} appears in more than one pickup/delivery pair")
+                    used_nodes.add(node)
+                if pair.pickup == pair.delivery:
+                    raise ValueError("pickup and delivery must be different nodes")
 
         if self.penalties:
+            seen: set[int] = set()
             for node in self.penalties:
                 if node.node < 0 or node.node >= num_locations:
                     raise ValueError(
                         f"penalty node {node.node} out of range (num locations {num_locations})"
                     )
+                if node.node in depot_nodes:
+                    raise ValueError(f"penalty node {node.node} is a vehicle start/end node")
+                if node.node in seen:
+                    raise ValueError(f"penalty node {node.node} listed more than once")
+                seen.add(node.node)
                 if node.penalty <= 0:
                     raise ValueError("penalty values must be positive integers")
 
@@ -250,4 +321,24 @@ class RoutingConfig(BaseModel):
                     f"resource capacities length {capacities_len} must match number of vehicles {len(vehicles)}"
                 )
 
+        weights = self.objective.weights or {}
+        if weights.get("tardiness") and not self.constraints.time_windows:
+            raise ValueError("tardiness objective requires constraints.time_windows")
+        if weights.get("resource_usage") and not self.resources:
+            raise ValueError("resource_usage objective requires resources")
+
         return self
+
+    def _check_euclidean_precision(self) -> None:
+        """Reject coordinates whose scaled distances round to zero (e.g. raw lat/lon)."""
+        points = [(loc.x or 0.0, loc.y or 0.0) for loc in self.locations]
+        for i, (ax, ay) in enumerate(points):
+            for j in range(i + 1, len(points)):
+                bx, by = points[j]
+                distance = math.hypot(ax - bx, ay - by)
+                if distance > 0 and round(distance * self.distance_scale) == 0:
+                    raise ValueError(
+                        f"locations {i} and {j} are {distance:.4g} apart, which rounds to 0 "
+                        f"with distance_scale={self.distance_scale:g}; increase distance_scale "
+                        "(e.g. 1000) so distances keep their precision"
+                    )

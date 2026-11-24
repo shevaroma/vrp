@@ -21,7 +21,7 @@ async def generate_template(request: Request) -> StreamingResponse:
     except ValidationError as exc:
         clean_errors = sanitize_errors([dict(e) for e in exc.errors()])
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"id": op_id, "errors": clean_errors},
         ) from exc
 
