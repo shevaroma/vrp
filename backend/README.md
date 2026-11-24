@@ -29,18 +29,27 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 
 1. **Clone & install**
    ```bash
-   git clone vrp
+   git clone https://github.com/shevaroma/vrp.git
    cd vrp/backend
    python -m venv .venv
    source .venv/bin/activate
    pip install --upgrade pip
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt   # or requirements.txt for runtime only
    ```
 
 2. **Run the API**
    ```bash
    uvicorn app.main:app --reload
    ```
+
+   Environment variables:
+
+   | Variable             | Default                                         | Purpose |
+   |----------------------|-------------------------------------------------|---------|
+   | `CORS_ALLOW_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000`   | Comma-separated origins allowed to call the API (the frontend's URL). |
+   | `LOG_LEVEL`          | `INFO`                                          | Python logging level. |
+
+   Interactive API docs with the full request schema are at http://127.0.0.1:8000/docs.
 
 3. **Generate a solver (downloads a .py file)**
    ```bash
@@ -62,9 +71,12 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 ### `POST /model/generate`
 
 - **Body** – JSON payload conforming to `RoutingConfig` (see below).
-- **Success** – stream of Python bytes (`text/x-python`) with download headers.
-- **Validation failure** – `422` JSON: `{ "id": "…", "errors": [...] }`.
-- **Server error** – `500` JSON with the same `id` for tracing.
+- **Success** – Python script (`text/x-python`) with download headers.
+- **Validation failure** – `422` JSON: `{ "detail": { "id": "…", "errors": [...] } }`.
+- **Body too large** (over 10 MiB) – `413` JSON with the same shape and an `error` message.
+- **Server error** – `500` JSON: `{ "detail": { "id": "…", "error": "…" } }`.
+
+Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. `solver_options.first_solution_strategy` accepts the OR-Tools strategies that work without extra setup (see `FirstSolutionStrategy` in `app/models.py`; `EVALUATOR_STRATEGY` and `SWEEP` are rejected).
 
 ## Configuration Schema Overview
 
@@ -105,16 +117,20 @@ Configs with `pickups_deliveries` are solved as pickup & delivery problems (sign
 
 The generated solver prints JSON: `status` (`success`, `no_solution`, `error`), `objective`, `total_distance`, `routes` (per vehicle: `vehicle_id`, `vehicle_index`, `used`, `nodes`, `distance`, and `arrival_times` when a Time dimension exists) and `dropped_nodes`.
 
-## Tests
+## Tests & Linting
 
 ```bash
 pytest
+ruff check app tests
+ruff format app tests
 ```
+
+CI (`.github/workflows/ci.yml`) runs the same commands on every push to `main` and on pull requests.
 
 The suite generates solvers for small configs, runs them, and checks the returned routes.
 
 ## Logging & Observability
 
-Every request generates a 24-hex `id` returned via `X-Operation-ID` and in validation/error payloads.
+Every request gets a 24-hex operation `id`, returned in the `X-Operation-ID` header (exposed to browsers via CORS) and in error payloads. The `vrp` logger writes one line per request (`op=<id> METHOD path -> status in Nms`), plus validation failures and full tracebacks for unexpected errors, all tagged with the same `op=<id>`.
 
 ---
