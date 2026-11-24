@@ -2,6 +2,8 @@
 
 Describe a vehicle routing problem (locations, vehicles, constraints, objectives) and download a ready-to-run [Google OR-Tools](https://developers.google.com/optimization/routing) solver script for it.
 
+![Demo: entering a routing problem in the builder, downloading the generated solver, and running it](docs/demo.gif)
+
 | Folder      | What it is |
 |-------------|------------|
 | `backend/`  | FastAPI service: validates the configuration and generates the solver script. See [backend/README.md](backend/README.md). |
