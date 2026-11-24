@@ -14,3 +14,6 @@ out/
 pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+# local env files (keep the example)
+.env*
+!.env.example
