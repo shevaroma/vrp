@@ -113,3 +113,38 @@ def test_coordinates_that_round_to_zero_need_distance_scale() -> None:
     locations = [{"id": i, "x": 50.45 + i * 0.01, "y": 30.52} for i in range(3)]
     assert_invalid(base_cfg(locations=locations), "distance_scale")
     RoutingConfig.model_validate(base_cfg(locations=locations, distance_scale=1000))
+
+
+@pytest.mark.parametrize("strategy", ["EVALUATOR_STRATEGY", "SWEEP", "FASTEST"])
+def test_unusable_first_solution_strategy_is_rejected(strategy: str) -> None:
+    assert_invalid(
+        base_cfg(solver_options={"first_solution_strategy": strategy}),
+        "first_solution_strategy",
+    )
+
+
+def test_strategy_is_case_insensitive() -> None:
+    cfg = RoutingConfig.model_validate(
+        base_cfg(solver_options={"first_solution_strategy": "savings"})
+    )
+    assert cfg.solver_options.first_solution_strategy == "SAVINGS"
+
+
+@pytest.mark.parametrize("seconds", [-1, 3601])
+def test_time_limit_is_bounded(seconds: int) -> None:
+    assert_invalid(base_cfg(solver_options={"time_limit_seconds": seconds}), "time_limit")
+
+
+def test_precision_check_scales_to_many_locations() -> None:
+    import time
+
+    # 100 x 100 grid, 10 units apart: nothing rounds to 0, so every point is checked
+    locations = [{"id": i, "x": (i % 100) * 10, "y": (i // 100) * 10} for i in range(10_000)]
+    started = time.perf_counter()
+    RoutingConfig.model_validate(base_cfg(locations=locations))
+    assert time.perf_counter() - started < 2
+
+
+def test_precision_check_finds_close_points_across_grid_cells() -> None:
+    locations = [{"id": 0, "x": 0.49, "y": 0}, {"id": 1, "x": 0.51, "y": 0}]
+    assert_invalid(base_cfg(locations=locations), "distance_scale")

@@ -102,3 +102,8 @@ def test_openapi_documents_the_request_body() -> None:
     body = spec["paths"]["/model/generate"]["post"]["requestBody"]
 
     assert body["content"]["application/json"]["schema"]["$ref"].endswith("/RoutingConfig")
+    strategies = spec["components"]["schemas"]["SolverOptions"]["properties"][
+        "first_solution_strategy"
+    ]["enum"]
+    assert "PATH_CHEAPEST_ARC" in strategies
+    assert "EVALUATOR_STRATEGY" not in strategies

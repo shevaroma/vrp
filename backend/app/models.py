@@ -23,6 +23,30 @@ _INTEGER_WEIGHTS = {
 }
 _RESERVED_DIMENSIONS = {"Time", "Distance", "Capacity", "Load"}
 
+# OR-Tools strategies that work without extra setup. EVALUATOR_STRATEGY needs a custom
+# evaluator and SWEEP needs node coordinates registered with a sweep arranger.
+FirstSolutionStrategy = Literal[
+    "AUTOMATIC",
+    "PATH_CHEAPEST_ARC",
+    "PATH_MOST_CONSTRAINED_ARC",
+    "SAVINGS",
+    "PARALLEL_SAVINGS",
+    "CHRISTOFIDES",
+    "ALL_UNPERFORMED",
+    "BEST_INSERTION",
+    "PARALLEL_CHEAPEST_INSERTION",
+    "SEQUENTIAL_CHEAPEST_INSERTION",
+    "LOCAL_CHEAPEST_INSERTION",
+    "LOCAL_CHEAPEST_COST_INSERTION",
+    "GLOBAL_CHEAPEST_ARC",
+    "LOCAL_CHEAPEST_ARC",
+    "FIRST_UNBOUND_MIN_VALUE",
+]
+
+MAX_LOCATIONS = 10_000
+MAX_VEHICLES = 1_000
+MAX_TIME_LIMIT_SECONDS = 3_600
+
 
 class Constraints(BaseModel):
     capacity: bool = False
@@ -147,9 +171,15 @@ class ResourceConstraint(BaseModel):
 
 
 class SolverOptions(BaseModel):
-    first_solution_strategy: str = "PATH_CHEAPEST_ARC"
-    time_limit_seconds: int = 10
+    first_solution_strategy: FirstSolutionStrategy = "PATH_CHEAPEST_ARC"
+    time_limit_seconds: int = Field(
+        default=10, ge=0, le=MAX_TIME_LIMIT_SECONDS, description="0 = no time limit"
+    )
     log_search: bool = False
+
+    @field_validator("first_solution_strategy", mode="before")
+    def normalize_strategy(cls, value: Any) -> Any:
+        return value.strip().upper() if isinstance(value, str) else value
 
 
 class Vehicle(BaseModel):
@@ -171,9 +201,9 @@ class RoutingConfig(BaseModel):
     name: str = Field(default="generated_vrp", description="Used to name the generated file")
     description: str | None = None
 
-    locations: list[Location]
+    locations: list[Location] = Field(max_length=MAX_LOCATIONS)
     depot_index: int = 0
-    vehicles: list[Vehicle]
+    vehicles: list[Vehicle] = Field(max_length=MAX_VEHICLES)
 
     distance_metric: DistanceMetric = DistanceMetric.EUCLIDEAN
     distance_matrix: list[list[int]] | None = None
@@ -326,15 +356,25 @@ class RoutingConfig(BaseModel):
         return self
 
     def _check_euclidean_precision(self) -> None:
-        """Reject coordinates whose scaled distances round to zero (e.g. raw lat/lon)."""
+        """Reject coordinates whose scaled distances round to zero (e.g. raw lat/lon).
+
+        Points closer than `cell` can only be in the same or a neighbouring grid cell,
+        so bucketing keeps this linear instead of comparing every pair.
+        """
+        cell = 0.5 / self.distance_scale
+        grid: dict[tuple[int, int], list[int]] = {}
         points = [(loc.x or 0.0, loc.y or 0.0) for loc in self.locations]
-        for i, (ax, ay) in enumerate(points):
-            for j in range(i + 1, len(points)):
-                bx, by = points[j]
-                distance = math.hypot(ax - bx, ay - by)
-                if distance > 0 and round(distance * self.distance_scale) == 0:
-                    raise ValueError(
-                        f"locations {i} and {j} are {distance:.4g} apart, which rounds to 0 "
-                        f"with distance_scale={self.distance_scale:g}; increase distance_scale "
-                        "(e.g. 1000) so distances keep their precision"
-                    )
+        for j, (bx, by) in enumerate(points):
+            cx, cy = math.floor(bx / cell), math.floor(by / cell)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for i in grid.get((cx + dx, cy + dy), ()):
+                        ax, ay = points[i]
+                        distance = math.hypot(ax - bx, ay - by)
+                        if distance > 0 and round(distance * self.distance_scale) == 0:
+                            raise ValueError(
+                                f"locations {i} and {j} are {distance:.4g} apart, which rounds "
+                                f"to 0 with distance_scale={self.distance_scale:g}; increase "
+                                "distance_scale (e.g. 1000) so distances keep their precision"
+                            )
+            grid.setdefault((cx, cy), []).append(j)
