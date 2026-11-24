@@ -122,6 +122,40 @@ describe("BuilderPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps select values when a shared link is restored", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/?distance_metric=haversine&solver_options.first_solution_strategy=SAVINGS&name=x",
+    );
+    const { preview, fillData } = setup();
+    await screen.findByDisplayValue("x");
+    await fillData();
+
+    await waitFor(() => {
+      expect(preview()).toMatchObject({
+        distance_metric: "haversine",
+        solver_options: { first_solution_strategy: "SAVINGS" },
+      });
+    });
+    expect(
+      screen.getByRole("combobox", { name: "Distance metric" }),
+    ).toHaveTextContent("Haversine");
+  });
+
+  it("keeps default select values after Reset", async () => {
+    const { user, preview, fillData } = setup();
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await fillData();
+
+    await waitFor(() => {
+      expect(preview()).toMatchObject({
+        distance_metric: "euclidean",
+        solver_options: { first_solution_strategy: "PATH_CHEAPEST_ARC" },
+      });
+    });
+  });
+
   it("enables a constraint switch once the data supports it", async () => {
     const { user, preview, fillData } = setup();
     const capacity = screen.getByRole("switch", { name: "Vehicle capacity" });

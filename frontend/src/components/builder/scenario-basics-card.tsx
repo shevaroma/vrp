@@ -133,7 +133,16 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
               control={form.control}
               name="distance_metric"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
+                <Select
+                  value={field.value}
+                  onValueChange={(value) => {
+                    // Radix reports "" when react-hook-form's reset() also resets
+                    // the native <form>; no option is empty, so ignore it.
+                    if (value) {
+                      field.onChange(value);
+                    }
+                  }}
+                >
                   <SelectTrigger id="distance_metric" className="w-48">
                     <SelectValue placeholder="Select metric" />
                   </SelectTrigger>

@@ -103,7 +103,16 @@ export function SolverObjectiveCard({
               control={form.control}
               name="solver_options.first_solution_strategy"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
+                <Select
+                  value={field.value}
+                  onValueChange={(value) => {
+                    // Radix reports "" when react-hook-form's reset() also resets
+                    // the native <form>; no option is empty, so ignore it.
+                    if (value) {
+                      field.onChange(value);
+                    }
+                  }}
+                >
                   <SelectTrigger id="strategy">
                     <SelectValue placeholder="Pick strategy" />
                   </SelectTrigger>
