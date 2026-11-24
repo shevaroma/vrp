@@ -1,138 +1,56 @@
-from textwrap import dedent
-
 from app.models import RoutingConfig
+
+# Distance weight is applied to the arc cost in the base template, and tardiness
+# turns time window upper bounds into soft bounds in the time windows block.
+_VEHICLE_COSTS = """
+# Objective: per-vehicle fixed cost = vehicles_used + fixed_costs * vehicle.fixed_cost
+vehicles_used_cost = float(objective_weights.get("vehicles_used", 0))
+fixed_cost_weight = float(objective_weights.get("fixed_costs", 0))
+for vehicle_id, vehicle in enumerate(vehicles):
+    vehicle_cost = round(
+        vehicles_used_cost + fixed_cost_weight * float(vehicle.get("fixed_cost") or 0)
+    )
+    if vehicle_cost > 0:
+        routing.SetFixedCostOfVehicle(vehicle_cost, vehicle_id)
+"""
+
+_TOTAL_TIME = """
+# Objective: total route duration (including waiting)
+ensure_time_dimension().SetSpanCostCoefficientForAllVehicles(
+    round(float(objective_weights["total_time"]))
+)
+"""
+
+_RESOURCE_USAGE = """
+# Objective: total resource usage
+resource_dim_name = (data.get("resources") or {}).get("name") or "Resource"
+routing.GetDimensionOrDie(resource_dim_name).SetSpanCostCoefficientForAllVehicles(
+    round(float(objective_weights["resource_usage"]))
+)
+"""
+
+_MINIMIZE_MAX_ROUTE = """
+# Objective: balance routes by penalizing the longest one (time if modeled, else distance)
+span_dimension = (
+    routing.GetDimensionOrDie("Time") if has_dimension("Time") else ensure_distance_dimension()
+)
+span_dimension.SetGlobalSpanCostCoefficient(
+    round(float(objective_weights["minimize_max_route"]))
+)
+"""
 
 
 def generate_objectives_block(cfg: RoutingConfig) -> str:
-    objective = getattr(cfg, "objective", None)
-    weights = getattr(objective, "weights", {}) or {}
-
-    if not weights:
-        return ""
-
-    distance_note = "distance" in weights
+    weights = cfg.objective.weights or {}
     segments: list[str] = []
 
-    if "vehicles_used" in weights:
-        penalty = int(weights["vehicles_used"])
-        segments.append(
-            f"routing.SetFixedCostOfAllVehicles({penalty})  # penalize each active vehicle"
-        )
+    if weights.get("vehicles_used") or weights.get("fixed_costs"):
+        segments.append(_VEHICLE_COSTS)
+    if weights.get("total_time"):
+        segments.append(_TOTAL_TIME)
+    if weights.get("resource_usage"):
+        segments.append(_RESOURCE_USAGE)
+    if weights.get("minimize_max_route"):
+        segments.append(_MINIMIZE_MAX_ROUTE)
 
-    if "fixed_costs" in weights:
-        multiplier = float(weights["fixed_costs"])
-
-        block = dedent(
-            """
-for vidx, vehicle in enumerate(vehicles):
-    base_cost = vehicle.get("fixed_cost", 0) or 0
-    scaled = int(base_cost * MULT)
-    routing.SetFixedCostOfVehicle(scaled, vidx)
-"""
-        ).replace("MULT", str(multiplier))
-
-        segments.append(block)
-
-    if "total_time" in weights:
-        weight = max(1, int(weights["total_time"]))
-        block = dedent(
-            """
-dim_names = list(routing.GetAllDimensionNames())
-if "Time" in dim_names:
-    time_dimension = routing.GetDimensionOrDie("Time")
-    for vehicle_id in range(len(vehicles)):
-        cumul = time_dimension.CumulVar(routing.End(vehicle_id))
-        for _ in range(W):
-            routing.AddVariableMinimizedByFinalizer(cumul)
-else:
-    raise ValueError(
-        "total_time objective requires a Time dimension; enable time_windows or max_route_time."
-    )
-"""
-        ).replace("W", str(weight))
-        segments.append(block)
-
-    if "tardiness" in weights:
-        penalty = int(weights["tardiness"])
-        block = dedent(
-            """
-dim_names = list(routing.GetAllDimensionNames())
-if "Time" in dim_names:
-    time_dimension = routing.GetDimensionOrDie("Time")
-    for node_idx, loc in enumerate(locations):
-        window = loc.get("time_window")
-        if not window:
-            continue
-        index = manager.NodeToIndex(node_idx)
-        time_dimension.SetCumulVarSoftUpperBound(index, int(window[1]), PENALTY)
-else:
-    raise ValueError(
-        "tardiness objective requires time_windows or another Time dimension source."
-    )
-"""
-        ).replace("PENALTY", str(penalty))
-        segments.append(block)
-
-    if "resource_usage" in weights:
-        weight = max(1, int(weights["resource_usage"]))
-        block = dedent(
-            """
-resource_cfg = data.get("resources") or {}
-if resource_cfg:
-    resource_name = resource_cfg.get("name") or "Resource"
-    dim_names = list(routing.GetAllDimensionNames())
-    if resource_name in dim_names:
-        resource_dim = routing.GetDimensionOrDie(resource_name)
-        for vehicle_id in range(len(vehicles)):
-            cumul = resource_dim.CumulVar(routing.End(vehicle_id))
-            for _ in range(W):
-                routing.AddVariableMinimizedByFinalizer(cumul)
-    else:
-        raise ValueError("resource_usage objective requires the resource dimension to be generated.")
-"""
-        ).replace("W", str(weight))
-        segments.append(block)
-
-    if "minimize_max_route" in weights:
-        coeff = max(1, int(weights["minimize_max_route"]))
-        block = dedent(
-            """
-dim_names = list(routing.GetAllDimensionNames())
-if "Time" in dim_names:
-    span_dim = routing.GetDimensionOrDie("Time")
-    span_dim.SetGlobalSpanCostCoefficient(COEFF)
-elif "Distance" in dim_names:
-    span_dim = routing.GetDimensionOrDie("Distance")
-    span_dim.SetGlobalSpanCostCoefficient(COEFF)
-else:
-    raise ValueError("minimize_max_route objective requires a Time or Distance dimension.")
-"""
-        ).replace("COEFF", str(coeff))
-        segments.append(block)
-
-    supported = {
-        "distance",
-        "fixed_costs",
-        "minimize_max_route",
-        "resource_usage",
-        "tardiness",
-        "total_time",
-        "vehicles_used",
-    }
-    unknown = [name for name in weights.keys() if name not in supported]
-    if unknown:
-        segments.append(
-            f"# Unsupported objectives {unknown}; extend generator to implement them."
-        )
-
-    if not segments:
-        return ""
-
-    lines = ["# Objective functions"]
-    if distance_note:
-        lines.append(
-            "# Distance minimization is implicit via arc cost; distance weight ignored."
-        )
-
-    lines.extend(segments)
-    return "\n".join(lines)
+    return "\n".join(segments)
