@@ -10,19 +10,23 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 │   │   ├── blocks
 │   │   │   └── <constraint blocks>
 │   │   └── builder.py
+│   ├── export_openapi.py
 │   ├── main.py
 │   ├── models.py
 │   └── routers
 │       ├── generate.py
 │       └── service.py
 ├── tests
+├── openapi.json
 ├── README.md
-└── requirements.txt
+├── requirements.txt
+└── requirements-dev.txt
 ```
-- `app/main.py` – FastAPI app factory and CORS setup.
-- `app/routers/generate.py` – endpoint, payload validation, script streaming, and download headers.
+- `app/main.py` – FastAPI app, CORS, operation ids, logging, and error responses.
+- `app/routers/generate.py` – the generate endpoint and download headers.
+- `app/export_openapi.py` – writes `openapi.json`, which the frontend generates its zod schemas from (a test fails if it is stale).
 - `app/generator` – block-based script builder (base template plus constraint/objective blocks).
-- `app/models.py` – Pydantic schema (`RoutingConfig`) including depot-loading metadata, skills, multi-depot hints, and solver options.
+- `app/models.py` – Pydantic schema (`RoutingConfig`): the single source of truth for the request format. Unknown fields are rejected.
 - `app/generator/blocks` – Constraint blocks defining modular logic for capacity, time windows, penalties, depot queues, and other VRP/PDP constraints.
 
 ## Quickstart
@@ -83,14 +87,15 @@ Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. 
 | Field                     | Type                     | Notes |
 |--------------------------|--------------------------|-------|
 | `name`                   | string                   | Used as download filename (`generated_vrp.py` default). |
+| `description`            | string                   | Written as comment lines at the top of the generated script. |
 | `locations`              | list                     | Each location needs a unique `id` and `x`, `y` (euclidean); optional `demand` (int >= 0), `service_time`, `time_window`, `skills`, `allowed_vehicle_ids` (vehicle `id` values), and on start/end nodes only, depot loading metadata (`loading_slots`, `loading_time`, `unloading_time`). |
 | `depot_index`            | int                      | Default start/end node for vehicles without `start_index`/`end_index`. |
-| `vehicles`               | list                     | Unique `id`; supports `capacity`, `start_index`, `end_index` (multi-depot), `skills`, `fixed_cost`, `max_route_distance`, `max_route_time` (override the global limits). `loading_priority` is accepted but not used yet. |
+| `vehicles`               | list                     | Unique `id`; supports `capacity`, `start_index`, `end_index` (multi-depot), `skills`, `fixed_cost`, `max_route_distance`, `max_route_time` (override the global limits). |
 | `distance_metric`        | `"euclidean"` or `"matrix"` | Matrix mode requires `distance_matrix`. |
 | `distance_matrix`        | square int matrix        | Optional unless `distance_metric == "matrix"`. |
 | `distance_scale`         | float > 0 (default 1)    | Euclidean distances are multiplied by this and rounded to integers. Configs whose distinct points would round to distance 0 are rejected; use e.g. `1000` for lat/lon. |
-| `constraints`            | object                   | `capacity` – load dimension (VRP demands, or PDP pair loads); `time_windows` – hard windows, vehicles may wait; `max_route_time` – max route duration (incl. waiting); `max_route_distance` – max route distance. `0`/`null` limits mean no limit. `allow_split_deliveries` is rejected (not supported). |
-| `objective`              | object                   | `weights` keys: `distance` (arc cost multiplier, default 1), `vehicles_used` (cost per used vehicle), `fixed_costs` (multiplier for `vehicle.fixed_cost`), `total_time` (route duration), `tardiness` (makes window ends soft, cost per late time unit; requires `time_windows`), `resource_usage`, `minimize_max_route`. All but `distance`/`fixed_costs` must be whole numbers. `primary` is informational. |
+| `constraints`            | object                   | `capacity` – load dimension (VRP demands, or PDP pair loads); `time_windows` – hard windows, vehicles may wait; `max_route_time` – max route duration (incl. waiting); `max_route_distance` – max route distance. `0`/`null` limits mean no limit. |
+| `objective`              | object                   | `weights` keys: `distance` (arc cost multiplier, default 1), `vehicles_used` (cost per used vehicle), `fixed_costs` (multiplier for `vehicle.fixed_cost`), `total_time` (route duration), `tardiness` (makes window ends soft, cost per late time unit; requires `time_windows`), `resource_usage`, `minimize_max_route`. All but `distance`/`fixed_costs` must be whole numbers. |
 | `pickups_deliveries`     | list[{pickup, delivery}] | Switches to PDP mode: same vehicle, pickup before delivery. A node may appear in one pair only; depots are not allowed. |
 | `penalties`              | list[{node, penalty}]    | Optional visits: the node may be dropped at that cost. |
 | `resources`              | object                   | Custom resource dimension (`usage` by node, per-vehicle `capacities`, optional `name`). |

@@ -1,5 +1,22 @@
-Run `npm install` first to create `node_modules` and install dependencies.
+# VRP Model Configurator (Frontend)
 
-Then run `npm run dev` to start the development server.
+Next.js UI for building a routing configuration and downloading the generated solver from the backend.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```bash
+npm ci
+cp .env.example .env.local   # optional: point NEXT_PUBLIC_API_BASE at the backend
+npm run dev                  # http://localhost:3000
+```
+
+| Script                 | Purpose |
+|------------------------|---------|
+| `npm run dev`          | Development server |
+| `npm run build`        | Production build |
+| `npm run lint`         | ESLint (with Prettier) |
+| `npm run typecheck`    | TypeScript |
+| `npm test`             | Vitest unit tests |
+| `npm run generate:api` | Regenerate `src/api/generated/` from `../backend/openapi.json` |
+
+Request schemas live in `src/api/`: `generated/` is written by `npm run generate:api` and `schemas.ts` re-exports it. Don't edit them by hand; change `backend/app/models.py` and regenerate (see the root README).
+
+The page URL is shareable: changed form fields go in the query string and the editor contents, compressed, in the `#data=` hash.

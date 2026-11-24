@@ -1,0 +1,45 @@
+# VRP Model Configurator
+
+Describe a vehicle routing problem (locations, vehicles, constraints, objectives) and download a ready-to-run [Google OR-Tools](https://developers.google.com/optimization/routing) solver script for it.
+
+| Folder      | What it is |
+|-------------|------------|
+| `backend/`  | FastAPI service: validates the configuration and generates the solver script. See [backend/README.md](backend/README.md). |
+| `frontend/` | Next.js builder UI: edit the configuration, preview the request, download the script. See [frontend/README.md](frontend/README.md). |
+
+## Quickstart
+
+```bash
+# backend (Python 3.13) -> http://127.0.0.1:8000, API docs at /docs
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload
+```
+
+```bash
+# frontend (Node 26) -> http://localhost:3000
+cd frontend
+npm ci
+npm run dev
+```
+
+Run a downloaded script with `python generated_vrp.py config.json`; it prints the routes as JSON.
+
+## API schema
+
+`backend/app/models.py` is the single source of truth for the request format. The frontend's zod schemas are generated from it:
+
+```bash
+cd backend && python -m app.export_openapi   # writes backend/openapi.json
+cd frontend && npm run generate:api          # writes src/api/generated/
+```
+
+CI fails if either generated file is out of date.
+
+## Checks
+
+CI (`.github/workflows/ci.yml`) runs on every push to `main` and on pull requests:
+
+- backend: `ruff check`, `ruff format --check`, `pytest`
+- frontend: generated schema check, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`
