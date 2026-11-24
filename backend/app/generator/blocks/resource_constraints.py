@@ -8,35 +8,28 @@ def generate_resource_constraints_block(cfg: RoutingConfig) -> str:
     return """
 # Resource constraint
 resource_cfg = data.get("resources") or {}
+resource_usage = [_coerce_int(u) for u in resource_cfg.get("usage") or []]
+resource_capacities = [_coerce_int(c) for c in resource_cfg.get("capacities") or []]
+resource_name = resource_cfg.get("name") or "Resource"
 
-usage = list(resource_cfg.get("usage") or [])
-capacities = list(resource_cfg.get("capacities") or [])
-name = resource_cfg.get("name") or "Resource"
-
-if len(usage) != len(locations):
+if len(resource_usage) != num_locations:
     raise ValueError(
-        f"Resource usage length {len(usage)} does not match locations {len(locations)}"
+        f"Resource usage length {len(resource_usage)} does not match locations {num_locations}"
     )
-if len(capacities) != len(vehicles):
+if len(resource_capacities) != num_vehicles:
     raise ValueError(
-        f"Resource capacities length {len(capacities)} does not match vehicles {len(vehicles)}"
+        f"Resource capacities length {len(resource_capacities)} does not match vehicles {num_vehicles}"
     )
 
 def resource_callback(index: int) -> int:
-    node = manager.IndexToNode(index)
-    return int(usage[node])
+    return resource_usage[manager.IndexToNode(index)]
 
-existing_dims = routing.GetAllDimensionNames()
-if name in existing_dims:
-    resource_dim = routing.GetDimensionOrDie(name)
-else:
-    resource_index = routing.RegisterUnaryTransitCallback(resource_callback)
-    routing.AddDimensionWithVehicleCapacity(
-        resource_index,
-        0,
-        [int(cap) for cap in capacities],
-        True,
-        name,
-    )
-    resource_dim = routing.GetDimensionOrDie(name)
+resource_index = routing.RegisterUnaryTransitCallback(resource_callback)
+routing.AddDimensionWithVehicleCapacity(
+    resource_index,
+    0,
+    resource_capacities,
+    True,
+    resource_name,
+)
 """
