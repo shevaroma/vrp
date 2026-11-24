@@ -5,14 +5,24 @@ import {
   buildObjective,
   parseOptionalJSON,
   parseRequiredArray,
+  PayloadError,
 } from "@/lib/payload-utils";
 import { penaltySchema, vehicleSchema } from "@/schemas/payload";
 
-import type { BuilderFormValues, Vehicle } from "@/types/builder-models";
+import type { BuilderFormValues } from "@/types/builder-models";
 
 const formValues = (
   overrides: Partial<BuilderFormValues> = {},
 ): BuilderFormValues => ({ ...cloneFormDefaults(), ...overrides });
+
+const catchError = (fn: () => unknown): unknown => {
+  try {
+    fn();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected the call to throw");
+};
 
 describe("buildObjective", () => {
   it("falls back to distance when every weight is zero", () => {
@@ -31,6 +41,23 @@ describe("buildObjective", () => {
       }),
     );
     expect(objective.weights).toEqual({ distance: 2, fixed_costs: 0.5 });
+  });
+
+  it("includes the time, tardiness, resource and balance weights", () => {
+    const objective = buildObjective(
+      formValues({
+        objective_total_time_weight: 1,
+        objective_tardiness_weight: 2,
+        objective_resource_usage_weight: 3,
+        objective_max_route_weight: 4,
+      }),
+    );
+    expect(objective.weights).toEqual({
+      total_time: 1,
+      tardiness: 2,
+      resource_usage: 3,
+      minimize_max_route: 4,
+    });
   });
 
   it("keeps the primary objective when it has a weight", () => {
@@ -71,6 +98,17 @@ describe("parseOptionalJSON", () => {
     ).toEqual([{ node: 2, penalty: 50 }]);
   });
 
+  it("tags errors with the editor key, not just the label", () => {
+    const error = catchError(() =>
+      parseOptionalJSON("pickupsDeliveries", "[{", schema),
+    );
+    expect(error).toBeInstanceOf(PayloadError);
+    expect((error as PayloadError).editor).toBe("pickupsDeliveries");
+    expect((error as PayloadError).message).toMatch(
+      /^Invalid pickup & delivery pairs JSON/,
+    );
+  });
+
   it("names the editor when JSON is malformed", () => {
     expect(() => parseOptionalJSON("penalties", "[{", schema)).toThrow(
       /^Invalid penalties JSON/,
@@ -93,12 +131,21 @@ describe("parseRequiredArray", () => {
 
   it("parses an array of items", () => {
     expect(
-      parseRequiredArray<Vehicle>(
+      parseRequiredArray(
         "vehicles",
         '[{"id": 1, "capacity": 10}]',
         vehicleSchema,
       ),
     ).toEqual([{ id: 1, capacity: 10 }]);
+  });
+
+  it("tags errors with the editor and names the offending field", () => {
+    const caught = catchError(() =>
+      parseRequiredArray("vehicles", '[{"id": "one"}]', vehicleSchema),
+    );
+    expect(caught).toBeInstanceOf(PayloadError);
+    expect((caught as PayloadError).editor).toBe("vehicles");
+    expect((caught as PayloadError).message).toMatch(/at \[?0\]?\.id/);
   });
 
   it("rejects unknown keys", () => {

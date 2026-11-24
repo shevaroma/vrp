@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { buildPayload, useBuilderStore } from "@/lib/builder";
+import {
+  buildPayload,
+  constraintAvailability,
+  useBuilderStore,
+} from "@/lib/builder";
 import { cloneEditorDefaults, cloneFormDefaults } from "@/lib/builder-defaults";
 import { builderFormSchema } from "@/schemas/builder-form";
 
@@ -103,9 +107,79 @@ describe("buildPayload", () => {
   });
 });
 
+describe("constraint preferences", () => {
+  it("sends a constraint when the preference is on and the data has its fields", () => {
+    const payload = buildPayload(values(), editors());
+    expect(payload.constraints.capacity).toBe(true);
+    expect(payload.constraints.time_windows).toBe(true);
+  });
+
+  it("lets the user turn an available constraint off", () => {
+    const form = values();
+    form.constraints.capacity = false;
+    expect(buildPayload(form, editors()).constraints.capacity).toBe(false);
+  });
+
+  it("does not send a constraint the data cannot support", () => {
+    const payload = buildPayload(
+      values(),
+      editors({
+        vehicles: '[{"id": 1}]',
+        locations: '[{"id": 0, "x": 0, "y": 0}]',
+      }),
+    );
+    expect(payload.constraints.capacity).toBe(false);
+    expect(payload.constraints.time_windows).toBe(false);
+  });
+
+  it("reports availability from the parsed data", () => {
+    expect(
+      constraintAvailability(
+        [{ id: 0, time_window: [0, 10] }],
+        [{ id: 1, capacity: null }],
+      ),
+    ).toEqual({ capacity: false, timeWindows: true });
+  });
+});
+
+describe("objective prerequisites", () => {
+  it("drops tardiness when time windows are not sent", () => {
+    const form = values({ objective_tardiness_weight: 5 });
+    form.constraints.time_windows = false;
+    expect(buildPayload(form, editors()).objective.weights).toEqual({
+      distance: 1,
+    });
+
+    const withWindows = values({ objective_tardiness_weight: 5 });
+    expect(buildPayload(withWindows, editors()).objective.weights).toEqual({
+      tardiness: 5,
+    });
+  });
+
+  it("drops resource usage without a resources block", () => {
+    const form = values({ objective_resource_usage_weight: 2 });
+    expect(buildPayload(form, editors()).objective.weights).toEqual({
+      distance: 1,
+    });
+    expect(
+      buildPayload(
+        form,
+        editors({ resources: '{"usage": [0, 1], "capacities": [5]}' }),
+      ).objective.weights,
+    ).toEqual({ resource_usage: 2 });
+  });
+});
+
 describe("builderFormSchema", () => {
   it("accepts the defaults once a name is set", () => {
     expect(builderFormSchema.safeParse(values()).success).toBe(true);
+  });
+
+  it("rejects fractional integer-only objective weights", () => {
+    const result = builderFormSchema.safeParse(
+      values({ objective_total_time_weight: 1.5 }),
+    );
+    expect(result.success).toBe(false);
   });
 
   it.each([0, -1, Number.NaN])("rejects distance_scale %s", (scale) => {

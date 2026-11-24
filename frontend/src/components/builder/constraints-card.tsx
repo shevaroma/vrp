@@ -1,5 +1,6 @@
 "use client";
 
+import { type ReactNode } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 
 import { FieldError } from "@/components/builder/field-error";
@@ -14,17 +15,74 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
-import type { BuilderFormValues } from "@/types/builder-models";
+import type {
+  BuilderFormValues,
+  ConstraintAvailability,
+} from "@/types/builder-models";
 
 interface ConstraintsCardProps {
   form: UseFormReturn<BuilderFormValues>;
-  autoStates: {
-    capacityAvailable: boolean;
-    timeWindowsAvailable: boolean;
-  };
+  availability: ConstraintAvailability;
 }
 
-export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
+interface ConstraintSwitchProps {
+  id: string;
+  title: string;
+  dataField: ReactNode;
+  dataTarget: string;
+  available: boolean;
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+  onBlur: () => void;
+}
+
+/**
+ * The switch stores the user's preference. The constraint is sent only when the
+ * preference is on and the data has the fields it needs.
+ */
+function ConstraintSwitch({
+  id,
+  title,
+  dataField,
+  dataTarget,
+  available,
+  enabled,
+  onChange,
+  onBlur,
+}: ConstraintSwitchProps) {
+  let hint: ReactNode;
+  if (!available) {
+    hint = (
+      <>
+        Add {dataField} to {dataTarget} in JSON to enable.
+      </>
+    );
+  } else if (enabled) {
+    hint = <>{dataField} found – constraint is active</>;
+  } else {
+    hint = <>{dataField} found – constraint is turned off</>;
+  }
+
+  return (
+    <div className="flex items-center justify-between rounded-xl border border-border bg-card/40 p-4">
+      <div>
+        <label htmlFor={id} className="font-medium text-sm">
+          {title}
+        </label>
+        <p className="text-[11px] text-muted-foreground">{hint}</p>
+      </div>
+      <Switch
+        id={id}
+        checked={available && enabled}
+        onCheckedChange={onChange}
+        onBlur={onBlur}
+        disabled={!available}
+      />
+    </div>
+  );
+}
+
+export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
   return (
     <Card>
       <CardHeader>
@@ -39,62 +97,32 @@ export function ConstraintsCard({ form, autoStates }: ConstraintsCardProps) {
             control={form.control}
             name="constraints.capacity"
             render={({ field }) => (
-              <div className="flex items-center justify-between rounded-xl border border-border bg-card/40 p-4">
-                <div>
-                  <p className="font-medium text-sm">Vehicle capacity</p>
-                  <div className="space-y-0.5 text-xs text-muted-foreground">
-                    {!autoStates.capacityAvailable ? (
-                      <p className="text-[11px]">
-                        Add <code>capacity</code> fields to vehicles in JSON to
-                        enable.
-                      </p>
-                    ) : (
-                      <p className="text-[11px]">
-                        <code>capacity</code> added – constraint is active
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <Switch
-                  id="constraint-capacity"
-                  ref={field.ref}
-                  onBlur={field.onBlur}
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={true}
-                />
-              </div>
+              <ConstraintSwitch
+                id="constraint-capacity"
+                title="Vehicle capacity"
+                dataField={<code>capacity</code>}
+                dataTarget="vehicles"
+                available={availability.capacity}
+                enabled={field.value === true}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+              />
             )}
           />
           <Controller
             control={form.control}
             name="constraints.time_windows"
             render={({ field }) => (
-              <div className="flex items-center justify-between rounded-xl border border-border bg-card/40 p-4">
-                <div>
-                  <p className="font-medium text-sm">Time windows</p>
-                  <div className="space-y-0.5 text-xs text-muted-foreground">
-                    {!autoStates.timeWindowsAvailable ? (
-                      <p className="text-[11px]">
-                        Add <code>time_window</code> pairs to locations in JSON
-                        to enable.
-                      </p>
-                    ) : (
-                      <p className="text-[11px]">
-                        <code>time_window</code> added – constraint is active
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <Switch
-                  id="constraint-time-windows"
-                  ref={field.ref}
-                  onBlur={field.onBlur}
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={true}
-                />
-              </div>
+              <ConstraintSwitch
+                id="constraint-time-windows"
+                title="Time windows"
+                dataField={<code>time_window</code>}
+                dataTarget="locations"
+                available={availability.timeWindows}
+                enabled={field.value === true}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+              />
             )}
           />
         </div>

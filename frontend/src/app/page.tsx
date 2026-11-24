@@ -13,7 +13,6 @@ import { RequestPreviewCard } from "@/components/builder/request-preview-card";
 import { ScenarioBasicsCard } from "@/components/builder/scenario-basics-card";
 import { SolverObjectiveCard } from "@/components/builder/solver-objective-card";
 import { Button } from "@/components/ui/button";
-import { useAutoToggleConstraints } from "@/hooks/use-auto-toggle-constraints";
 import { useBuilderSubmission } from "@/hooks/use-builder-submission";
 import { usePreviewState } from "@/hooks/use-preview-state";
 import { useShareableUrl } from "@/hooks/use-shareable-url";
@@ -36,10 +35,6 @@ export default function BuilderPage() {
   }) as UseFormReturn<BuilderFormValues>;
 
   const preview = usePreviewState(form, editors);
-  const { capacityAvailable, timeWindowsAvailable } = useAutoToggleConstraints(
-    form,
-    editors,
-  );
   const {
     submission,
     isGenerating,
@@ -77,13 +72,7 @@ export default function BuilderPage() {
             distanceMetric={preview.values.distance_metric}
             onEditorChange={setEditor}
           />
-          <ConstraintsCard
-            form={form}
-            autoStates={{
-              capacityAvailable,
-              timeWindowsAvailable,
-            }}
-          />
+          <ConstraintsCard form={form} availability={preview.availability} />
 
           <AdvancedConstraintsCard
             editors={editors}
@@ -91,7 +80,13 @@ export default function BuilderPage() {
             onEditorChange={setEditor}
           />
 
-          <SolverObjectiveCard form={form} />
+          <SolverObjectiveCard
+            form={form}
+            timeWindowsActive={
+              preview.payload?.constraints.time_windows ?? false
+            }
+            resourcesProvided={preview.payload?.resources != null}
+          />
 
           <div className="space-y-2">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">

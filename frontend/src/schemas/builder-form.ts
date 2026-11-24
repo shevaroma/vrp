@@ -16,7 +16,10 @@ export const builderFormSchema = z.object({
   }),
   solver_options: z.object({
     first_solution_strategy: z.string().min(1, "Pick a search strategy"),
-    time_limit_seconds: numberOrNull,
+    time_limit_seconds: numberOrNull.refine(
+      (value) => value === null || value <= 3600,
+      "Search time can be at most 3600 seconds",
+    ),
     log_search: z.boolean(),
   }),
   allow_partial_solution: z.boolean(),
@@ -24,4 +27,9 @@ export const builderFormSchema = z.object({
   objective_distance_weight: z.number().min(0),
   objective_vehicles_weight: z.number().min(0),
   objective_fixed_costs_weight: z.number().min(0),
+  // The backend turns these into integer OR-Tools coefficients.
+  objective_total_time_weight: z.number().int().min(0),
+  objective_tardiness_weight: z.number().int().min(0),
+  objective_resource_usage_weight: z.number().int().min(0),
+  objective_max_route_weight: z.number().int().min(0),
 });

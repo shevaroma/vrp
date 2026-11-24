@@ -19,13 +19,14 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
   distance_scale: 1,
   constraints: {
     capacity: true,
-    time_windows: false,
+    // Preferences: applied only when the data supports them.
+    time_windows: true,
     max_route_distance: null,
     max_route_time: null,
   },
   solver_options: {
     first_solution_strategy: "PATH_CHEAPEST_ARC",
-    time_limit_seconds: null,
+    time_limit_seconds: 10,
     log_search: false,
   },
   allow_partial_solution: false,
@@ -33,6 +34,10 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
   objective_distance_weight: 0,
   objective_vehicles_weight: 0,
   objective_fixed_costs_weight: 0,
+  objective_total_time_weight: 0,
+  objective_tardiness_weight: 0,
+  objective_resource_usage_weight: 0,
+  objective_max_route_weight: 0,
 };
 
 export const cloneFormDefaults = (): BuilderFormValues =>

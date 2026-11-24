@@ -1,14 +1,14 @@
 import { useMemo } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { buildPayload } from "@/lib/builder";
-import { editorLabels } from "@/lib/builder-constants";
+import { buildPayload, constraintAvailability } from "@/lib/builder";
+import { PayloadError } from "@/lib/payload-utils";
 
 import type {
   BuilderEditors,
   BuilderFormValues,
+  ConstraintAvailability,
   EditorErrorMap,
-  EditorKey,
   SummaryMetric,
 } from "@/types/builder-models";
 
@@ -16,6 +16,7 @@ interface PreviewComputation {
   payload: ReturnType<typeof buildPayload> | null;
   json: string;
   error: string | null;
+  cause: unknown;
 }
 
 export const usePreviewState = (
@@ -34,31 +35,35 @@ export const usePreviewState = (
         payload,
         json: JSON.stringify(payload, null, 2),
         error: null,
+        cause: null,
       };
     } catch (error) {
       return {
         payload: null,
         json: "",
         error: (error as Error).message,
+        cause: error,
       };
     }
   }, [values, editors]);
 
   const editorErrors = useMemo<EditorErrorMap>(() => {
-    if (!preview.error) {
+    if (!(preview.cause instanceof PayloadError)) {
       return {};
     }
-    const errorMessage = preview.error;
-    const lowered = errorMessage.toLowerCase();
-    return (
-      Object.entries(editorLabels) as [EditorKey, string][]
-    ).reduce<EditorErrorMap>((acc, [key, label]) => {
-      if (lowered.includes(label)) {
-        acc[key] = errorMessage;
-      }
-      return acc;
-    }, {});
-  }, [preview.error]);
+    return { [preview.cause.editor]: preview.cause.message };
+  }, [preview.cause]);
+
+  const availability = useMemo<ConstraintAvailability>(
+    () =>
+      preview.payload
+        ? constraintAvailability(
+            preview.payload.locations,
+            preview.payload.vehicles,
+          )
+        : { capacity: false, timeWindows: false },
+    [preview.payload],
+  );
 
   const metrics = useMemo<SummaryMetric[]>(() => {
     return [
@@ -84,6 +89,7 @@ export const usePreviewState = (
     error: preview.error,
     isValid: !preview.error,
     errors: editorErrors,
+    availability,
     metrics,
   };
 };

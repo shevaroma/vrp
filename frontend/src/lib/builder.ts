@@ -3,8 +3,10 @@ import { create } from "zustand";
 import { cloneEditorDefaults } from "@/lib/builder-defaults";
 import {
   buildObjective,
+  parseEditorJSON,
   parseOptionalJSON,
   parseRequiredArray,
+  PayloadError,
 } from "@/lib/payload-utils";
 import {
   distanceMatrixSchema,
@@ -20,45 +22,54 @@ import type {
   BuilderFormValues,
   BuilderStore,
   Location,
+  ConstraintAvailability,
   RoutingConfigPayload,
   Vehicle,
 } from "@/types/builder-models";
+
+/** Which constraints the parsed data can support. */
+export const constraintAvailability = (
+  locations: Location[],
+  vehicles: Vehicle[],
+): ConstraintAvailability => ({
+  capacity: vehicles.some((vehicle) => vehicle.capacity != null),
+  timeWindows: locations.some((location) => location.time_window != null),
+});
 
 export const buildPayload = (
   values: BuilderFormValues,
   editors: BuilderEditors,
 ): RoutingConfigPayload => {
-  const locations = parseRequiredArray<Location>(
+  const locations: Location[] = parseRequiredArray(
     "locations",
     editors.locations,
     locationSchema,
   );
 
-  const vehicles = parseRequiredArray<Vehicle>(
+  const vehicles: Vehicle[] = parseRequiredArray(
     "vehicles",
     editors.vehicles,
     vehicleSchema,
   );
 
-  const distance_matrix =
-    values.distance_metric === "matrix"
-      ? (() => {
-          const trimmed = editors.distanceMatrix.trim();
-          if (!trimmed) {
-            throw new Error("distance matrix cannot be empty");
-          }
-          try {
-            return distanceMatrixSchema.parse(JSON.parse(trimmed));
-          } catch (error) {
-            throw new Error(
-              `Invalid distance matrix JSON: ${(error as Error).message}`,
-            );
-          }
-        })()
-      : null;
+  let distance_matrix: number[][] | null = null;
+  if (values.distance_metric === "matrix") {
+    const trimmed = editors.distanceMatrix.trim();
+    if (!trimmed) {
+      throw new PayloadError(
+        "distanceMatrix",
+        "distance matrix cannot be empty",
+      );
+    }
+    distance_matrix = parseEditorJSON(
+      "distanceMatrix",
+      trimmed,
+      distanceMatrixSchema,
+    );
+  }
 
   const pickups_deliveries = parseOptionalJSON(
-    "pickup & delivery pairs",
+    "pickupsDeliveries",
     editors.pickupsDeliveries,
     pickupSchema.array(),
   );
@@ -75,6 +86,14 @@ export const buildPayload = (
     resourceSchema,
   );
 
+  const availability = constraintAvailability(locations, vehicles);
+  const constraints = {
+    capacity: values.constraints.capacity && availability.capacity,
+    time_windows: values.constraints.time_windows && availability.timeWindows,
+    max_route_distance: values.constraints.max_route_distance,
+    max_route_time: values.constraints.max_route_time,
+  };
+
   return {
     name: values.name,
     description: values.description || null,
@@ -84,16 +103,15 @@ export const buildPayload = (
     distance_metric: values.distance_metric,
     distance_matrix,
     distance_scale: values.distance_scale,
-    constraints: {
-      capacity: values.constraints.capacity,
-      time_windows: values.constraints.time_windows,
-      max_route_distance: values.constraints.max_route_distance,
-      max_route_time: values.constraints.max_route_time,
-    },
-    objective: buildObjective(values),
+    constraints,
+    objective: buildObjective(values, {
+      timeWindows: constraints.time_windows,
+      resources: resources != null,
+    }),
     solver_options: {
       first_solution_strategy: values.solver_options.first_solution_strategy,
-      time_limit_seconds: values.solver_options.time_limit_seconds ?? 0,
+      // An empty field means the backend default; 0 means no time limit.
+      time_limit_seconds: values.solver_options.time_limit_seconds ?? 10,
       log_search: values.solver_options.log_search,
     },
     pickups_deliveries,

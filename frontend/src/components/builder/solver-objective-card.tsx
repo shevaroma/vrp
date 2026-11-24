@@ -25,11 +25,61 @@ import { STRATEGIES } from "@/lib/builder-constants";
 
 import type { BuilderFormValues } from "@/types/builder-models";
 
+interface SolverObjectiveCardProps {
+  form: UseFormReturn<BuilderFormValues>;
+  /** Time windows will be sent, so a tardiness weight can apply. */
+  timeWindowsActive: boolean;
+  /** A resources block will be sent, so a resource usage weight can apply. */
+  resourcesProvided: boolean;
+}
+
+type IntegerWeightField =
+  | "objective_total_time_weight"
+  | "objective_tardiness_weight"
+  | "objective_resource_usage_weight"
+  | "objective_max_route_weight";
+
 export function SolverObjectiveCard({
   form,
-}: {
-  form: UseFormReturn<BuilderFormValues>;
-}) {
+  timeWindowsActive,
+  resourcesProvided,
+}: SolverObjectiveCardProps) {
+  const integerWeights: {
+    name: IntegerWeightField;
+    label: string;
+    description: string;
+    disabled?: boolean;
+  }[] = [
+    {
+      name: "objective_total_time_weight",
+      label: "Total route time",
+      description:
+        "Cost per time unit a route takes, including service and waiting time.",
+    },
+    {
+      name: "objective_tardiness_weight",
+      label: "Late arrivals",
+      description: timeWindowsActive
+        ? "Makes time window ends soft: cost per time unit a visit is late."
+        : "Requires active time windows.",
+      disabled: !timeWindowsActive,
+    },
+    {
+      name: "objective_resource_usage_weight",
+      label: "Resource usage",
+      description: resourcesProvided
+        ? "Cost per unit of the custom resource used."
+        : "Requires a resources block.",
+      disabled: !resourcesProvided,
+    },
+    {
+      name: "objective_max_route_weight",
+      label: "Longest route",
+      description:
+        "Balances routes by penalizing the longest one (time if modeled, else distance).",
+    },
+  ];
+
   return (
     <Card>
       <CardHeader>
@@ -85,7 +135,7 @@ export function SolverObjectiveCard({
                     id="time_limit"
                     type="number"
                     min={0}
-                    max={7200}
+                    max={3600}
                     step={5}
                     ref={field.ref}
                     onBlur={field.onBlur}
@@ -158,6 +208,26 @@ export function SolverObjectiveCard({
                 />
               )}
             />
+            {integerWeights.map((weight) => (
+              <Controller
+                key={weight.name}
+                control={form.control}
+                name={weight.name}
+                render={({ field }) => (
+                  <WeightSlider
+                    label={weight.label}
+                    value={field.value}
+                    max={100}
+                    step={1}
+                    disabled={weight.disabled}
+                    onChange={(next) => {
+                      field.onChange(next);
+                    }}
+                    description={weight.description}
+                  />
+                )}
+              />
+            ))}
           </div>
         </div>
         <div className="flex flex-wrap gap-4">

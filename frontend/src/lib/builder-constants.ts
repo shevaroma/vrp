@@ -1,17 +1,19 @@
 import type { EditorKey } from "@/types/builder-models";
 
+// Must match FirstSolutionStrategy in backend/app/models.py.
 export const STRATEGIES = [
   "AUTOMATIC",
   "PATH_CHEAPEST_ARC",
   "PATH_MOST_CONSTRAINED_ARC",
-  "EVALUATOR_STRATEGY",
   "SAVINGS",
-  "SWEEP",
+  "PARALLEL_SAVINGS",
   "CHRISTOFIDES",
   "ALL_UNPERFORMED",
   "BEST_INSERTION",
   "PARALLEL_CHEAPEST_INSERTION",
+  "SEQUENTIAL_CHEAPEST_INSERTION",
   "LOCAL_CHEAPEST_INSERTION",
+  "LOCAL_CHEAPEST_COST_INSERTION",
   "GLOBAL_CHEAPEST_ARC",
   "LOCAL_CHEAPEST_ARC",
   "FIRST_UNBOUND_MIN_VALUE",
@@ -20,6 +22,11 @@ export const STRATEGIES = [
 export const OBJECTIVES = [
   { value: "distance", label: "Total distance" },
   { value: "vehicles_used", label: "Vehicles used" },
+  { value: "fixed_costs", label: "Fixed costs" },
+  { value: "total_time", label: "Total route time" },
+  { value: "tardiness", label: "Late arrivals" },
+  { value: "resource_usage", label: "Resource usage" },
+  { value: "minimize_max_route", label: "Longest route" },
 ];
 
 export const DISTANCE_METRICS = [

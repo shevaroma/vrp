@@ -118,7 +118,7 @@ export const useBuilderSubmission = (
   };
 };
 
-const extractErrorDetail = (details: unknown): string | null => {
+export const extractErrorDetail = (details: unknown): string | null => {
   if (!isRecord(details)) {
     return null;
   }
@@ -126,13 +126,28 @@ const extractErrorDetail = (details: unknown): string | null => {
   if (typeof detail === "string") {
     return detail;
   }
-  if (isRecord(detail) && typeof detail.error === "string") {
+  if (!isRecord(detail)) {
+    return null;
+  }
+  if (typeof detail.error === "string") {
     return detail.error;
   }
-  if (isRecord(detail) && detail.errors) {
-    return JSON.stringify(detail.errors, null, 2);
+  if (Array.isArray(detail.errors)) {
+    return detail.errors.map(formatValidationError).join("\n");
   }
   return null;
+};
+
+/** `{loc: ["body", "vehicles", 0, "id"], msg}` -> "vehicles.0.id: msg" */
+const formatValidationError = (error: unknown): string => {
+  if (!isRecord(error)) {
+    return String(error);
+  }
+  const msg = typeof error.msg === "string" ? error.msg : "Invalid value";
+  const loc = Array.isArray(error.loc)
+    ? error.loc.filter((part) => part !== "body").map(String)
+    : [];
+  return loc.length ? `${loc.join(".")}: ${msg}` : msg;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

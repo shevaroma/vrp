@@ -112,6 +112,11 @@ export interface BuilderStore {
 
 export type EditorErrorMap = Partial<Record<EditorKey, string>>;
 
+export interface ConstraintAvailability {
+  capacity: boolean;
+  timeWindows: boolean;
+}
+
 export interface SummaryMetric {
   label: string;
   value: number | string;

@@ -27,7 +27,9 @@ export function BackendConnectionCard({
           Status: <span className="font-medium">{submission.status}</span>
         </p>
         {submission.message ? (
-          <p className="text-zinc-600">{submission.message}</p>
+          <p className="whitespace-pre-line text-zinc-600">
+            {submission.message}
+          </p>
         ) : null}
         {submission.filename ? (
           <p className="text-zinc-600">
