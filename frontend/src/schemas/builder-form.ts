@@ -10,6 +10,7 @@ export const builderFormSchema = z.object({
   depot_index: z.number().int().min(0),
   distance_metric: zDistanceMetric,
   distance_scale: z.number().positive("Distance scale must be greater than 0"),
+  speed: z.number().positive("Speed must be greater than 0").nullable(),
   constraints: z.object({
     capacity: z.boolean(),
     time_windows: z.boolean(),

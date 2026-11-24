@@ -6,6 +6,7 @@ export const STRATEGIES = zFirstSolutionStrategy.options;
 
 export const DISTANCE_METRICS = [
   { value: "euclidean", label: "Euclidean (coord)" },
+  { value: "haversine", label: "Haversine (lon/lat, m)" },
   { value: "matrix", label: "Matrix" },
 ];
 
@@ -16,6 +17,7 @@ export const editorLabels: Record<EditorKey, string> = {
   pickupsDeliveries: "pickup & delivery pairs",
   penalties: "penalties",
   resources: "resources",
+  timeMatrix: "travel time matrix",
 };
 
 export const DATA_PLACEHOLDERS = {
@@ -58,4 +60,9 @@ export const DATA_PLACEHOLDERS = {
   "usage": [0, 2, 1, 3],    // length must equal number of locations
   "capacities": [200, 200]  // length must equal number of vehicles
 }`,
+  timeMatrix: `[
+  [0, 12, 20],   // travel time from location 0 to 0, 1, 2
+  [12, 0, 9],
+  [20, 9, 0]
+]`,
 } as const;

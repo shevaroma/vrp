@@ -148,6 +148,42 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
               )}
             />
           </div>
+          <div className="flex-1 space-y-1">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="speed" className="whitespace-nowrap">
+                Travel speed
+              </Label>
+              <Controller
+                control={form.control}
+                name="speed"
+                render={({ field }) => (
+                  <Input
+                    id="speed"
+                    type="number"
+                    min={0}
+                    step="any"
+                    placeholder="1"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value ?? ""}
+                    onChange={(event) => {
+                      field.onChange(
+                        event.target.value === ""
+                          ? null
+                          : event.target.valueAsNumber,
+                      );
+                    }}
+                  />
+                )}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Distance units per time unit (travel time = distance / speed).
+              Vehicles can set their own <code>speed</code>.
+            </p>
+            <FieldError control={form.control} name="speed" />
+          </div>
         </div>
       </CardContent>
     </Card>

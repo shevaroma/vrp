@@ -107,6 +107,35 @@ describe("buildPayload", () => {
   });
 });
 
+describe("travel model", () => {
+  it("sends speed and a time matrix when given", () => {
+    const payload = buildPayload(
+      values({ speed: 2.5, distance_metric: "haversine" }),
+      editors({ timeMatrix: "[[0, 7], [7, 0]]" }),
+    );
+    expect(payload).toMatchObject({
+      distance_metric: "haversine",
+      speed: 2.5,
+      time_matrix: [
+        [0, 7],
+        [7, 0],
+      ],
+    });
+  });
+
+  it("leaves both out by default", () => {
+    const payload = buildPayload(values(), editors());
+    expect(payload.speed).toBeNull();
+    expect(payload.time_matrix).toBeNull();
+  });
+
+  it("ties time matrix errors to its editor", () => {
+    expect(() =>
+      buildPayload(values(), editors({ timeMatrix: "[[0, -1]]" })),
+    ).toThrow(expect.objectContaining({ editor: "timeMatrix" }) as unknown);
+  });
+});
+
 describe("constraint preferences", () => {
   it("sends a constraint when the preference is on and the data has its fields", () => {
     const payload = buildPayload(values(), editors());

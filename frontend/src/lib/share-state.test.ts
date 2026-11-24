@@ -20,6 +20,7 @@ describe("form values in the query string", () => {
     values.name = "Kyiv depots";
     values.distance_metric = "matrix";
     values.distance_scale = 1000;
+    values.speed = 2.5;
     values.constraints.capacity = false;
     values.constraints.max_route_time = 480;
     values.solver_options.first_solution_strategy = "SAVINGS";
@@ -66,6 +67,7 @@ describe("editors in the hash", () => {
         })),
       ),
       vehicles: '[{"id": 1, "capacity": 10}]',
+      timeMatrix: "[[0, 5], [5, 0]]",
     };
 
     const encoded = await encodeEditors(editors);
@@ -74,6 +76,7 @@ describe("editors in the hash", () => {
     expect(await decodeEditors(encoded ?? "")).toEqual({
       locations: editors.locations,
       vehicles: editors.vehicles,
+      timeMatrix: editors.timeMatrix,
     });
   });
 

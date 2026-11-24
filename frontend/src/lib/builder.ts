@@ -6,6 +6,7 @@ import {
   zPenaltyNode,
   zPickupDeliveryPair,
   zResourceConstraint,
+  zTimeMatrix,
   zVehicle,
 } from "@/api/schemas";
 import { cloneEditorDefaults } from "@/lib/builder-defaults";
@@ -79,6 +80,12 @@ export const buildPayload = (
     zResourceConstraint,
   );
 
+  const time_matrix = parseOptionalJSON(
+    "timeMatrix",
+    editors.timeMatrix,
+    zTimeMatrix,
+  );
+
   const availability = constraintAvailability(locations, vehicles);
   const constraints = {
     capacity: values.constraints.capacity && availability.capacity,
@@ -96,6 +103,8 @@ export const buildPayload = (
     distance_metric: values.distance_metric,
     distance_matrix,
     distance_scale: values.distance_scale,
+    speed: values.speed,
+    time_matrix,
     constraints,
     objective: buildObjective(values, {
       timeWindows: constraints.time_windows,

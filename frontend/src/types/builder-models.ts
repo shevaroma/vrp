@@ -10,6 +10,7 @@ export interface BuilderEditors {
   pickupsDeliveries: string;
   penalties: string;
   resources: string;
+  timeMatrix: string;
 }
 
 export type EditorKey = keyof BuilderEditors;

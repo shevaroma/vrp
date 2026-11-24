@@ -12,6 +12,7 @@ const SHARED_FIELDS: { path: string; kind: FieldKind }[] = [
   { path: "depot_index", kind: "number" },
   { path: "distance_metric", kind: "text" },
   { path: "distance_scale", kind: "number" },
+  { path: "speed", kind: "number" },
   { path: "constraints.capacity", kind: "boolean" },
   { path: "constraints.time_windows", kind: "boolean" },
   { path: "constraints.max_route_distance", kind: "number" },
@@ -36,6 +37,7 @@ const EDITOR_KEYS: (keyof BuilderEditors)[] = [
   "pickupsDeliveries",
   "penalties",
   "resources",
+  "timeMatrix",
 ];
 
 type Tree = Record<string, unknown>;

@@ -7,6 +7,7 @@ const DEFAULT_EDITORS: BuilderEditors = {
   pickupsDeliveries: "",
   penalties: "",
   resources: "",
+  timeMatrix: "",
 };
 
 const DEFAULT_FORM_VALUES: BuilderFormValues = {
@@ -15,6 +16,7 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
   depot_index: 0,
   distance_metric: "euclidean",
   distance_scale: 1,
+  speed: null,
   constraints: {
     capacity: true,
     // Preferences: applied only when the data supports them.

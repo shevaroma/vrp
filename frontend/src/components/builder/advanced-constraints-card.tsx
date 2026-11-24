@@ -40,6 +40,11 @@ const SECTIONS = [
     title: "Resource constraint",
     example: DATA_PLACEHOLDERS.resources,
   },
+  {
+    key: "timeMatrix",
+    title: "Travel time matrix",
+    example: DATA_PLACEHOLDERS.timeMatrix,
+  },
 ] as const satisfies readonly {
   key: EditorKey;
   title: string;
@@ -60,7 +65,7 @@ export function AdvancedConstraintsCard({
       <CardHeader>
         <CardTitle className="text-lg">Advanced constraints</CardTitle>
         <CardDescription>
-          Toggle pickups, penalties, and resource JSON blocks as needed.
+          Toggle pickups, penalties, resources, and travel times as needed.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

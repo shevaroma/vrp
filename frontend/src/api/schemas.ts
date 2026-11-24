@@ -26,10 +26,11 @@ export {
   zVehicle,
 };
 
-/** The distance matrix editor's content: `distance_matrix` without its null/undefined. */
+/** The matrix editors' content: the matrix fields without their null/undefined. */
 export const zDistanceMatrix = zRoutingConfig.shape.distance_matrix
   .unwrap()
   .unwrap();
+export const zTimeMatrix = zRoutingConfig.shape.time_matrix.unwrap().unwrap();
 
 // Input types: what the client sends (fields with server defaults stay optional).
 export type RoutingConfigPayload = z.input<typeof zRoutingConfig>;
