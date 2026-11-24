@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 
 import { buildPayload, useBuilderStore } from "@/lib/builder";
 import { cloneFormDefaults } from "@/lib/builder-defaults";
@@ -104,14 +104,9 @@ export const useBuilderSubmission = (
     setSubmission({ status: "idle" });
   }, [form, resetEditors, setSubmission]);
 
-  const isGenerating = useMemo(
-    () => submission.status === "loading",
-    [submission.status],
-  );
-
   return {
     submission,
-    isGenerating,
+    isGenerating: submission.status === "loading",
     handleDownloadJson,
     handleResetForm,
     onSubmit,
