@@ -1,16 +1,22 @@
-# Weekly dependency updates. Minor and patch bumps arrive as one grouped PR per
-# ecosystem; major versions get their own PRs. CI validates each PR (including that
-# backend requirements still install, e.g. ortools' protobuf constraint).
+# Weekly dependency updates; CI validates each PR.
 version: 2
 updates:
+  # requirements.txt pins the whole dependency tree, so one package's update can
+  # need another's major (fastapi needing a newer starlette). Grouping every
+  # update type keeps those in the same PR instead of failing apart.
   - package-ecosystem: pip
     directory: /backend
     schedule:
       interval: weekly
     groups:
-      backend-minor-and-patch:
-        update-types: [minor, patch]
+      backend:
+        patterns: ["*"]
+    ignore:
+      # ortools pins protobuf below the next major.
+      - dependency-name: protobuf
+        update-types: [version-update:semver-major]
 
+  # Minor and patch bumps arrive as one PR; majors get their own.
   - package-ecosystem: npm
     directory: /frontend
     schedule:
@@ -22,6 +28,9 @@ updates:
       # 0.x: every minor can change the generated schemas; bump deliberately.
       - dependency-name: "@hey-api/openapi-ts"
         update-types: [version-update:semver-minor]
+      # eslint-plugin-import doesn't support eslint 10 yet.
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
