@@ -8,4 +8,4 @@ packaging==25.0
 pluggy==1.7.0
 pygments==2.21.0
 pytest==9.2.0
-ruff==0.14.8
+ruff==0.17.6
