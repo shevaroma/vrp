@@ -9,13 +9,13 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 │   │   ├── base_template.py
 │   │   ├── blocks
 │   │   │   └── <constraint blocks>
-│   │   ├── builder.py
-│   │   └── utils
+│   │   └── builder.py
 │   ├── main.py
 │   ├── models.py
 │   └── routers
 │       ├── generate.py
 │       └── service.py
+├── tests
 ├── README.md
 └── requirements.txt
 ```
@@ -23,7 +23,7 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 - `app/routers/generate.py` – endpoint, payload validation, script streaming, and download headers.
 - `app/generator` – block-based script builder (base template plus constraint/objective blocks).
 - `app/models.py` – Pydantic schema (`RoutingConfig`) including depot-loading metadata, skills, multi-depot hints, and solver options.
-- `app/blocks` – Constraint blocks defining modular logic for capacity, time windows, penalties, depot queues, and other VRP/PDP constraints.
+- `app/generator/blocks` – Constraint blocks defining modular logic for capacity, time windows, penalties, depot queues, and other VRP/PDP constraints.
 
 ## Quickstart
 
@@ -71,17 +71,18 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 | Field                     | Type                     | Notes |
 |--------------------------|--------------------------|-------|
 | `name`                   | string                   | Used as download filename (`generated_vrp.py` default). |
-| `locations`              | list                     | Each location needs `id`, `x`, `y`; optional `demand`, `service_time`, `time_window`, `skills`, `allowed_vehicle_ids`, depot loading metadata (`loading_slots`, `loading_time`, `unloading_time`). |
-| `depot_index`            | int                      | Index of the primary depot in `locations`. |
-| `vehicles`               | list                     | Supports `capacity`, `start_index`, `end_index`, `skills`, `fixed_cost`, `max_route_distance`, `max_route_time`, `loading_priority`. |
+| `locations`              | list                     | Each location needs a unique `id` and `x`, `y` (euclidean); optional `demand` (int >= 0), `service_time`, `time_window`, `skills`, `allowed_vehicle_ids` (vehicle `id` values), and on start/end nodes only, depot loading metadata (`loading_slots`, `loading_time`, `unloading_time`). |
+| `depot_index`            | int                      | Default start/end node for vehicles without `start_index`/`end_index`. |
+| `vehicles`               | list                     | Unique `id`; supports `capacity`, `start_index`, `end_index` (multi-depot), `skills`, `fixed_cost`, `max_route_distance`, `max_route_time` (override the global limits). `loading_priority` is accepted but not used yet. |
 | `distance_metric`        | `"euclidean"` or `"matrix"` | Matrix mode requires `distance_matrix`. |
 | `distance_matrix`        | square int matrix        | Optional unless `distance_metric == "matrix"`. |
-| `constraints`            | object                   | Enables the following constraint blocks: • capacity – VRP non-negative load dimension • time_windows – add Time dimension with service/queue times, `max_route_time` – limit per-vehicle time cumul, `max_route_distance` – limit per-vehicle distance cumul, `skills` – use vehicle skills + allow-lists, `resource_constraints` – custom per-node usage dimension, `multi_depot` – multiple start/end nodes per vehicle, `penalties` – optional nodes via disjunctions.|
-| `objective`              | object                   | `primary` target and optional `weights` (`distance`, `vehicles_used`, `fixed_costs`, `resource_usage`). |
-| `pickups_deliveries`     | list[{pickup, delivery}] | Enables PDP mode automatically. |
-| `penalties`              | list[{node, penalty}]    | Enables optional visits (drop penalties). |
+| `distance_scale`         | float > 0 (default 1)    | Euclidean distances are multiplied by this and rounded to integers. Configs whose distinct points would round to distance 0 are rejected; use e.g. `1000` for lat/lon. |
+| `constraints`            | object                   | `capacity` – load dimension (VRP demands, or PDP pair loads); `time_windows` – hard windows, vehicles may wait; `max_route_time` – max route duration (incl. waiting); `max_route_distance` – max route distance. `0`/`null` limits mean no limit. `allow_split_deliveries` is rejected (not supported). |
+| `objective`              | object                   | `weights` keys: `distance` (arc cost multiplier, default 1), `vehicles_used` (cost per used vehicle), `fixed_costs` (multiplier for `vehicle.fixed_cost`), `total_time` (route duration), `tardiness` (makes window ends soft, cost per late time unit; requires `time_windows`), `resource_usage`, `minimize_max_route`. All but `distance`/`fixed_costs` must be whole numbers. `primary` is informational. |
+| `pickups_deliveries`     | list[{pickup, delivery}] | Switches to PDP mode: same vehicle, pickup before delivery. A node may appear in one pair only; depots are not allowed. |
+| `penalties`              | list[{node, penalty}]    | Optional visits: the node may be dropped at that cost. |
 | `resources`              | object                   | Custom resource dimension (`usage` by node, per-vehicle `capacities`, optional `name`). |
-| `allow_partial_solution` | bool                     | Reserved for future partial solution support. |
+| `allow_partial_solution` | bool                     | Every non-depot node may be dropped at a large default penalty, so nodes are dropped only when they cannot all be served. Dropped nodes are listed in the result. |
 
 
 ## Generated Solver Anatomy
@@ -91,21 +92,26 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 - `solve_from_config(cfg)` just composes the two helpers so you can feed dicts from Python code instead of CLI files.
 - CLI `main()` keeps the previous ergonomics (`python generated_vrp.py config.json`).
 
-## Depot Loading & Queue Modeling
+## Depot Loading Slots
 
-1. **Detection** – if any location includes `loading_slots > 1`, `loading_time`, or `unloading_time`, the depot cumulative block is emitted.
-2. **Primary strategy** – attempts IntervalVar/FixedDurationVar creation plus `AddCumulative` to impose queue capacity per depot node.
-3. **Safe fallback** – if the OR-Tools build lacks those APIs, depots are duplicated (`loading_slots - 1` shadow nodes) with `_virtual_depot_of` annotations so downstream blocks stay consistent.
-4. **Compatibility** – all solver calls are guarded with `hasattr` and `try/except`, preventing crashes on older releases.
+- `loading_time` is added to the departure time of every route starting at that depot; `unloading_time` is added to every route ending there.
+- With `loading_slots`, each vehicle gets a loading interval at its route start and an unloading interval at its route end. A cumulative constraint allows at most `loading_slots` overlapping intervals per depot. Unused vehicles don't take a slot.
 
-## Smart VRP vs PDP Selection
+## VRP vs PDP
 
-`detect_use_case` analyzes the config before block assembly:
+Configs with `pickups_deliveries` are solved as pickup & delivery problems (signed loads, pickup-before-delivery precedence). Everything else is a plain VRP, including multi-depot fleets.
 
-- PDP if any pickup/delivery pairs exist, service times diverge (excluding depot loading extras), vehicles start/end at different nodes, demands go negative, or multiple zero-demand non-depot nodes appear.
-- VRP otherwise, enabling lighter capacity blocks and skipping pickup/delivery constraints.
+## Result Format
 
-This guard keeps generated scripts solvable without requiring users to understand every constraint interaction.
+The generated solver prints JSON: `status` (`success`, `no_solution`, `error`), `objective`, `total_distance`, `routes` (per vehicle: `vehicle_id`, `vehicle_index`, `used`, `nodes`, `distance`, and `arrival_times` when a Time dimension exists) and `dropped_nodes`.
+
+## Tests
+
+```bash
+pytest
+```
+
+The suite generates solvers for small configs, runs them, and checks the returned routes.
 
 ## Logging & Observability
 
