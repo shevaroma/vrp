@@ -7,6 +7,7 @@ from pydantic import (
     ConfigDict,
     Field,
     NonNegativeInt,
+    PositiveFloat,
     PositiveInt,
     field_validator,
     model_validator,
@@ -73,7 +74,19 @@ class Constraints(_Model):
 
 class DistanceMetric(StrEnum):
     EUCLIDEAN = "euclidean"
+    HAVERSINE = "haversine"  # x = longitude, y = latitude in degrees; meters
     MATRIX = "matrix"
+
+
+EARTH_RADIUS_M = 6_371_008.8  # mean Earth radius, same as the generated script
+
+
+def haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Great-circle distance in meters between (longitude, latitude) points in degrees."""
+    lat1, lat2 = math.radians(a[1]), math.radians(b[1])
+    dlat, dlon = lat2 - lat1, math.radians(b[0] - a[0])
+    h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(h)))
 
 
 class Location(_Model):
@@ -163,6 +176,9 @@ class Vehicle(_Model):
     max_route_distance: float | None = Field(default=None, ge=0, description="0 or null = no limit")
     max_route_time: NonNegativeInt | None = Field(default=None, description="0 or null = no limit")
     skills: list[str] | None = None
+    speed: PositiveFloat | None = Field(
+        default=None, description="Distance units per time unit; overrides the global speed."
+    )
 
 
 class RoutingConfig(_Model):
@@ -180,7 +196,14 @@ class RoutingConfig(_Model):
     distance_scale: float = Field(
         default=1.0,
         gt=0,
-        description="Multiplier applied to euclidean distances before rounding to integers.",
+        description="Multiplier applied to euclidean/haversine distances before rounding to integers.",
+    )
+    speed: PositiveFloat | None = Field(
+        default=None,
+        description="Distance units per time unit, so travel time = distance / speed (default 1).",
+    )
+    time_matrix: list[list[NonNegativeInt]] | None = Field(
+        default=None, description="Travel times between locations; replaces distance / speed."
     )
 
     constraints: Constraints = Constraints()
@@ -227,19 +250,32 @@ class RoutingConfig(_Model):
         if len(vehicle_ids) != len(self.vehicles):
             raise ValueError("vehicle ids must be unique")
 
-        if self.distance_metric == DistanceMetric.MATRIX:
-            matrix = self.distance_matrix
-            if matrix is None:
-                raise ValueError("distance_metric='matrix' requires distance_matrix data")
+        def check_square(name: str, matrix: list[list[int]]) -> None:
             if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
-                raise ValueError("distance_matrix must be square with size == number of locations")
+                raise ValueError(f"{name} must be square with size == number of locations")
+
+        if self.distance_metric == DistanceMetric.MATRIX:
+            if self.distance_matrix is None:
+                raise ValueError("distance_metric='matrix' requires distance_matrix data")
+            check_square("distance_matrix", self.distance_matrix)
         else:
             for idx, loc in enumerate(self.locations):
                 if loc.x is None or loc.y is None:
                     raise ValueError(
-                        f"location at index {idx} (id={loc.id}) missing x/y coordinates required for euclidean distance metric"
+                        f"location at index {idx} (id={loc.id}) missing x/y coordinates required for {self.distance_metric} distance metric"
                     )
-            self._check_euclidean_precision()
+                if self.distance_metric == DistanceMetric.HAVERSINE and not (
+                    -180 <= loc.x <= 180 and -90 <= loc.y <= 90
+                ):
+                    raise ValueError(
+                        f"location at index {idx} (id={loc.id}) needs x = longitude in [-180, 180] and y = latitude in [-90, 90] for the haversine metric"
+                    )
+            self._check_distance_precision()
+
+        if self.time_matrix is not None:
+            check_square("time_matrix", self.time_matrix)
+            if self.speed is not None or any(v.speed is not None for v in self.vehicles):
+                raise ValueError("use either time_matrix or speed, not both")
 
         depot_nodes = self.depot_nodes()
 
@@ -308,22 +344,35 @@ class RoutingConfig(_Model):
 
         return self
 
-    def _check_euclidean_precision(self) -> None:
+    def _check_distance_precision(self) -> None:
         """Reject coordinates whose scaled distances round to zero (e.g. raw lat/lon).
 
         Points closer than `cell` can only be in the same or a neighbouring grid cell,
-        so bucketing keeps this linear instead of comparing every pair.
+        so bucketing keeps this linear instead of comparing every pair. Haversine
+        points are bucketed by a local projection to meters.
         """
+        coords = [(loc.x or 0.0, loc.y or 0.0) for loc in self.locations]
+        if self.distance_metric == DistanceMetric.HAVERSINE:
+            measure = haversine_m
+            points = [
+                (
+                    EARTH_RADIUS_M * math.radians(lon) * math.cos(math.radians(lat)),
+                    EARTH_RADIUS_M * math.radians(lat),
+                )
+                for lon, lat in coords
+            ]
+        else:
+            measure = math.dist
+            points = coords
+
         cell = 0.5 / self.distance_scale
         grid: dict[tuple[int, int], list[int]] = {}
-        points = [(loc.x or 0.0, loc.y or 0.0) for loc in self.locations]
         for j, (bx, by) in enumerate(points):
             cx, cy = math.floor(bx / cell), math.floor(by / cell)
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
                     for i in grid.get((cx + dx, cy + dy), ()):
-                        ax, ay = points[i]
-                        distance = math.hypot(ax - bx, ay - by)
+                        distance = measure(coords[i], coords[j])
                         if distance > 0 and round(distance * self.distance_scale) == 0:
                             raise ValueError(
                                 f"locations {i} and {j} are {distance:.4g} apart, which rounds "

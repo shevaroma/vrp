@@ -119,7 +119,7 @@ describe("parseRequiredArray", () => {
 
   it("rejects unknown keys", () => {
     expect(() =>
-      parseRequiredArray("vehicles", '[{"id": 1, "speed": 5}]', zVehicle),
+      parseRequiredArray("vehicles", '[{"id": 1, "colour": "red"}]', zVehicle),
     ).toThrow(/Invalid Vehicles JSON/);
   });
 });

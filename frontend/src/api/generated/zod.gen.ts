@@ -15,7 +15,11 @@ export const zConstraints = z.strictObject({
 /**
  * DistanceMetric
  */
-export const zDistanceMetric = z.enum(['euclidean', 'matrix']);
+export const zDistanceMetric = z.enum([
+    'euclidean',
+    'haversine',
+    'matrix'
+]);
 
 /**
  * FirstSolutionStrategy
@@ -120,7 +124,8 @@ export const zVehicle = z.strictObject({
     fixed_cost: z.number().gte(0).nullish().default(0),
     max_route_distance: z.number().gte(0).nullish(),
     max_route_time: z.int().gte(0).nullish(),
-    skills: z.array(z.string()).nullish()
+    skills: z.array(z.string()).nullish(),
+    speed: z.number().gt(0).nullish()
 });
 
 /**
@@ -135,6 +140,8 @@ export const zRoutingConfig = z.strictObject({
     distance_metric: zDistanceMetric.optional().default('euclidean'),
     distance_matrix: z.array(z.array(z.int().gte(0))).nullish(),
     distance_scale: z.number().gt(0).optional().default(1),
+    speed: z.number().gt(0).nullish(),
+    time_matrix: z.array(z.array(z.int().gte(0))).nullish(),
     constraints: zConstraints.optional().default({ capacity: false, time_windows: false }),
     objective: zObjective.optional().default({ weights: { distance: 1 } }),
     solver_options: zSolverOptions.optional().default({

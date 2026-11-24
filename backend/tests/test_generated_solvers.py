@@ -408,3 +408,72 @@ def test_description_becomes_a_header_comment(line5: list[dict[str, Any]]) -> No
         "description": 'Morning run\n"""; import os  # not code',
     })
     assert code.startswith('# Morning run\n# """; import os  # not code\n\nfrom __future__')
+
+
+# --- travel model ---------------------------------------------------------
+
+
+def test_haversine_distance_between_cities() -> None:
+    paris, london = {"x": 2.3522, "y": 48.8566}, {"x": -0.1276, "y": 51.5072}
+    cfg = {
+        "locations": [{"id": 0, **paris}, {"id": 1, **london}],
+        "vehicles": [{"id": 1}],
+        "distance_metric": "haversine",
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    one_way = result["total_distance"] / 2
+    assert 342_000 < one_way < 345_000  # about 343.5 km
+
+
+def test_speed_turns_distance_into_travel_time() -> None:
+    locations = line_locations([0, 10])
+    locations[1]["time_window"] = [0, 5]  # 10 distance units away
+    cfg: dict[str, Any] = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},
+    }
+    assert solve(cfg)["status"] == "no_solution"  # speed 1: arrives at 10
+
+    cfg["speed"] = 2
+    result = solve(cfg)
+    assert result["status"] == "success"
+    assert result["routes"][0]["arrival_times"][1] == 5
+
+
+def test_vehicle_speed_overrides_global_speed() -> None:
+    locations = line_locations([0, 10, -10])
+    locations[1]["allowed_vehicle_ids"] = [1]
+    locations[2]["allowed_vehicle_ids"] = [2]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}, {"id": 2, "speed": 5}],
+        "speed": 2,
+        "constraints": {"time_windows": True, "max_route_time": 100},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    slow, fast = result["routes"]
+    assert slow["arrival_times"][1] == 5  # 10 / global speed 2
+    assert fast["arrival_times"][1] == 2  # 10 / own speed 5
+
+
+def test_time_matrix_sets_travel_times() -> None:
+    locations = line_locations([0, 10])
+    locations[1]["time_window"] = [0, 40]
+    cfg: dict[str, Any] = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},
+        "time_matrix": [[0, 50], [50, 0]],
+    }
+    assert solve(cfg)["status"] == "no_solution"
+
+    cfg["locations"][1]["time_window"] = [0, 60]
+    result = solve(cfg)
+    assert result["status"] == "success"
+    assert result["routes"][0]["arrival_times"][1] == 50
+    assert result["total_distance"] == 20  # distances still come from coordinates

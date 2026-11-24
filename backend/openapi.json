@@ -109,6 +109,7 @@
         "type": "string",
         "enum": [
           "euclidean",
+          "haversine",
           "matrix"
         ],
         "title": "DistanceMetric"
@@ -476,8 +477,40 @@
             "type": "number",
             "exclusiveMinimum": 0.0,
             "title": "Distance Scale",
-            "description": "Multiplier applied to euclidean distances before rounding to integers.",
+            "description": "Multiplier applied to euclidean/haversine distances before rounding to integers.",
             "default": 1.0
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed",
+            "description": "Distance units per time unit, so travel time = distance / speed (default 1)."
+          },
+          "time_matrix": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0.0
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Matrix",
+            "description": "Travel times between locations; replaces distance / speed."
           },
           "constraints": {
             "$ref": "#/components/schemas/Constraints",
@@ -673,6 +706,19 @@
               }
             ],
             "title": "Skills"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed",
+            "description": "Distance units per time unit; overrides the global speed."
           }
         },
         "additionalProperties": false,

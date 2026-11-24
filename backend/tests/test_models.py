@@ -176,3 +176,38 @@ def test_precision_check_scales_to_many_locations() -> None:
 def test_precision_check_finds_close_points_across_grid_cells() -> None:
     locations = [{"id": 0, "x": 0.49, "y": 0}, {"id": 1, "x": 0.51, "y": 0}]
     assert_invalid(base_cfg(locations=locations), "distance_scale")
+
+
+def test_time_matrix_and_speed_are_exclusive() -> None:
+    matrix = [[0, 1, 1, 1], [1, 0, 1, 1], [1, 1, 0, 1], [1, 1, 1, 0]]
+    RoutingConfig.model_validate(base_cfg(time_matrix=matrix))
+    assert_invalid(base_cfg(time_matrix=matrix, speed=2), "either time_matrix or speed")
+    cfg = base_cfg(time_matrix=matrix)
+    cfg["vehicles"][0]["speed"] = 2
+    assert_invalid(cfg, "either time_matrix or speed")
+
+
+def test_time_matrix_must_be_square() -> None:
+    assert_invalid(base_cfg(time_matrix=[[0, 1], [1, 0]]), "time_matrix must be square")
+
+
+@pytest.mark.parametrize("speed", [0, -1])
+def test_speed_must_be_positive(speed: float) -> None:
+    assert_invalid(base_cfg(speed=speed), "greater than 0")
+
+
+def test_haversine_needs_longitude_latitude() -> None:
+    locations = [{"id": 0, "x": 30.5, "y": 50.4}, {"id": 1, "x": 30.6, "y": 95}]
+    assert_invalid(base_cfg(locations=locations, distance_metric="haversine"), "latitude")
+
+
+def test_haversine_precision_check_uses_meters() -> None:
+    # about 0.11 m apart: rounds to 0 m unless scaled up
+    locations = [{"id": 0, "x": 30.5, "y": 50.4}, {"id": 1, "x": 30.5, "y": 50.400001}]
+    assert_invalid(base_cfg(locations=locations, distance_metric="haversine"), "distance_scale")
+    RoutingConfig.model_validate(
+        base_cfg(locations=locations, distance_metric="haversine", distance_scale=100)
+    )
+    # whole-meter distances between real addresses pass as is
+    city = [{"id": 0, "x": 30.5234, "y": 50.4501}, {"id": 1, "x": 30.5241, "y": 50.4510}]
+    RoutingConfig.model_validate(base_cfg(locations=city, distance_metric="haversine"))

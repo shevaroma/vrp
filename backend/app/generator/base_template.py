@@ -8,6 +8,8 @@ from typing import Any
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
+EARTH_RADIUS_M = 6_371_008.8  # mean Earth radius
+
 
 def _coerce_int(value: Any, *, default: int = 0) -> int:
     if value is None:
@@ -35,6 +37,8 @@ def create_data_model(cfg: dict[str, Any]) -> dict[str, Any]:
     data["depot_index"] = cfg.get("depot_index", 0)
     data["distance_metric"] = cfg.get("distance_metric", "euclidean")
     data["distance_scale"] = cfg.get("distance_scale", 1.0)
+    data["speed"] = cfg.get("speed")
+    data["time_matrix"] = cfg.get("time_matrix")
 
     if data["distance_metric"] == "matrix":
         data["distance_matrix"] = cfg.get("distance_matrix")
@@ -84,35 +88,51 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     ]
     depot_nodes = set(starts) | set(ends)
 
+    def _square_matrix(name: str) -> list[list[int]]:
+        matrix = data.get(name)
+        if not matrix:
+            raise ValueError(f"{name} is required but was not supplied in the input data.")
+        if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
+            raise ValueError(f"{name} must be square with size == number of locations.")
+        return [[_coerce_int(cell) for cell in row] for row in matrix]
+
+    def _coord(loc: dict[str, Any], key: str) -> float:
+        value = loc.get(key)
+        return float(value) if value is not None else 0.0
+
+    def _euclidean(a: dict[str, Any], b: dict[str, Any]) -> float:
+        return math.hypot(_coord(a, "x") - _coord(b, "x"), _coord(a, "y") - _coord(b, "y"))
+
+    # Great-circle distance in meters; x is longitude and y latitude, in degrees.
+    def _haversine(a: dict[str, Any], b: dict[str, Any]) -> float:
+        lat1, lat2 = math.radians(_coord(a, "y")), math.radians(_coord(b, "y"))
+        dlat = lat2 - lat1
+        dlon = math.radians(_coord(b, "x") - _coord(a, "x"))
+        h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+        return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(h)))
+
     metric = str(data.get("distance_metric", "euclidean")).lower()
     if metric == "matrix":
-        matrix = data.get("distance_matrix")
-        if not matrix:
-            raise ValueError(
-                "distance_metric=='matrix' but no distance_matrix supplied in the input data."
-            )
-        if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
-            raise ValueError("distance_matrix must be square with size == number of locations.")
-        dist_matrix = [[_coerce_int(cell) for cell in row] for row in matrix]
+        dist_matrix = _square_matrix("distance_matrix")
     else:
+        measure = _haversine if metric == "haversine" else _euclidean
         scale = float(data.get("distance_scale") or 1.0)
+        # OR-Tools needs integer arcs; distance_scale keeps small distances
+        # from rounding to zero.
+        dist_matrix = [[round(measure(a, b) * scale) for b in locations] for a in locations]
 
-        def _coord(loc: dict[str, Any], key: str) -> float:
-            value = loc.get(key)
-            return float(value) if value is not None else 0.0
+    # Travel time: a time matrix if given, otherwise distance / speed, where a
+    # vehicle's own speed overrides the global one (default 1: time == distance).
+    time_matrix = _square_matrix("time_matrix") if data.get("time_matrix") else None
+    global_speed = float(data.get("speed") or 1.0)
+    vehicle_speeds = [float(v.get("speed") or global_speed) for v in vehicles]
+    if any(speed <= 0 for speed in vehicle_speeds):
+        raise ValueError("speed must be positive.")
 
-        # OR-Tools needs integer arcs; distance_scale keeps small coordinates
-        # (e.g. lat/lon degrees) from rounding to zero.
-        dist_matrix = [
-            [
-                round(
-                    math.hypot(_coord(a, "x") - _coord(b, "x"), _coord(a, "y") - _coord(b, "y"))
-                    * scale
-                )
-                for b in locations
-            ]
-            for a in locations
-        ]
+    def travel_time(from_node: int, to_node: int, speed: float) -> int:
+        if time_matrix is not None:
+            return time_matrix[from_node][to_node]
+        return round(dist_matrix[from_node][to_node] / speed)
 
     # Depot loading happens before departure, unloading after the final arrival.
     service_times: list[int] = []
@@ -127,6 +147,11 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         unloading_times.append(unloading)
 
     max_arc = max((max(row) for row in dist_matrix), default=0)
+    max_travel = (
+        max((max(row) for row in time_matrix), default=0)
+        if time_matrix is not None
+        else math.ceil(max_arc / min(vehicle_speeds))
+    )
     window_ends = [
         _coerce_int(loc["time_window"][1]) for loc in locations if loc.get("time_window")
     ]
@@ -137,7 +162,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         max(window_ends, default=0)
         + sum(service_times)
         + sum(unloading_times)
-        + max_arc * (num_locations + num_vehicles),
+        + max_travel * (num_locations + num_vehicles),
     )
     distance_horizon = max(1, max_arc * (num_locations + num_vehicles))
 
@@ -162,14 +187,17 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         arc_cost_index = routing.RegisterTransitCallback(arc_cost_callback)
     routing.SetArcCostEvaluatorOfAllVehicles(arc_cost_index)
 
-    def time_callback(from_index: int, to_index: int) -> int:
-        from_node = manager.IndexToNode(from_index)
-        to_node = manager.IndexToNode(to_index)
-        return (
-            dist_matrix[from_node][to_node]
-            + service_times[from_node]
-            + unloading_times[to_node]
-        )
+    def make_time_callback(speed: float) -> Any:
+        def time_callback(from_index: int, to_index: int) -> int:
+            from_node = manager.IndexToNode(from_index)
+            to_node = manager.IndexToNode(to_index)
+            return (
+                travel_time(from_node, to_node, speed)
+                + service_times[from_node]
+                + unloading_times[to_node]
+            )
+
+        return time_callback
 
     def has_dimension(name: str) -> bool:
         return name in list(routing.GetAllDimensionNames())
@@ -177,9 +205,19 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     def ensure_time_dimension() -> Any:
         if has_dimension("Time"):
             return routing.GetDimensionOrDie("Time")
-        time_index = routing.RegisterTransitCallback(time_callback)
+        # One transit callback per distinct speed; a time matrix is shared by all.
+        speeds = [1.0] * num_vehicles if time_matrix is not None else vehicle_speeds
+        callback_index = {
+            speed: routing.RegisterTransitCallback(make_time_callback(speed))
+            for speed in set(speeds)
+        }
         # Slack == horizon lets vehicles wait for a time window to open.
-        routing.AddDimension(time_index, horizon, horizon, False, "Time")
+        if len(callback_index) == 1:
+            routing.AddDimension(callback_index[speeds[0]], horizon, horizon, False, "Time")
+        else:
+            routing.AddDimensionWithVehicleTransits(
+                [callback_index[speed] for speed in speeds], horizon, horizon, False, "Time"
+            )
         dimension = routing.GetDimensionOrDie("Time")
         for vehicle_id in range(num_vehicles):
             routing.AddVariableMinimizedByFinalizer(dimension.CumulVar(routing.Start(vehicle_id)))
