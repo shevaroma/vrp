@@ -1,0 +1,401 @@
+"""Run generated solvers end to end and check the routes they return."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from typing import TYPE_CHECKING, Any
+
+import pytest
+
+from .conftest import generate, line_locations, route_of, solve
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+def served(result: dict[str, Any]) -> list[int]:
+    return sorted(n for r in result["routes"] for n in r["nodes"][1:-1])
+
+
+# --- capacity -------------------------------------------------------------
+
+
+def test_capacity_limits_each_route(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "capacity": 10}, {"id": 2, "capacity": 10}],
+        "constraints": {"capacity": True},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert served(result) == [1, 2, 3, 4]
+    for route in result["routes"]:
+        assert sum(line5[n]["demand"] for n in route["nodes"]) <= 10
+
+
+def test_capacity_too_small_has_no_solution(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "capacity": 1}],
+        "constraints": {"capacity": True},
+    }
+    assert solve(cfg)["status"] == "no_solution"
+
+
+def test_capacity_flag_off_ignores_vehicle_capacity(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "capacity": 1}],
+        "constraints": {"capacity": False},
+    }
+    assert solve(cfg)["status"] == "success"
+
+
+def test_negative_string_demand_in_raw_config_is_rejected(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "capacity": 100}],
+        "constraints": {"capacity": True},
+    }
+    raw = json.loads(json.dumps(cfg))
+    raw["locations"][1]["demand"] = "-5"
+    result = solve(cfg, raw_cfg=raw)
+
+    assert result["status"] == "error"
+    assert "Negative demand" in result["message"]
+
+
+# --- depots ---------------------------------------------------------------
+
+
+def test_vehicle_starts_and_ends_at_its_own_depot(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [
+            {"id": 1, "start_index": 0, "end_index": 0},
+            {"id": 2, "start_index": 4, "end_index": 4},
+        ],
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert route_of(result, 1)[0] == 4
+    assert route_of(result, 1)[-1] == 4
+    assert served(result) == [1, 2, 3]
+
+
+def test_depot_time_window_applies_to_every_vehicle(line5: list[dict[str, Any]]) -> None:
+    line5[0]["time_window"] = [100, 1000]
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "capacity": 10}, {"id": 2, "capacity": 10}],
+        "constraints": {"capacity": True, "time_windows": True},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    for route in result["routes"]:
+        assert route["arrival_times"][0] >= 100
+
+
+def test_depot_loading_slots_serialize_departures() -> None:
+    locations = line_locations([0, 10, -10], demand=5)
+    locations[0].update({"loading_slots": 1, "loading_time": 10})
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1, "capacity": 5}, {"id": 2, "capacity": 5}],
+        "constraints": {"capacity": True},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    departures = sorted(r["arrival_times"][0] for r in result["routes"])
+    assert departures[1] - departures[0] >= 10
+
+
+def test_depot_with_two_slots_lets_vehicles_load_together() -> None:
+    locations = line_locations([0, 10, -10], demand=5)
+    locations[0].update({"loading_slots": 2, "loading_time": 10})
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1, "capacity": 5}, {"id": 2, "capacity": 5}],
+        "constraints": {"capacity": True},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert {r["arrival_times"][0] for r in result["routes"]} == {0}
+    # loading time counts toward the route: depart after 10, travel 10 there and back
+    assert all(r["arrival_times"][-1] == 30 for r in result["routes"])
+
+
+# --- time -----------------------------------------------------------------
+
+
+def test_vehicle_can_wait_for_a_time_window() -> None:
+    locations = line_locations([0, 10, 20])
+    locations[1]["time_window"] = [0, 15]
+    locations[2]["time_window"] = [100, 110]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    route = result["routes"][0]
+    arrival = dict(zip(route["nodes"][1:-1], route["arrival_times"][1:-1], strict=True))
+    assert arrival[1] <= 15
+    assert 100 <= arrival[2] <= 110
+
+
+def test_max_route_time_limits_duration_not_clock_time() -> None:
+    locations = line_locations([0, 10])
+    locations[1]["time_window"] = [100, 110]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True, "max_route_time": 30},
+    }
+    assert solve(cfg)["status"] == "success"
+
+    cfg["constraints"]["max_route_time"] = 10
+    assert solve(cfg)["status"] == "no_solution"
+
+
+def test_per_vehicle_max_route_distance(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "max_route_distance": 20}, {"id": 2}],
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert result["routes"][0]["distance"] <= 20
+    assert served(result) == [1, 2, 3, 4]
+
+
+def test_tardiness_turns_time_windows_soft() -> None:
+    locations = line_locations([0, 10])
+    locations[1]["time_window"] = [0, 5]  # unreachable: travel takes 10
+    cfg: dict[str, Any] = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},
+    }
+    assert solve(cfg)["status"] == "no_solution"
+
+    cfg["objective"] = {"weights": {"distance": 1, "tardiness": 100}}
+    result = solve(cfg)
+    assert result["status"] == "success"
+    assert result["objective"] == 20 + 100 * 5
+
+
+# --- distances ------------------------------------------------------------
+
+
+def test_distance_scale_keeps_small_coordinates_distinct() -> None:
+    locations = [{"id": i, "x": 50.45 + i * 0.01, "y": 30.52} for i in range(4)]
+    cfg = {"locations": locations, "vehicles": [{"id": 1}], "distance_scale": 1000}
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert result["total_distance"] == 60
+    assert route_of(result, 0) in ([0, 1, 2, 3, 0], [0, 3, 2, 1, 0])
+
+
+# --- objectives -----------------------------------------------------------
+
+
+def test_vehicles_used_and_fixed_costs_add_up(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "fixed_cost": 3}],
+        "objective": {"weights": {"distance": 1, "vehicles_used": 7, "fixed_costs": 2}},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert result["total_distance"] == 80
+    assert result["objective"] == 80 + 7 + 2 * 3
+
+
+def test_fixed_costs_prefer_the_cheaper_vehicle(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "fixed_cost": 1000}, {"id": 2, "fixed_cost": 0}],
+        "objective": {"weights": {"distance": 1, "fixed_costs": 1}},
+    }
+    result = solve(cfg)
+
+    assert result["routes"][0]["used"] is False
+    assert result["routes"][1]["used"] is True
+
+
+def test_distance_weight_scales_arc_cost(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "objective": {"weights": {"distance": 2}},
+    }
+    result = solve(cfg)
+
+    assert result["total_distance"] == 80
+    assert result["objective"] == 160
+
+
+def test_total_time_weight_adds_route_duration(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "objective": {"weights": {"distance": 1, "total_time": 1}},
+    }
+    assert solve(cfg)["objective"] == 80 + 80
+
+
+def test_minimize_max_route_balances_routes(line5: list[dict[str, Any]]) -> None:
+    line5.append({"id": 5, "x": -40, "y": 0, "demand": 5})
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1}, {"id": 2}],
+        "objective": {"weights": {"distance": 1, "minimize_max_route": 100}},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert all(r["used"] for r in result["routes"])
+
+
+def test_resource_usage_objective_runs() -> None:
+    cfg = {
+        "locations": line_locations([0, 10, 20]),
+        "vehicles": [{"id": 1}],
+        "resources": {"usage": [0, 2, 3], "capacities": [10], "name": "Pallets"},
+        "objective": {"weights": {"distance": 1, "resource_usage": 1}},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert result["objective"] == 40 + 5
+
+
+# --- optional visits ------------------------------------------------------
+
+
+def test_allow_partial_solution_drops_only_what_does_not_fit(
+    line5: list[dict[str, Any]],
+) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "capacity": 10}],
+        "constraints": {"capacity": True},
+        "allow_partial_solution": True,
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert len(result["dropped_nodes"]) == 2
+    assert len(served(result)) == 2
+
+
+def test_penalty_node_is_dropped_when_cheaper() -> None:
+    cfg = {
+        "locations": line_locations([0, 10, 1000]),
+        "vehicles": [{"id": 1}],
+        "penalties": [{"node": 2, "penalty": 5}],
+    }
+    result = solve(cfg)
+
+    assert result["dropped_nodes"] == [2]
+    assert route_of(result, 0) == [0, 1, 0]
+
+
+# --- pickup & delivery ----------------------------------------------------
+
+
+def test_pickup_is_visited_before_delivery(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "pickups_deliveries": [{"pickup": 4, "delivery": 1}],
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    route = route_of(result, 0)
+    assert route.index(4) < route.index(1)
+
+
+def test_pdp_capacity_tracks_onboard_load(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "capacity": 5}],
+        "constraints": {"capacity": True},
+        "pickups_deliveries": [{"pickup": 1, "delivery": 3}, {"pickup": 2, "delivery": 4}],
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    loads = {1: 5, 3: -5, 2: 5, 4: -5}
+    onboard = 0
+    for node in route_of(result, 0):
+        onboard += loads.get(node, 0)
+        assert 0 <= onboard <= 5
+
+
+# --- skills ---------------------------------------------------------------
+
+
+def test_skills_and_allowed_vehicle_ids_use_real_ids() -> None:
+    locations = line_locations([0, 10, 20, 30])
+    locations[1]["skills"] = ["cold"]
+    locations[3]["allowed_vehicle_ids"] = [42]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 42}, {"id": 7, "skills": ["cold"]}],
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert result["routes"][0]["vehicle_id"] == 42
+    assert 1 in route_of(result, 1)
+    assert 3 in route_of(result, 0)
+
+
+# --- CLI ------------------------------------------------------------------
+
+
+def test_cli_prints_only_json(tmp_path: Path, line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},  # no windows given -> warning on stderr
+        "solver_options": {"time_limit_seconds": 2},
+    }
+    script = tmp_path / "solver.py"
+    config = tmp_path / "config.json"
+    script.write_text(generate(cfg))
+    config.write_text(json.dumps(cfg))
+
+    proc = subprocess.run(
+        [sys.executable, str(script), str(config)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+
+    assert json.loads(proc.stdout)["status"] == "success"
+    assert "Warning" in proc.stderr
+
+
+@pytest.mark.parametrize("metric", ["euclidean", "matrix"])
+def test_both_distance_metrics(metric: str, line5: list[dict[str, Any]]) -> None:
+    cfg: dict[str, Any] = {"locations": line5, "vehicles": [{"id": 1}], "distance_metric": metric}
+    if metric == "matrix":
+        cfg["distance_matrix"] = [[abs(a["x"] - b["x"]) for b in line5] for a in line5]
+    assert solve(cfg)["total_distance"] == 80

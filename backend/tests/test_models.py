@@ -1,0 +1,115 @@
+"""Config validation: invalid or unsupported input is rejected before generation."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from app.models import RoutingConfig
+
+from .conftest import line_locations
+
+
+def base_cfg(**overrides: Any) -> dict[str, Any]:
+    cfg: dict[str, Any] = {
+        "locations": line_locations([0, 10, 20, 30], demand=1),
+        "vehicles": [{"id": 1}],
+    }
+    cfg.update(overrides)
+    return cfg
+
+
+def assert_invalid(cfg: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        RoutingConfig.model_validate(cfg)
+
+
+def test_valid_config_passes() -> None:
+    RoutingConfig.model_validate(base_cfg())
+
+
+def test_split_deliveries_are_rejected_until_supported() -> None:
+    assert_invalid(base_cfg(constraints={"allow_split_deliveries": True}), "not supported")
+
+
+def test_unknown_objective_is_rejected() -> None:
+    assert_invalid(base_cfg(objective={"weights": {"co2": 1}}), "weights")
+
+
+def test_fractional_integer_weight_is_rejected() -> None:
+    assert_invalid(base_cfg(objective={"weights": {"total_time": 0.5}}), "whole number")
+
+
+def test_fractional_distance_weight_is_allowed() -> None:
+    RoutingConfig.model_validate(base_cfg(objective={"weights": {"distance": 0.5}}))
+
+
+def test_tardiness_requires_time_windows() -> None:
+    assert_invalid(
+        base_cfg(objective={"weights": {"distance": 1, "tardiness": 10}}), "time_windows"
+    )
+
+
+def test_resource_usage_requires_resources() -> None:
+    assert_invalid(
+        base_cfg(objective={"weights": {"distance": 1, "resource_usage": 1}}), "resources"
+    )
+
+
+@pytest.mark.parametrize("demand", [-1, 1.5, "abc"])
+def test_demand_must_be_non_negative_integer(demand: object) -> None:
+    cfg = base_cfg()
+    cfg["locations"][1]["demand"] = demand
+    with pytest.raises(ValidationError):
+        RoutingConfig.model_validate(cfg)
+
+
+def test_numeric_string_demand_is_coerced() -> None:
+    cfg = base_cfg()
+    cfg["locations"][1]["demand"] = "4"
+    assert RoutingConfig.model_validate(cfg).locations[1].demand == 4
+
+
+def test_penalty_on_depot_is_rejected() -> None:
+    assert_invalid(base_cfg(penalties=[{"node": 0, "penalty": 5}]), "start/end")
+
+
+def test_pickup_on_vehicle_end_node_is_rejected() -> None:
+    cfg = base_cfg(pickups_deliveries=[{"pickup": 3, "delivery": 1}])
+    cfg["vehicles"][0]["end_index"] = 3
+    assert_invalid(cfg, "start/end")
+
+
+def test_node_in_two_pairs_is_rejected() -> None:
+    pairs = [{"pickup": 1, "delivery": 2}, {"pickup": 3, "delivery": 2}]
+    assert_invalid(base_cfg(pickups_deliveries=pairs), "more than one")
+
+
+def test_loading_metadata_on_customer_is_rejected() -> None:
+    cfg = base_cfg()
+    cfg["locations"][2]["loading_slots"] = 2
+    assert_invalid(cfg, "not a vehicle start/end node")
+
+
+def test_allowed_vehicle_ids_must_exist() -> None:
+    cfg = base_cfg()
+    cfg["locations"][1]["allowed_vehicle_ids"] = [99]
+    assert_invalid(cfg, "unknown vehicle ids")
+
+
+def test_duplicate_ids_are_rejected() -> None:
+    cfg = base_cfg(vehicles=[{"id": 1}, {"id": 1}])
+    assert_invalid(cfg, "vehicle ids must be unique")
+
+
+def test_reserved_resource_name_is_rejected() -> None:
+    resources = {"usage": [0, 1, 1, 1], "capacities": [5], "name": "Time"}
+    assert_invalid(base_cfg(resources=resources), "reserved")
+
+
+def test_coordinates_that_round_to_zero_need_distance_scale() -> None:
+    locations = [{"id": i, "x": 50.45 + i * 0.01, "y": 30.52} for i in range(3)]
+    assert_invalid(base_cfg(locations=locations), "distance_scale")
+    RoutingConfig.model_validate(base_cfg(locations=locations, distance_scale=1000))
