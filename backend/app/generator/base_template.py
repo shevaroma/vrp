@@ -9,22 +9,43 @@ from typing import Any
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
 
+def _coerce_int(value: Any, *, default: int = 0) -> int:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        raise ValueError(f"Expected an integer, got {value!r}")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError(f"Expected a whole number, got {value!r}")
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return _coerce_int(float(value.strip()))
+        except ValueError as exc:
+            raise ValueError(f"Expected an integer, got {value!r}") from exc
+    raise ValueError(f"Expected an integer, got {value!r}")
+
+
 def create_data_model(cfg: dict[str, Any]) -> dict[str, Any]:
     data: dict[str, Any] = {}
     data["locations"] = cfg.get("locations", [])
     data["vehicles"] = cfg.get("vehicles", [])
     data["depot_index"] = cfg.get("depot_index", 0)
     data["distance_metric"] = cfg.get("distance_metric", "euclidean")
+    data["distance_scale"] = cfg.get("distance_scale", 1.0)
 
     if data["distance_metric"] == "matrix":
         data["distance_matrix"] = cfg.get("distance_matrix")
 
-    data["constraints"] = cfg.get("constraints", {})
-    data["solver_options"] = cfg.get("solver_options", {})
+    data["constraints"] = cfg.get("constraints") or {}
+    data["solver_options"] = cfg.get("solver_options") or {}
     data["pickups_deliveries"] = cfg.get("pickups_deliveries")
     data["penalties"] = cfg.get("penalties")
     data["resources"] = cfg.get("resources")
-    data["objective"] = cfg.get("objective", {})
+    data["objective"] = cfg.get("objective") or {}
+    data["allow_partial_solution"] = bool(cfg.get("allow_partial_solution", False))
 
     return data
 
@@ -37,55 +58,151 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     if not vehicles:
         raise ValueError("Data must provide at least one vehicle.")
 
+    num_locations = len(locations)
+    num_vehicles = len(vehicles)
+
     depot_index = data.get("depot_index", 0)
     if not isinstance(depot_index, int):
         raise ValueError("depot_index must be an integer.")
-    if depot_index < 0 or depot_index >= len(locations):
+    if depot_index < 0 or depot_index >= num_locations:
         raise ValueError("depot_index out of range for provided locations.")
 
+    def _node(value: Any, label: str) -> int:
+        node = _coerce_int(value)
+        if node < 0 or node >= num_locations:
+            raise ValueError(f"{label} {node} out of range for {num_locations} locations.")
+        return node
+
+    # Each vehicle starts/ends at its own node; depot_index is only the default.
+    starts = [
+        depot_index if v.get("start_index") is None else _node(v["start_index"], "start_index")
+        for v in vehicles
+    ]
+    ends = [
+        depot_index if v.get("end_index") is None else _node(v["end_index"], "end_index")
+        for v in vehicles
+    ]
+    depot_nodes = set(starts) | set(ends)
+
     metric = str(data.get("distance_metric", "euclidean")).lower()
-
-    dist_matrix = None
-
     if metric == "matrix":
         matrix = data.get("distance_matrix")
         if not matrix:
             raise ValueError(
                 "distance_metric=='matrix' but no distance_matrix supplied in the input data."
             )
-        dist_matrix = matrix
+        if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
+            raise ValueError("distance_matrix must be square with size == number of locations.")
+        dist_matrix = [[_coerce_int(cell) for cell in row] for row in matrix]
     else:
+        scale = float(data.get("distance_scale") or 1.0)
+
         def _coord(loc: dict[str, Any], key: str) -> float:
             value = loc.get(key)
             return float(value) if value is not None else 0.0
 
+        # OR-Tools needs integer arcs; distance_scale keeps small coordinates
+        # (e.g. lat/lon degrees) from rounding to zero.
         dist_matrix = [
             [
                 round(
-                    math.hypot(
-                        _coord(a, "x") - _coord(b, "x"),
-                        _coord(a, "y") - _coord(b, "y"),
-                    )
+                    math.hypot(_coord(a, "x") - _coord(b, "x"), _coord(a, "y") - _coord(b, "y"))
+                    * scale
                 )
                 for b in locations
             ]
             for a in locations
         ]
-        if not any(loc.get("x") for loc in locations) and not any(
-            loc.get("y") for loc in locations
-        ):
-            dist_matrix = [[0 for _ in locations] for _ in locations]
 
-    manager = pywrapcp.RoutingIndexManager(len(locations), len(vehicles), depot_index)
+    # Depot loading happens before departure, unloading after the final arrival.
+    service_times: list[int] = []
+    unloading_times: list[int] = []
+    for node, loc in enumerate(locations):
+        service = _coerce_int(loc.get("service_time"), default=0)
+        unloading = 0
+        if node in depot_nodes:
+            service += _coerce_int(loc.get("loading_time"), default=0)
+            unloading = _coerce_int(loc.get("unloading_time"), default=0)
+        service_times.append(service)
+        unloading_times.append(unloading)
+
+    max_arc = max((max(row) for row in dist_matrix), default=0)
+    window_ends = [
+        _coerce_int(loc["time_window"][1]) for loc in locations if loc.get("time_window")
+    ]
+    # Generous upper bound on any route's duration, so the horizon never
+    # makes a feasible model infeasible.
+    horizon = max(
+        1,
+        max(window_ends, default=0)
+        + sum(service_times)
+        + sum(unloading_times)
+        + max_arc * (num_locations + num_vehicles),
+    )
+    distance_horizon = max(1, max_arc * (num_locations + num_vehicles))
+
+    objective_weights = (data.get("objective") or {}).get("weights") or {}
+    distance_weight = float(objective_weights.get("distance", 1.0))
+
+    manager = pywrapcp.RoutingIndexManager(num_locations, num_vehicles, starts, ends)
     routing = pywrapcp.RoutingModel(manager)
 
     def distance_callback(from_index: int, to_index: int) -> int:
         from_node = manager.IndexToNode(from_index)
         to_node = manager.IndexToNode(to_index)
-        return int(dist_matrix[from_node][to_node])
+        return dist_matrix[from_node][to_node]
 
-    transit_callback_index = routing.RegisterTransitCallback(distance_callback)
-    routing.SetArcCostEvaluatorOfAllVehicles(transit_callback_index)
+    distance_callback_index = routing.RegisterTransitCallback(distance_callback)
+    if distance_weight == 1.0:
+        arc_cost_index = distance_callback_index
+    else:
+        def arc_cost_callback(from_index: int, to_index: int) -> int:
+            return round(distance_callback(from_index, to_index) * distance_weight)
+
+        arc_cost_index = routing.RegisterTransitCallback(arc_cost_callback)
+    routing.SetArcCostEvaluatorOfAllVehicles(arc_cost_index)
+
+    def time_callback(from_index: int, to_index: int) -> int:
+        from_node = manager.IndexToNode(from_index)
+        to_node = manager.IndexToNode(to_index)
+        return (
+            dist_matrix[from_node][to_node]
+            + service_times[from_node]
+            + unloading_times[to_node]
+        )
+
+    def has_dimension(name: str) -> bool:
+        return name in list(routing.GetAllDimensionNames())
+
+    def ensure_time_dimension() -> Any:
+        if has_dimension("Time"):
+            return routing.GetDimensionOrDie("Time")
+        time_index = routing.RegisterTransitCallback(time_callback)
+        # Slack == horizon lets vehicles wait for a time window to open.
+        routing.AddDimension(time_index, horizon, horizon, False, "Time")
+        dimension = routing.GetDimensionOrDie("Time")
+        for vehicle_id in range(num_vehicles):
+            routing.AddVariableMinimizedByFinalizer(dimension.CumulVar(routing.Start(vehicle_id)))
+            routing.AddVariableMinimizedByFinalizer(dimension.CumulVar(routing.End(vehicle_id)))
+        return dimension
+
+    def ensure_distance_dimension() -> Any:
+        if not has_dimension("Distance"):
+            routing.AddDimension(distance_callback_index, 0, distance_horizon, True, "Distance")
+        return routing.GetDimensionOrDie("Distance")
+
+    def node_indices(node: int) -> list[int]:
+        # Depot nodes have one routing index per vehicle start/end that uses them.
+        if node not in depot_nodes:
+            return [manager.NodeToIndex(node)]
+        indices = [routing.Start(v) for v in range(num_vehicles) if starts[v] == node]
+        indices += [routing.End(v) for v in range(num_vehicles) if ends[v] == node]
+        return indices
+
+    def visit_index(node: int, label: str) -> int:
+        if node in depot_nodes:
+            raise ValueError(f"{label} {node} is a vehicle start/end node and cannot be used here.")
+        return manager.NodeToIndex(node)
 
 __BLOCKS__
     search_params = pywrapcp.DefaultRoutingSearchParameters()
@@ -107,35 +224,51 @@ __BLOCKS__
 
     solution = routing.SolveWithParameters(search_params)
     if solution is None:
-        return {"status": "no_solution"}
+        return {"status": "no_solution", "solver_status": int(routing.status())}
 
+    time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") else None
     total_distance = 0
     routes: list[dict[str, Any]] = []
-    for vehicle_id in range(len(vehicles)):
+    for vehicle_id in range(num_vehicles):
         index = routing.Start(vehicle_id)
-        route = []
-        route_distance = 0
-        while not routing.IsEnd(index):
-            node_index = manager.IndexToNode(index)
-            route.append(node_index)
-            previous = index
+        nodes: list[int] = []
+        arrival_times: list[int] = []
+        while True:
+            nodes.append(manager.IndexToNode(index))
+            if time_dimension is not None:
+                arrival_times.append(solution.Min(time_dimension.CumulVar(index)))
+            if routing.IsEnd(index):
+                break
             index = solution.Value(routing.NextVar(index))
-            route_distance += routing.GetArcCostForVehicle(previous, index, vehicle_id)
-        route.append(manager.IndexToNode(index))
-        total_distance += route_distance
-        routes.append(
-            {
-                "vehicle_id": vehicle_id,
-                "nodes": route,
-                "distance": route_distance,
-            }
+
+        used = routing.IsVehicleUsed(solution, vehicle_id)
+        route_distance = (
+            sum(dist_matrix[a][b] for a, b in zip(nodes, nodes[1:])) if used else 0
         )
+        total_distance += route_distance
+        route: dict[str, Any] = {
+            "vehicle_id": vehicles[vehicle_id].get("id", vehicle_id),
+            "vehicle_index": vehicle_id,
+            "used": used,
+            "nodes": nodes,
+            "distance": route_distance,
+        }
+        if arrival_times:
+            route["arrival_times"] = arrival_times
+        routes.append(route)
+
+    dropped_nodes = [
+        manager.IndexToNode(index)
+        for index in range(routing.Size())
+        if not routing.IsStart(index) and solution.Value(routing.NextVar(index)) == index
+    ]
 
     return {
         "status": "success",
         "objective": solution.ObjectiveValue(),
         "total_distance": total_distance,
         "routes": routes,
+        "dropped_nodes": dropped_nodes,
     }
 
 
@@ -164,12 +297,7 @@ def main() -> None:
         cfg = json.load(fh)
 
     result = solve_from_config(cfg)
-    if isinstance(result, dict):
-        for k, v in list(result.items()):
-            if not isinstance(v, (str, int, float, bool, list, dict, type(None))):
-                result[k] = str(v)
-
-    json.dump(result, sys.stdout, indent=2)
+    json.dump(result, sys.stdout, indent=2, default=str)
     print()
 
 
