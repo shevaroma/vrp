@@ -141,7 +141,7 @@ const transform = async (
 ): Promise<Uint8Array<ArrayBuffer>> =>
   new Uint8Array(
     await new Response(
-      new Blob([bytes]).stream().pipeThrough(stream),
+      new Response(bytes).body?.pipeThrough(stream),
     ).arrayBuffer(),
   );
 

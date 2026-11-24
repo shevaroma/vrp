@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import BuilderPage from "@/app/page";
+import { useBuilderStore } from "@/lib/builder";
+import { cloneEditorDefaults } from "@/lib/builder-defaults";
+import { EDITORS_HASH_KEY, encodeEditors } from "@/lib/share-state";
+
+const LOCATIONS = JSON.stringify([
+  { id: 0, x: 0, y: 0 },
+  { id: 1, x: 10, y: 0, demand: 4 },
+]);
+const VEHICLES = JSON.stringify([{ id: 1, capacity: 10 }]);
+
+const setup = () => {
+  const user = userEvent.setup();
+  render(<BuilderPage />);
+  const editors = () => screen.getAllByPlaceholderText("Start typing...");
+  const preview = () => {
+    const json = Array.from(
+      document.querySelectorAll("pre"),
+      (pre) => pre.textContent,
+    ).find((text) => text.includes('"constraints"'));
+    return json ? (JSON.parse(json) as Record<string, unknown>) : null;
+  };
+  const fillData = async (locations = LOCATIONS, vehicles = VEHICLES) => {
+    await user.click(editors()[0]);
+    await user.paste(locations);
+    await user.click(editors()[1]);
+    await user.paste(vehicles);
+  };
+  return { user, editors, preview, fillData };
+};
+
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  useBuilderStore.getState().resetEditors();
+  useBuilderStore.getState().setSubmission({ status: "idle" });
+});
+
+describe("BuilderPage", () => {
+  it("shows and clears a field's validation message", async () => {
+    const { user } = setup();
+    const name = screen.getByLabelText("Scenario name");
+
+    await user.click(name);
+    await user.tab();
+    expect(
+      await screen.findByText("A scenario name is required"),
+    ).toBeInTheDocument();
+
+    await user.type(name, "Morning run");
+    await user.tab();
+    await waitFor(() => {
+      expect(
+        screen.queryByText("A scenario name is required"),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it("updates the request preview as the editors change", async () => {
+    const { preview, fillData } = setup();
+    expect(preview()).toBeNull();
+
+    await fillData();
+
+    await waitFor(() => {
+      expect(preview()).toMatchObject({
+        locations: JSON.parse(LOCATIONS) as unknown,
+        vehicles: JSON.parse(VEHICLES) as unknown,
+      });
+    });
+  });
+
+  it("resets every input and editor", async () => {
+    const { user, editors, fillData } = setup();
+    const name = screen.getByLabelText("Scenario name");
+    const scale = screen.getByLabelText("Distance scale");
+
+    await user.type(name, "Morning run");
+    await user.type(screen.getByLabelText("Description"), "notes");
+    await user.clear(scale);
+    await user.type(scale, "1000");
+    await fillData();
+
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+
+    await waitFor(() => {
+      expect(name).toHaveValue("");
+    });
+    expect(screen.getByLabelText("Description")).toHaveValue("");
+    expect(scale).toHaveValue(1);
+    expect(editors()[0]).toHaveValue("");
+    expect(editors()[1]).toHaveValue("");
+  });
+
+  it("restores the form and editors from a shared link", async () => {
+    const encoded = await encodeEditors({
+      ...cloneEditorDefaults(),
+      locations: LOCATIONS,
+      vehicles: VEHICLES,
+      penalties: '[{"node": 1, "penalty": 50}]',
+    });
+    window.history.replaceState(
+      null,
+      "",
+      `/?name=Shared+run&distance_scale=7#${EDITORS_HASH_KEY}=${encoded ?? ""}`,
+    );
+
+    const { editors } = setup();
+
+    expect(await screen.findByDisplayValue("Shared run")).toBeInTheDocument();
+    expect(screen.getByLabelText("Distance scale")).toHaveValue(7);
+    await waitFor(() => {
+      expect(editors()[0]).toHaveValue(LOCATIONS);
+    });
+    // a section with restored content opens by itself
+    expect(
+      screen.getByDisplayValue('[{"node": 1, "penalty": 50}]'),
+    ).toBeInTheDocument();
+  });
+
+  it("enables a constraint switch once the data supports it", async () => {
+    const { user, preview, fillData } = setup();
+    const capacity = screen.getByRole("switch", { name: "Vehicle capacity" });
+    expect(capacity).toBeDisabled();
+
+    await fillData();
+    await waitFor(() => {
+      expect(capacity).toBeEnabled();
+    });
+    expect(capacity).toBeChecked();
+
+    await user.click(capacity);
+    expect(capacity).not.toBeChecked();
+    await waitFor(() => {
+      expect(preview()).toMatchObject({
+        constraints: { capacity: false },
+      });
+    });
+  });
+
+  it("clears an advanced section's editor when it is switched off", async () => {
+    const { user, editors } = setup();
+    const section = screen.getByText("Penalties").closest("section");
+    if (!section) {
+      throw new Error("penalties section not found");
+    }
+    const toggle = within(section).getByRole("switch");
+
+    await user.click(toggle);
+    await user.click(editors()[2]);
+    await user.paste('[{"node": 1, "penalty": 5}]');
+    expect(useBuilderStore.getState().editors.penalties).not.toBe("");
+
+    await user.click(toggle);
+    expect(useBuilderStore.getState().editors.penalties).toBe("");
+    expect(editors()).toHaveLength(2);
+  });
+});
