@@ -118,10 +118,8 @@ export function SolverObjectiveCard({
               )}
             />
             <FieldError
-              message={
-                form.formState.errors.solver_options?.first_solution_strategy
-                  ?.message
-              }
+              control={form.control}
+              name="solver_options.first_solution_strategy"
             />
           </div>
           <div className="space-y-2">
@@ -150,10 +148,8 @@ export function SolverObjectiveCard({
               }}
             />
             <FieldError
-              message={
-                form.formState.errors.solver_options?.time_limit_seconds
-                  ?.message
-              }
+              control={form.control}
+              name="solver_options.time_limit_seconds"
             />
           </div>
         </div>

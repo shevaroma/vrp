@@ -150,10 +150,8 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
                   }}
                 />
                 <FieldError
-                  message={
-                    form.formState.errors.constraints?.max_route_distance
-                      ?.message
-                  }
+                  control={form.control}
+                  name="constraints.max_route_distance"
                 />
               </div>
             )}
@@ -181,9 +179,8 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
                   }}
                 />
                 <FieldError
-                  message={
-                    form.formState.errors.constraints?.max_route_time?.message
-                  }
+                  control={form.control}
+                  name="constraints.max_route_time"
                 />
               </div>
             )}

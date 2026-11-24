@@ -5,6 +5,7 @@ import tsPlugin from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
 import importPlugin from "eslint-plugin-import";
 import prettierPlugin from "eslint-plugin-prettier";
+import reactHooks from "eslint-plugin-react-hooks";
 import prettierConfig from "eslint-config-prettier"; // disables style rules that conflict with Prettier
 
 export default defineConfig([
@@ -33,6 +34,12 @@ export default defineConfig([
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs["core-web-vitals"].rules,
     },
+  },
+
+  // Rules of Hooks plus the React Compiler's diagnostics: code it can't optimize is an error.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ...reactHooks.configs.flat.recommended,
   },
 
   // TypeScript files

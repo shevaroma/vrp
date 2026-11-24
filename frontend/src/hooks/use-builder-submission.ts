@@ -1,5 +1,3 @@
-import { useCallback } from "react";
-
 import { buildPayload, useBuilderStore } from "@/lib/builder";
 import { cloneFormDefaults } from "@/lib/builder-defaults";
 import { downloadBlob, extractFilename } from "@/lib/download";
@@ -28,7 +26,7 @@ export const useBuilderSubmission = (
   const setSubmission = useBuilderStore((state) => state.setSubmission);
   const resetEditors = useBuilderStore((state) => state.resetEditors);
 
-  const handleDownloadJson = useCallback(() => {
+  const handleDownloadJson = () => {
     try {
       const payload = buildPayload(form.getValues(), editors);
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -40,69 +38,66 @@ export const useBuilderSubmission = (
     } catch (error) {
       console.error("Unable to export JSON preview", error);
     }
-  }, [form, editors]);
+  };
 
-  const onSubmit = useCallback(
-    async (values: BuilderFormValues) => {
-      try {
-        const payload = buildPayload(values, editors);
-        setSubmission({ status: "loading", message: "Requesting solver..." });
+  const onSubmit = async (values: BuilderFormValues) => {
+    try {
+      const payload = buildPayload(values, editors);
+      setSubmission({ status: "loading", message: "Requesting solver..." });
 
-        const response = await fetch(`${API_BASE_URL}/model/generate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
+      const response = await fetch(`${API_BASE_URL}/model/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
-        const operationId = response.headers.get("X-Operation-ID") ?? undefined;
+      const operationId = response.headers.get("X-Operation-ID") ?? undefined;
 
-        if (!response.ok) {
-          let errorMessage = `Request failed with status ${response.status.toString()}`;
-          try {
-            const details = (await response.json()) as unknown;
-            const parsedDetail = extractErrorDetail(details);
-            if (parsedDetail) {
-              errorMessage = parsedDetail;
-            }
-          } catch (err) {
-            console.error("Failed to parse error response", err);
+      if (!response.ok) {
+        let errorMessage = `Request failed with status ${response.status.toString()}`;
+        try {
+          const details = (await response.json()) as unknown;
+          const parsedDetail = extractErrorDetail(details);
+          if (parsedDetail) {
+            errorMessage = parsedDetail;
           }
-          setSubmission({
-            status: "error",
-            message: errorMessage,
-            operationId,
-          });
-          return;
+        } catch (err) {
+          console.error("Failed to parse error response", err);
         }
-
-        const blob = await response.blob();
-        const filename = extractFilename(
-          response.headers.get("Content-Disposition"),
-          `${sanitizeFilenameBase(payload.name)}.py`,
-        );
-        downloadBlob(blob, filename);
-
-        setSubmission({
-          status: "success",
-          message: `Downloaded ${filename}`,
-          filename,
-          operationId,
-        });
-      } catch (error) {
         setSubmission({
           status: "error",
-          message: (error as Error).message,
+          message: errorMessage,
+          operationId,
         });
+        return;
       }
-    },
-    [editors, setSubmission],
-  );
 
-  const handleResetForm = useCallback(() => {
+      const blob = await response.blob();
+      const filename = extractFilename(
+        response.headers.get("Content-Disposition"),
+        `${sanitizeFilenameBase(payload.name)}.py`,
+      );
+      downloadBlob(blob, filename);
+
+      setSubmission({
+        status: "success",
+        message: `Downloaded ${filename}`,
+        filename,
+        operationId,
+      });
+    } catch (error) {
+      setSubmission({
+        status: "error",
+        message: (error as Error).message,
+      });
+    }
+  };
+
+  const handleResetForm = () => {
     form.reset(cloneFormDefaults());
     resetEditors();
     setSubmission({ status: "idle" });
-  }, [form, resetEditors, setSubmission]);
+  };
 
   return {
     submission,

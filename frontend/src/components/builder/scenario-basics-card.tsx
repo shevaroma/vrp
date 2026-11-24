@@ -1,5 +1,6 @@
 "use client";
 
+import { type ComponentProps } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 
 import { FieldError } from "@/components/builder/field-error";
@@ -24,6 +25,28 @@ import { DISTANCE_METRICS } from "@/lib/builder-constants";
 
 import type { BuilderFormValues } from "@/types/builder-models";
 
+type NumberInputProps = Omit<
+  ComponentProps<typeof Input>,
+  "value" | "onChange"
+> & {
+  value: number;
+  onChange: (value: number) => void;
+};
+
+/** Controlled number input; an empty field becomes NaN so validation can flag it. */
+function NumberInput({ value, onChange, ...props }: NumberInputProps) {
+  return (
+    <Input
+      type="number"
+      {...props}
+      value={Number.isNaN(value) ? "" : value}
+      onChange={(event) => {
+        onChange(event.target.valueAsNumber);
+      }}
+    />
+  );
+}
+
 interface ScenarioBasicsCardProps {
   form: UseFormReturn<BuilderFormValues>;
 }
@@ -44,50 +67,62 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
         <div className="grid gap-4 md:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="name">Scenario name</Label>
-            <Input
-              id="name"
-              {...form.register("name")}
-              placeholder="My scenario"
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <Input id="name" placeholder="My scenario" {...field} />
+              )}
             />
-            <FieldError message={form.formState.errors.name?.message} />
+            <FieldError control={form.control} name="name" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="depot_index">Depot index</Label>
-            <Input
-              id="depot_index"
-              type="number"
-              min={0}
-              {...form.register("depot_index", { valueAsNumber: true })}
+            <Controller
+              control={form.control}
+              name="depot_index"
+              render={({ field }) => (
+                <NumberInput id="depot_index" min={0} {...field} />
+              )}
             />
-            <FieldError message={form.formState.errors.depot_index?.message} />
+            <FieldError control={form.control} name="depot_index" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="distance_scale">Distance scale</Label>
-            <Input
-              id="distance_scale"
-              type="number"
-              min={0}
-              step="any"
-              {...form.register("distance_scale", { valueAsNumber: true })}
+            <Controller
+              control={form.control}
+              name="distance_scale"
+              render={({ field }) => (
+                <NumberInput
+                  id="distance_scale"
+                  min={0}
+                  step="any"
+                  {...field}
+                />
+              )}
             />
             <p className="text-xs text-muted-foreground">
               Euclidean distances are multiplied by this and rounded. Raise it
               (e.g. 1000) for lat/lon coordinates.
             </p>
-            <FieldError
-              message={form.formState.errors.distance_scale?.message}
-            />
+            <FieldError control={form.control} name="distance_scale" />
           </div>
         </div>
         <div className="space-y-2">
           <Label htmlFor="description">Description</Label>
-          <Textarea
-            id="description"
-            placeholder="Short note for the generated script header"
-            {...form.register("description")}
-            className="resize-none"
+          <Controller
+            control={form.control}
+            name="description"
+            render={({ field }) => (
+              <Textarea
+                id="description"
+                placeholder="Short note for the generated script header"
+                className="resize-none"
+                {...field}
+              />
+            )}
           />
-          <FieldError message={form.formState.errors.description?.message} />
+          <FieldError control={form.control} name="description" />
         </div>
         <div className="flex justify-between gap-4">
           <div className="flex-1 flex items-center gap-2">

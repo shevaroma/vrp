@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Download, RefreshCcw } from "lucide-react";
-import { useMemo } from "react";
 import { useForm, type Resolver, type UseFormReturn } from "react-hook-form";
 
 import { AdvancedConstraintsCard } from "@/components/builder/advanced-constraints-card";
@@ -26,7 +25,7 @@ export default function BuilderPage() {
   const editors = useBuilderStore((state) => state.editors);
   const setEditor = useBuilderStore((state) => state.setEditor);
 
-  const initialValues = useMemo(() => cloneFormDefaults(), []);
+  const initialValues = cloneFormDefaults();
 
   const form = useForm<BuilderFormValues>({
     resolver: zodResolver(builderFormSchema) as Resolver<BuilderFormValues>,
