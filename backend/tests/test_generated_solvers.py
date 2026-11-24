@@ -302,6 +302,41 @@ def test_allow_partial_solution_drops_only_what_does_not_fit(
     assert len(served(result)) == 2
 
 
+def test_partial_solution_serves_every_node_when_feasible_despite_costly_objectives() -> None:
+    # Serving both stops forces a ~515-unit route; with total_time weighted 1000 that
+    # costs far more than dropping one under the old 100 x arc-cost penalty.
+    locations = line_locations([0, 10, 20])
+    locations[1]["time_window"] = [0, 15]
+    locations[2]["time_window"] = [500, 520]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},
+        "objective": {"weights": {"distance": 1, "total_time": 1000}},
+        "allow_partial_solution": True,
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert result["dropped_nodes"] == []
+
+
+def test_partial_solution_drops_only_infeasible_nodes() -> None:
+    locations = line_locations([0, 10, 20])
+    locations[2]["time_window"] = [0, 5]  # unreachable: 20 units away
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},
+        "objective": {"weights": {"distance": 1, "total_time": 1000, "vehicles_used": 500}},
+        "allow_partial_solution": True,
+    }
+    result = solve(cfg)
+
+    assert result["dropped_nodes"] == [2]
+    assert route_of(result, 0) == [0, 1, 0]
+
+
 def test_penalty_node_is_dropped_when_cheaper() -> None:
     cfg = {
         "locations": line_locations([0, 10, 1000]),
