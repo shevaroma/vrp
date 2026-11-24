@@ -2,7 +2,6 @@ import re
 import secrets
 from typing import Final
 
-MAX_CODE_BYTES: Final[int] = 200_000
 MAX_REQUEST_BYTES: Final[int] = 10 * 1024 * 1024
 OPERATION_ID_HEADER: Final[str] = "X-Operation-ID"
 

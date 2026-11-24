@@ -399,3 +399,12 @@ def test_both_distance_metrics(metric: str, line5: list[dict[str, Any]]) -> None
     if metric == "matrix":
         cfg["distance_matrix"] = [[abs(a["x"] - b["x"]) for b in line5] for a in line5]
     assert solve(cfg)["total_distance"] == 80
+
+
+def test_description_becomes_a_header_comment(line5: list[dict[str, Any]]) -> None:
+    code = generate({
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "description": 'Morning run\n"""; import os  # not code',
+    })
+    assert code.startswith('# Morning run\n# """; import os  # not code\n\nfrom __future__')

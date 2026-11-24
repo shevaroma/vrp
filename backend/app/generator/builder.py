@@ -44,9 +44,13 @@ def _indent_block(block: str, spaces: int = 4) -> str:
     return textwrap.indent(dedented, " " * spaces)
 
 
-def build_script(
-    cfg: RoutingConfig, filename: str = "generated_vrp.py", validate: bool = True
-) -> str:
+def _header(cfg: RoutingConfig) -> str:
+    """Comment block with the scenario description; comments can't break the code."""
+    lines = (cfg.description or "").strip().splitlines()
+    return "".join(f"# {line}".rstrip() + "\n" for line in lines) + ("\n" if lines else "")
+
+
+def build_script(cfg: RoutingConfig, filename: str = "generated_vrp.py") -> str:
     rendered_blocks = [block for fn in BLOCK_GENERATORS if (block := fn(cfg)).strip()]
 
     if rendered_blocks:
@@ -54,9 +58,10 @@ def build_script(
     else:
         body = "    # No optional constraints were generated."
 
-    script = BASE_TEMPLATE.replace("__ENTRY_FILENAME__", filename).replace("__BLOCKS__", body)
-
-    if validate:
-        compile(script, filename, "exec")
-
+    script = (
+        BASE_TEMPLATE.replace("__HEADER__", _header(cfg))
+        .replace("__ENTRY_FILENAME__", filename)
+        .replace("__BLOCKS__", body)
+    )
+    compile(script, filename, "exec")  # a failure here is a generator bug -> 500
     return script

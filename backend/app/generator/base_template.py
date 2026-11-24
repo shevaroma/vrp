@@ -1,4 +1,4 @@
-BASE_TEMPLATE = """from __future__ import annotations
+BASE_TEMPLATE = """__HEADER__from __future__ import annotations
 
 import json
 import math

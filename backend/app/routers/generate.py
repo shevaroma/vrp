@@ -1,11 +1,11 @@
 import logging
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Request, Response
 
 from app.generator.builder import build_script
 from app.models import RoutingConfig
 
-from .service import MAX_CODE_BYTES, safe_filename
+from .service import safe_filename
 
 logger = logging.getLogger("vrp")
 router = APIRouter()
@@ -24,37 +24,17 @@ router = APIRouter()
     },
 )
 async def generate_template(cfg: RoutingConfig, request: Request) -> Response:
-    op_id = request.state.op_id
     filename = safe_filename(cfg.name)
-
-    try:
-        code = build_script(cfg, filename=filename)
-    except SyntaxError as exc:
-        logger.exception("op=%s generated script does not compile", op_id)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"id": op_id, "error": f"Generated script is invalid: {exc}"},
-        ) from exc
-
-    code_bytes = code.encode("utf-8")
-    if len(code_bytes) > MAX_CODE_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={
-                "id": op_id,
-                "error": f"Generated code too large: {len(code_bytes) / 1024:.1f} KiB",
-            },
-        )
-
+    code = build_script(cfg, filename=filename)
     logger.info(
         "op=%s generated %s (%d locations, %d vehicles)",
-        op_id,
+        request.state.op_id,
         filename,
         len(cfg.locations),
         len(cfg.vehicles),
     )
     return Response(
-        content=code_bytes,
+        content=code,
         media_type="text/x-python",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
