@@ -3,7 +3,8 @@ import { defineConfig } from "eslint/config";
 import nextPlugin from "@next/eslint-plugin-next";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
-import importPlugin from "eslint-plugin-import";
+import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
+import importX from "eslint-plugin-import-x";
 import prettierPlugin from "eslint-plugin-prettier";
 import reactHooks from "eslint-plugin-react-hooks";
 import prettierConfig from "eslint-config-prettier"; // disables style rules that conflict with Prettier
@@ -75,16 +76,13 @@ export default defineConfig([
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
     plugins: {
-      import: importPlugin,
+      "import-x": importX,
     },
     settings: {
-      "import/resolver": {
-        typescript: true,
-        node: true,
-      },
+      "import-x/resolver-next": [createTypeScriptImportResolver()],
     },
     rules: {
-      "import/order": [
+      "import-x/order": [
         "error",
         {
           groups: [
@@ -104,9 +102,9 @@ export default defineConfig([
           },
         },
       ],
-      "import/first": "error",
-      "import/no-duplicates": "error",
-      "import/newline-after-import": "error",
+      "import-x/first": "error",
+      "import-x/no-duplicates": "error",
+      "import-x/newline-after-import": "error",
     },
   },
 
