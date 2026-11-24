@@ -2,15 +2,18 @@ import { z } from "zod";
 
 import { zDistanceMetric, zFirstSolutionStrategy } from "@/api/schemas";
 
-const numberOrNull = z.number().nonnegative().nullable();
+// Number inputs report an empty or unparsable field as NaN; say so plainly
+// instead of zod's "expected number, received NaN".
+const number = z.number({ error: "Enter a number" });
+const numberOrNull = number.nonnegative("Must be 0 or more").nullable();
 
 export const builderFormSchema = z.object({
   name: z.string().min(1, "A scenario name is required"),
   description: z.string().default(""),
-  depot_index: z.number().int().min(0),
+  depot_index: number.int("Must be a whole number").min(0, "Must be 0 or more"),
   distance_metric: zDistanceMetric,
-  distance_scale: z.number().positive("Distance scale must be greater than 0"),
-  speed: z.number().positive("Speed must be greater than 0").nullable(),
+  distance_scale: number.positive("Distance scale must be greater than 0"),
+  speed: number.positive("Speed must be greater than 0").nullable(),
   constraints: z.object({
     capacity: z.boolean(),
     time_windows: z.boolean(),

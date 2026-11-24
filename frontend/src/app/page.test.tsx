@@ -60,6 +60,17 @@ describe("BuilderPage", () => {
     });
   });
 
+  it("asks for a number when a number field is left empty", async () => {
+    const { user } = setup();
+    const scale = screen.getByLabelText("Distance scale");
+
+    await user.clear(scale);
+    await user.tab();
+
+    expect(await screen.findByText("Enter a number")).toBeInTheDocument();
+    expect(screen.queryByText(/received NaN/)).not.toBeInTheDocument();
+  });
+
   it("updates the request preview as the editors change", async () => {
     const { preview, fillData } = setup();
     expect(preview()).toBeNull();
