@@ -103,7 +103,7 @@ export const buildPayload = (
     distance_metric: values.distance_metric,
     distance_matrix,
     distance_scale: values.distance_scale,
-    speed: values.speed,
+    speed: time_matrix ? null : values.speed,
     time_matrix,
     constraints,
     objective: buildObjective(values, {

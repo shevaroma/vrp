@@ -9,11 +9,14 @@ def generate_max_route_distance_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Max route distance constraint (per-vehicle limit overrides the global one)
+# Max route distance constraint (per-vehicle limit overrides the global one; 0 = no limit)
 distance_dimension = ensure_distance_dimension()
 global_route_distance = (data.get("constraints") or {}).get("max_route_distance")
 for vehicle_id, vehicle in enumerate(vehicles):
-    limit = vehicle.get("max_route_distance") or global_route_distance
-    if limit:
-        distance_dimension.SetSpanUpperBoundForVehicle(int(limit), vehicle_id)
+    raw_limit = vehicle.get("max_route_distance")
+    limit = global_route_distance if raw_limit is None else raw_limit
+    if limit is not None and float(limit) > 0:
+        distance_dimension.SetSpanUpperBoundForVehicle(
+            round(float(limit) * distance_scale), vehicle_id
+        )
 """

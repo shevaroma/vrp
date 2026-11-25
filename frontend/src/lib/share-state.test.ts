@@ -35,7 +35,7 @@ describe("form values in the query string", () => {
   it("keeps defaults for invalid or unknown params", () => {
     const defaults = cloneFormDefaults();
     const params = new URLSearchParams(
-      "distance_scale=abc&depot_index=&constraints.capacity=maybe&unknown=1",
+      "distance_scale=abc&depot_index=&constraints.capacity=maybe&distance_metric=bogus&solver_options.first_solution_strategy=BOGUS&unknown=1",
     );
     expect(paramsToFormValues(params, defaults)).toEqual(defaults);
   });

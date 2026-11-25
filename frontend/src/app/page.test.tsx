@@ -204,4 +204,57 @@ describe("BuilderPage", () => {
     expect(useBuilderStore.getState().editors.penalties).toBe("");
     expect(editors()).toHaveLength(2);
   });
+
+  it("closes opened advanced sections on Reset", async () => {
+    const { user, editors } = setup();
+    const penaltiesToggle = () => {
+      const section = screen.getByText("Penalties").closest("section");
+      if (!section) {
+        throw new Error("penalties section not found");
+      }
+      return within(section).getByRole("switch");
+    };
+
+    await user.click(penaltiesToggle());
+    expect(editors()).toHaveLength(3);
+
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(editors()).toHaveLength(2);
+    expect(penaltiesToggle()).not.toBeChecked();
+  });
+
+  it("keeps constraint switches enabled while an optional editor has invalid JSON", async () => {
+    const { user, editors, fillData } = setup();
+    await fillData();
+    const capacity = screen.getByRole("switch", { name: "Vehicle capacity" });
+    await waitFor(() => {
+      expect(capacity).toBeEnabled();
+    });
+
+    const section = screen.getByText("Penalties").closest("section");
+    if (!section) {
+      throw new Error("penalties section not found");
+    }
+    await user.click(within(section).getByRole("switch"));
+    await user.click(editors()[2]);
+    await user.paste("[{");
+
+    expect(capacity).toBeEnabled();
+  });
+
+  it("disables travel speed while a travel time matrix is provided", async () => {
+    const { user, editors } = setup();
+    const speed = screen.getByLabelText("Travel speed");
+    expect(speed).toBeEnabled();
+
+    const section = screen.getByText("Travel time matrix").closest("section");
+    if (!section) {
+      throw new Error("time matrix section not found");
+    }
+    await user.click(within(section).getByRole("switch"));
+    await user.click(editors()[2]);
+    await user.paste("[[0, 5], [5, 0]]");
+
+    expect(speed).toBeDisabled();
+  });
 });

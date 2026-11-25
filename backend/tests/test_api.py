@@ -35,6 +35,14 @@ def test_generate_returns_python_script() -> None:
     compile(response.text, "my_run.py", "exec")
 
 
+def test_long_name_keeps_py_extension() -> None:
+    response = client.post("/model/generate", json=payload(name="a" * 120))
+
+    assert response.status_code == 200
+    disposition = response.headers["content-disposition"]
+    assert disposition == f'attachment; filename="{"a" * 97}.py"'
+
+
 def test_invalid_config_returns_422_with_operation_id() -> None:
     response = client.post("/model/generate", json=payload(depot_index=5))
 

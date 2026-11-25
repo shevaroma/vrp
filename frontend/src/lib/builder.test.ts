@@ -1,10 +1,20 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  zDistanceMatrix,
+  zLocation,
+  zPenaltyNode,
+  zPickupDeliveryPair,
+  zResourceConstraint,
+  zTimeMatrix,
+  zVehicle,
+} from "@/api/schemas";
+import {
   buildPayload,
   constraintAvailability,
   useBuilderStore,
 } from "@/lib/builder";
+import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
 import { cloneEditorDefaults, cloneFormDefaults } from "@/lib/builder-defaults";
 import { builderFormSchema } from "@/schemas/builder-form";
 
@@ -108,14 +118,26 @@ describe("buildPayload", () => {
 });
 
 describe("travel model", () => {
-  it("sends speed and a time matrix when given", () => {
+  it("sends speed when no time matrix is given", () => {
+    const payload = buildPayload(
+      values({ speed: 2.5, distance_metric: "haversine" }),
+      editors(),
+    );
+    expect(payload).toMatchObject({
+      distance_metric: "haversine",
+      speed: 2.5,
+      time_matrix: null,
+    });
+  });
+
+  it("drops speed when a time matrix is given", () => {
     const payload = buildPayload(
       values({ speed: 2.5, distance_metric: "haversine" }),
       editors({ timeMatrix: "[[0, 7], [7, 0]]" }),
     );
     expect(payload).toMatchObject({
       distance_metric: "haversine",
-      speed: 2.5,
+      speed: null,
       time_matrix: [
         [0, 7],
         [7, 0],
@@ -205,10 +227,24 @@ describe("builderFormSchema", () => {
   });
 
   it("rejects fractional integer-only objective weights", () => {
-    const result = builderFormSchema.safeParse(
-      values({ objective_total_time_weight: 1.5 }),
-    );
-    expect(result.success).toBe(false);
+    expect(
+      builderFormSchema.safeParse(values({ objective_total_time_weight: 1.5 }))
+        .success,
+    ).toBe(false);
+    expect(
+      builderFormSchema.safeParse(values({ objective_vehicles_weight: 1.5 }))
+        .success,
+    ).toBe(false);
+  });
+
+  it("rejects fractional integer-only limits", () => {
+    const withRouteTime = values();
+    withRouteTime.constraints.max_route_time = 10.5;
+    expect(builderFormSchema.safeParse(withRouteTime).success).toBe(false);
+
+    const withTimeLimit = values();
+    withTimeLimit.solver_options.time_limit_seconds = 2.5;
+    expect(builderFormSchema.safeParse(withTimeLimit).success).toBe(false);
   });
 
   it.each([0, -1, Number.NaN])("rejects distance_scale %s", (scale) => {
@@ -216,6 +252,24 @@ describe("builderFormSchema", () => {
       values({ distance_scale: scale }),
     );
     expect(result.success).toBe(false);
+  });
+});
+
+describe("DATA_PLACEHOLDERS", () => {
+  it("contains valid JSON matching each editor's schema", () => {
+    const cases = [
+      [DATA_PLACEHOLDERS.locations, zLocation.array()],
+      [DATA_PLACEHOLDERS.vehicles, zVehicle.array()],
+      [DATA_PLACEHOLDERS.distanceMatrix, zDistanceMatrix],
+      [DATA_PLACEHOLDERS.pickups, zPickupDeliveryPair.array()],
+      [DATA_PLACEHOLDERS.penalties, zPenaltyNode.array()],
+      [DATA_PLACEHOLDERS.resources, zResourceConstraint],
+      [DATA_PLACEHOLDERS.timeMatrix, zTimeMatrix],
+    ] as const;
+
+    for (const [raw, schema] of cases) {
+      expect(() => schema.parse(JSON.parse(raw))).not.toThrow();
+    }
   });
 });
 

@@ -211,3 +211,11 @@ def test_haversine_precision_check_uses_meters() -> None:
     # whole-meter distances between real addresses pass as is
     city = [{"id": 0, "x": 30.5234, "y": 50.4501}, {"id": 1, "x": 30.5241, "y": 50.4510}]
     RoutingConfig.model_validate(base_cfg(locations=city, distance_metric="haversine"))
+
+
+@pytest.mark.parametrize("bad", [float("inf"), float("-inf"), float("nan")])
+def test_non_finite_floats_are_rejected(bad: float) -> None:
+    cfg = base_cfg()
+    cfg["locations"][0]["x"] = bad
+    with pytest.raises(ValidationError):
+        RoutingConfig.model_validate(cfg)

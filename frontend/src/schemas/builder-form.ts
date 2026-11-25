@@ -6,6 +6,10 @@ import { zDistanceMetric, zFirstSolutionStrategy } from "@/api/schemas";
 // instead of zod's "expected number, received NaN".
 const number = z.number({ error: "Enter a number" });
 const numberOrNull = number.nonnegative("Must be 0 or more").nullable();
+const intOrNull = number
+  .int("Must be a whole number")
+  .nonnegative("Must be 0 or more")
+  .nullable();
 
 export const builderFormSchema = z.object({
   name: z.string().min(1, "A scenario name is required"),
@@ -18,11 +22,11 @@ export const builderFormSchema = z.object({
     capacity: z.boolean(),
     time_windows: z.boolean(),
     max_route_distance: numberOrNull,
-    max_route_time: numberOrNull,
+    max_route_time: intOrNull,
   }),
   solver_options: z.object({
     first_solution_strategy: zFirstSolutionStrategy,
-    time_limit_seconds: numberOrNull.refine(
+    time_limit_seconds: intOrNull.refine(
       (value) => value === null || value <= 3600,
       "Search time can be at most 3600 seconds",
     ),
@@ -30,9 +34,9 @@ export const builderFormSchema = z.object({
   }),
   allow_partial_solution: z.boolean(),
   objective_distance_weight: z.number().min(0),
-  objective_vehicles_weight: z.number().min(0),
   objective_fixed_costs_weight: z.number().min(0),
   // The backend turns these into integer OR-Tools coefficients.
+  objective_vehicles_weight: z.number().int().min(0),
   objective_total_time_weight: z.number().int().min(0),
   objective_tardiness_weight: z.number().int().min(0),
   objective_resource_usage_weight: z.number().int().min(0),

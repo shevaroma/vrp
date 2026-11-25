@@ -49,9 +49,13 @@ function NumberInput({ value, onChange, ...props }: NumberInputProps) {
 
 interface ScenarioBasicsCardProps {
   form: UseFormReturn<BuilderFormValues>;
+  timeMatrixProvided?: boolean;
 }
 
-export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
+export function ScenarioBasicsCard({
+  form,
+  timeMatrixProvided = false,
+}: ScenarioBasicsCardProps) {
   return (
     <Card>
       <CardHeader>
@@ -102,8 +106,9 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
               )}
             />
             <p className="text-xs text-muted-foreground">
-              Euclidean distances are multiplied by this and rounded. Raise it
-              (e.g. 1000) for lat/lon coordinates.
+              Euclidean and Haversine distances are multiplied by this before
+              rounding. Use Haversine for lon/lat coordinates, or raise this for
+              small coordinate steps.
             </p>
             <FieldError control={form.control} name="distance_scale" />
           </div>
@@ -172,6 +177,7 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
                     min={0}
                     step="any"
                     placeholder="1"
+                    disabled={timeMatrixProvided}
                     name={field.name}
                     ref={field.ref}
                     onBlur={field.onBlur}
@@ -188,8 +194,14 @@ export function ScenarioBasicsCard({ form }: ScenarioBasicsCardProps) {
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Distance units per time unit (travel time = distance / speed).
-              Vehicles can set their own <code>speed</code>.
+              {timeMatrixProvided ? (
+                "Disabled while a travel time matrix is provided (use one or the other)."
+              ) : (
+                <>
+                  Distance units per time unit (travel time = distance / speed).
+                  Vehicles can set their own <code>speed</code>.
+                </>
+              )}
             </p>
             <FieldError control={form.control} name="speed" />
           </div>

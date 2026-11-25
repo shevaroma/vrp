@@ -179,6 +179,32 @@ def test_per_vehicle_max_route_distance(line5: list[dict[str, Any]]) -> None:
     assert served(result) == [1, 2, 3, 4]
 
 
+def test_per_vehicle_zero_limit_overrides_global_route_limits(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "max_route_distance": 0, "max_route_time": 0}],
+        "constraints": {"max_route_distance": 10, "max_route_time": 10},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert served(result) == [1, 2, 3, 4]
+
+
+def test_max_route_distance_uses_distance_scale() -> None:
+    locations = [{"id": i, "x": i * 0.01, "y": 0} for i in range(3)]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "distance_scale": 1000,
+        "constraints": {"max_route_distance": 0.03},  # scaled: 30, round-trip needs 40
+    }
+    assert solve(cfg)["status"] == "no_solution"
+
+    cfg["constraints"]["max_route_distance"] = 0.04
+    assert solve(cfg)["status"] == "success"
+
+
 def test_tardiness_turns_time_windows_soft() -> None:
     locations = line_locations([0, 10])
     locations[1]["time_window"] = [0, 5]  # unreachable: travel takes 10
@@ -255,6 +281,15 @@ def test_total_time_weight_adds_route_duration(line5: list[dict[str, Any]]) -> N
         "objective": {"weights": {"distance": 1, "total_time": 1}},
     }
     assert solve(cfg)["objective"] == 80 + 80
+
+
+def test_omitting_distance_weight_does_not_add_distance_cost(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "objective": {"weights": {"total_time": 1}},
+    }
+    assert solve(cfg)["objective"] == 80
 
 
 def test_minimize_max_route_balances_routes(line5: list[dict[str, Any]]) -> None:
@@ -434,6 +469,18 @@ def test_both_distance_metrics(metric: str, line5: list[dict[str, Any]]) -> None
     if metric == "matrix":
         cfg["distance_matrix"] = [[abs(a["x"] - b["x"]) for b in line5] for a in line5]
     assert solve(cfg)["total_distance"] == 80
+
+
+def test_uppercase_matrix_metric_in_raw_config(line5: list[dict[str, Any]]) -> None:
+    matrix = [[abs(a["x"] - b["x"]) for b in line5] for a in line5]
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "distance_metric": "matrix",
+        "distance_matrix": matrix,
+    }
+    raw = {**cfg, "distance_metric": "MATRIX"}
+    assert solve(cfg, raw_cfg=raw)["total_distance"] == 80
 
 
 def test_description_becomes_a_header_comment(line5: list[dict[str, Any]]) -> None:

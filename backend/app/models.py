@@ -62,7 +62,7 @@ MAX_TIME_LIMIT_SECONDS = 3_600
 
 class _Model(BaseModel):
     # Unknown keys are typos or unsupported options; reject them instead of ignoring them.
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class Constraints(_Model):
@@ -122,7 +122,7 @@ class Location(_Model):
 
 class Objective(_Model):
     weights: dict[ObjectiveName, Annotated[float, Field(ge=0)]] | None = Field(
-        default_factory=lambda: {"distance": 1.0}
+        default_factory=lambda: {ObjectiveName.DISTANCE: 1.0}
     )
 
     @field_validator("weights")

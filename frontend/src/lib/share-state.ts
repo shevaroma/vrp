@@ -1,3 +1,5 @@
+import { zDistanceMetric, zFirstSolutionStrategy } from "@/api/schemas";
+
 import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 
 /** Hash key holding the compressed editor contents. */
@@ -6,18 +8,26 @@ export const EDITORS_HASH_KEY = "data";
 type FieldKind = "text" | "number" | "boolean";
 
 // Each form field shared via the query string; the param name is its dotted path.
-const SHARED_FIELDS: { path: string; kind: FieldKind }[] = [
+const SHARED_FIELDS: {
+  path: string;
+  kind: FieldKind;
+  options?: readonly string[];
+}[] = [
   { path: "name", kind: "text" },
   { path: "description", kind: "text" },
   { path: "depot_index", kind: "number" },
-  { path: "distance_metric", kind: "text" },
+  { path: "distance_metric", kind: "text", options: zDistanceMetric.options },
   { path: "distance_scale", kind: "number" },
   { path: "speed", kind: "number" },
   { path: "constraints.capacity", kind: "boolean" },
   { path: "constraints.time_windows", kind: "boolean" },
   { path: "constraints.max_route_distance", kind: "number" },
   { path: "constraints.max_route_time", kind: "number" },
-  { path: "solver_options.first_solution_strategy", kind: "text" },
+  {
+    path: "solver_options.first_solution_strategy",
+    kind: "text",
+    options: zFirstSolutionStrategy.options,
+  },
   { path: "solver_options.time_limit_seconds", kind: "number" },
   { path: "solver_options.log_search", kind: "boolean" },
   { path: "allow_partial_solution", kind: "boolean" },
@@ -100,13 +110,15 @@ export const paramsToFormValues = (
   defaults: BuilderFormValues,
 ): BuilderFormValues => {
   const values = structuredClone(defaults);
-  for (const { path, kind } of SHARED_FIELDS) {
+  for (const { path, kind, options } of SHARED_FIELDS) {
     const raw = params.get(path);
     if (raw === null) {
       continue;
     }
     if (kind === "text") {
-      setPath(values, path, raw);
+      if (!options || options.includes(raw)) {
+        setPath(values, path, raw);
+      }
     } else if (kind === "number") {
       const parsed = Number(raw);
       if (raw.trim() !== "" && Number.isFinite(parsed)) {

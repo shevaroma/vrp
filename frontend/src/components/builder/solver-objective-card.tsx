@@ -143,7 +143,7 @@ export function SolverObjectiveCard({
                     type="number"
                     min={0}
                     max={3600}
-                    step={5}
+                    step={1}
                     ref={field.ref}
                     onBlur={field.onBlur}
                     value={field.value ?? ""}

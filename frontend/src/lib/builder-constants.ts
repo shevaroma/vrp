@@ -21,7 +21,8 @@ export const editorLabels: Record<EditorKey, string> = {
 };
 
 export const DATA_PLACEHOLDERS = {
-  locations: `[{
+  locations: `[
+  {
     "id": 0,
     "x": 0,
     "y": 0,
@@ -33,8 +34,10 @@ export const DATA_PLACEHOLDERS = {
     "loading_slots": 2,
     "loading_time": 5,
     "unloading_time": 5
-},]`,
-  vehicles: `[{
+  }
+]`,
+  vehicles: `[
+  {
     "id": 0,
     "capacity": 15,
     "start_index": 0,
@@ -43,25 +46,27 @@ export const DATA_PLACEHOLDERS = {
     "max_route_distance": 300,
     "max_route_time": 480,
     "skills": ["technician"],
-},]`,
+    "speed": 1
+  }
+]`,
   distanceMatrix: `[
   [0, 5, 7],
   [5, 0, 6],
   [7, 6, 0]
 ]`,
   pickups: `[
-  { "pickup": 1, "delivery": 3 },
+  { "pickup": 1, "delivery": 3 }
 ]`,
   penalties: `[
-  { "node": 4, "penalty": 1500 },
+  { "node": 4, "penalty": 1500 }
 ]`,
   resources: `{
   "name": "Fuel",
-  "usage": [0, 2, 1, 3],    // length must equal number of locations
-  "capacities": [200, 200]  // length must equal number of vehicles
+  "usage": [0, 2, 1, 3],
+  "capacities": [200, 200]
 }`,
   timeMatrix: `[
-  [0, 12, 20],   // travel time from location 0 to 0, 1, 2
+  [0, 12, 20],
   [12, 0, 9],
   [20, 9, 0]
 ]`,

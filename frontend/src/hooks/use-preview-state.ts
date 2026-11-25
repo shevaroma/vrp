@@ -1,7 +1,12 @@
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
+import { zLocation, zResourceConstraint, zVehicle } from "@/api/schemas";
 import { buildPayload, constraintAvailability } from "@/lib/builder";
-import { PayloadError } from "@/lib/payload-utils";
+import {
+  parseOptionalJSON,
+  parseRequiredArray,
+  PayloadError,
+} from "@/lib/payload-utils";
 
 import type {
   BuilderEditors,
@@ -10,6 +15,14 @@ import type {
   EditorErrorMap,
   SummaryMetric,
 } from "@/types/builder-models";
+
+const tryParse = <T>(fn: () => T): T | null => {
+  try {
+    return fn();
+  } catch {
+    return null;
+  }
+};
 
 const buildPreview = (values: BuilderFormValues, editors: BuilderEditors) => {
   try {
@@ -43,16 +56,40 @@ export const usePreviewState = (
       ? { [preview.cause.editor]: preview.cause.message }
       : {};
 
-  const availability: ConstraintAvailability = preview.payload
-    ? constraintAvailability(
-        preview.payload.locations,
-        preview.payload.vehicles,
-      )
-    : { capacity: false, timeWindows: false };
+  // Fall back to parsing core editors independently so an error in an optional
+  // editor (e.g. while typing penalties) does not gray out unrelated controls.
+  const locations =
+    preview.payload?.locations ??
+    tryParse(() =>
+      parseRequiredArray("locations", editors.locations, zLocation),
+    );
+  const vehicles =
+    preview.payload?.vehicles ??
+    tryParse(() => parseRequiredArray("vehicles", editors.vehicles, zVehicle));
+
+  const availability: ConstraintAvailability = constraintAvailability(
+    locations ?? [],
+    vehicles ?? [],
+  );
+
+  const timeWindowsActive =
+    preview.payload?.constraints.time_windows ??
+    (values.constraints.time_windows && availability.timeWindows);
+
+  const resourcesProvided =
+    preview.payload != null
+      ? preview.payload.resources != null
+      : tryParse(() =>
+          parseOptionalJSON(
+            "resources",
+            editors.resources,
+            zResourceConstraint,
+          ),
+        ) != null;
 
   const metrics: SummaryMetric[] = [
-    { label: "Locations", value: preview.payload?.locations.length ?? 0 },
-    { label: "Vehicles", value: preview.payload?.vehicles.length ?? 0 },
+    { label: "Locations", value: locations?.length ?? 0 },
+    { label: "Vehicles", value: vehicles?.length ?? 0 },
     {
       label: "Metric",
       value: preview.payload?.distance_metric ?? values.distance_metric,
@@ -67,6 +104,8 @@ export const usePreviewState = (
     isValid: !preview.error,
     errors,
     availability,
+    timeWindowsActive,
+    resourcesProvided,
     metrics,
   };
 };

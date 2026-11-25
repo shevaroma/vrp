@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Download, RefreshCcw } from "lucide-react";
+import { useState } from "react";
 import { useForm, type Resolver, type UseFormReturn } from "react-hook-form";
 
 import { AdvancedConstraintsCard } from "@/components/builder/advanced-constraints-card";
@@ -24,6 +25,7 @@ import type { BuilderFormValues } from "@/types/builder-models";
 export default function BuilderPage() {
   const editors = useBuilderStore((state) => state.editors);
   const setEditor = useBuilderStore((state) => state.setEditor);
+  const [resetCount, setResetCount] = useState(0);
 
   const initialValues = cloneFormDefaults();
 
@@ -64,7 +66,10 @@ export default function BuilderPage() {
           onSubmit={form.handleSubmit(onSubmit)}
           className="space-y-6"
         >
-          <ScenarioBasicsCard form={form} />
+          <ScenarioBasicsCard
+            form={form}
+            timeMatrixProvided={editors.timeMatrix.trim() !== ""}
+          />
           <DataBlocksCard
             editors={editors}
             editorErrors={preview.errors}
@@ -74,6 +79,7 @@ export default function BuilderPage() {
           <ConstraintsCard form={form} availability={preview.availability} />
 
           <AdvancedConstraintsCard
+            key={resetCount}
             editors={editors}
             editorErrors={preview.errors}
             onEditorChange={setEditor}
@@ -81,10 +87,8 @@ export default function BuilderPage() {
 
           <SolverObjectiveCard
             form={form}
-            timeWindowsActive={
-              preview.payload?.constraints.time_windows ?? false
-            }
-            resourcesProvided={preview.payload?.resources != null}
+            timeWindowsActive={preview.timeWindowsActive}
+            resourcesProvided={preview.resourcesProvided}
           />
 
           <div className="space-y-2">
@@ -101,7 +105,10 @@ export default function BuilderPage() {
                   type="button"
                   variant="secondary"
                   className="gap-2"
-                  onClick={handleResetForm}
+                  onClick={() => {
+                    handleResetForm();
+                    setResetCount((count) => count + 1);
+                  }}
                 >
                   <RefreshCcw className="h-4 w-4" /> Reset
                 </Button>

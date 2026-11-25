@@ -136,7 +136,7 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
                 <Input
                   type="number"
                   min={0}
-                  step={1}
+                  step="any"
                   ref={field.ref}
                   onBlur={field.onBlur}
                   value={field.value ?? ""}

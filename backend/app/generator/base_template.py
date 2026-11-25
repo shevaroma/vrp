@@ -40,7 +40,7 @@ def create_data_model(cfg: dict[str, Any]) -> dict[str, Any]:
     data["speed"] = cfg.get("speed")
     data["time_matrix"] = cfg.get("time_matrix")
 
-    if data["distance_metric"] == "matrix":
+    if str(data["distance_metric"]).lower() == "matrix":
         data["distance_matrix"] = cfg.get("distance_matrix")
 
     data["constraints"] = cfg.get("constraints") or {}
@@ -113,13 +113,16 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
 
     metric = str(data.get("distance_metric", "euclidean")).lower()
     if metric == "matrix":
+        distance_scale = 1.0
         dist_matrix = _square_matrix("distance_matrix")
     else:
         measure = _haversine if metric == "haversine" else _euclidean
-        scale = float(data.get("distance_scale") or 1.0)
+        distance_scale = float(data.get("distance_scale") or 1.0)
         # OR-Tools needs integer arcs; distance_scale keeps small distances
         # from rounding to zero.
-        dist_matrix = [[round(measure(a, b) * scale) for b in locations] for a in locations]
+        dist_matrix = [
+            [round(measure(a, b) * distance_scale) for b in locations] for a in locations
+        ]
 
     # Travel time: a time matrix if given, otherwise distance / speed, where a
     # vehicle's own speed overrides the global one (default 1: time == distance).
@@ -167,7 +170,9 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     distance_horizon = max(1, max_arc * (num_locations + num_vehicles))
 
     objective_weights = (data.get("objective") or {}).get("weights") or {}
-    distance_weight = float(objective_weights.get("distance", 1.0))
+    distance_weight = float(
+        objective_weights.get("distance", 0.0 if objective_weights else 1.0)
+    )
 
     manager = pywrapcp.RoutingIndexManager(num_locations, num_vehicles, starts, ends)
     routing = pywrapcp.RoutingModel(manager)

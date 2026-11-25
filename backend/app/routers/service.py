@@ -17,9 +17,9 @@ def new_id() -> str:
 def safe_filename(name: str | None) -> str:
     name = (name or "generated_vrp").strip() or "generated_vrp"
     safe = _filename_re.sub("_", name)
-    if not safe.lower().endswith(".py"):
-        safe += ".py"
-    return safe[:100]
+    if safe.lower().endswith(".py"):
+        safe = safe[:-3] or "generated_vrp"
+    return f"{safe[:97]}.py"
 
 
 def sanitize_errors(errors: list[dict]) -> list[dict]:
