@@ -126,6 +126,7 @@ export const buildPayload = (
 export const useBuilderStore = create<BuilderStore>((set) => ({
   editors: cloneEditorDefaults(),
   submission: { status: "idle" },
+  solve: { status: "idle" },
   setEditor: (key, value) => {
     set((state) => ({ editors: { ...state.editors, [key]: value } }));
   },
@@ -136,5 +137,8 @@ export const useBuilderStore = create<BuilderStore>((set) => ({
   },
   setSubmission: (submission) => {
     set({ submission });
+  },
+  setSolve: (solve) => {
+    set({ solve });
   },
 }));

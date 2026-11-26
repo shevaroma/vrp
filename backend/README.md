@@ -1,6 +1,6 @@
 # VRP Model Configurator (Backend)
 
-Backend that validates a JSON VRP/PDP configuration and returns a fully generated [Google OR-Tools](https://developers.google.com/optimization/routing/vrp) solver tailored to the requested constraints.
+Backend that validates a JSON VRP/PDP configuration and returns a fully generated [Google OR-Tools](https://developers.google.com/optimization/routing/vrp) solver tailored to the requested constraints, or runs that solver and returns its routes.
 
 ## Project Layout
 ```bash
@@ -13,9 +13,11 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 │   ├── export_openapi.py
 │   ├── main.py
 │   ├── models.py
+│   ├── solver_process.py
 │   └── routers
 │       ├── generate.py
-│       └── service.py
+│       ├── service.py
+│       └── solve.py
 ├── tests
 ├── openapi.json
 ├── README.md
@@ -24,9 +26,11 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 ```
 - `app/main.py` – FastAPI app, CORS, operation ids, logging, and error responses.
 - `app/routers/generate.py` – the generate endpoint and download headers.
+- `app/routers/solve.py` – the solve endpoint: time limit cap, concurrency limit, and error responses.
+- `app/solver_process.py` – runs a generated script in a child process with a wall-clock timeout.
 - `app/export_openapi.py` – writes `openapi.json`, which the frontend generates its zod schemas from (a test fails if it is stale).
 - `app/generator` – block-based script builder (base template plus constraint/objective blocks).
-- `app/models.py` – Pydantic schema (`RoutingConfig`): the single source of truth for the request format. Unknown fields are rejected.
+- `app/models.py` – Pydantic schemas: `RoutingConfig`, the single source of truth for the request format (unknown fields are rejected), and the solve result models (`SolveSuccess`, `SolveNoSolution`, `SolveError`).
 - `app/generator/blocks` – Constraint blocks defining modular logic for capacity, time windows, penalties, depot queues, and other VRP/PDP constraints.
 
 ## Quickstart
@@ -52,6 +56,9 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
    |----------------------|-------------------------------------------------|---------|
    | `CORS_ALLOW_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000`   | Comma-separated origins allowed to call the API (the frontend's URL). |
    | `LOG_LEVEL`          | `INFO`                                          | Python logging level. |
+   | `SOLVE_MAX_TIME_LIMIT_SECONDS` | `60`                                  | Cap on `solver_options.time_limit_seconds` for `POST /model/solve` (`0`, no limit, gets the cap too). |
+   | `SOLVE_TIMEOUT_GRACE_SECONDS`  | `10`                                  | The solver process is killed this long after its time limit. |
+   | `SOLVE_MAX_CONCURRENCY`        | `2`                                   | Solves running at once per API process; more get `503`. |
 
    Interactive API docs with the full request schema are at http://127.0.0.1:8000/docs.
 
@@ -70,6 +77,13 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
    python generated_vrp.py <name_file.json>
    ```
 
+   Or let the API run it and return the result:
+   ```bash
+   curl -X POST http://127.0.0.1:8000/model/solve \
+     -H "Content-Type: application/json" \
+     --data-binary @<name_file.json>
+   ```
+
 ## API Reference
 
 ### `POST /model/generate`
@@ -79,6 +93,18 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 - **Validation failure** – `422` JSON: `{ "detail": { "id": "…", "errors": [...] } }`.
 - **Body too large** (over 10 MiB) – `413` JSON with the same shape and an `error` message.
 - **Server error** – `500` JSON: `{ "detail": { "id": "…", "error": "…" } }`.
+
+### `POST /model/solve`
+
+Generates the same script and runs it in a separate Python process (`python -I solver.py config.json` in a temporary directory), so a slow or crashing solve can't take the API down with it.
+
+- **Body** – the same `RoutingConfig` payload.
+- **Success** – `200` with the script's JSON result (see [Result Format](#result-format)), typed in OpenAPI as `SolveSuccess`, `SolveNoSolution` or `SolveError` by `status`. `no_solution` and `error` are results, not HTTP errors.
+- **Time limit** – `solver_options.time_limit_seconds` is capped at `SOLVE_MAX_TIME_LIMIT_SECONDS` (60 s by default); `0` (no limit) gets the cap as well.
+- **Timeout** – the process is killed if it runs `SOLVE_TIMEOUT_GRACE_SECONDS` past that limit: `504` `{ "detail": { "id": "…", "error": "…" } }`.
+- **Busy** – at most `SOLVE_MAX_CONCURRENCY` solves run at once per API process; further requests get `503` with `Retry-After` instead of queueing.
+- **Crash** – a non-zero exit or output that isn't a valid result: `500` with the same shape; the process's stderr is logged under the operation id.
+- **Validation failure** – `422`, as for `/model/generate`.
 
 Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. `solver_options.first_solution_strategy` accepts the OR-Tools strategies that work without extra setup (see `FirstSolutionStrategy` in `app/models.py`; `EVALUATOR_STRATEGY` and `SWEEP` are rejected).
 

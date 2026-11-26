@@ -22,6 +22,21 @@ export const zDistanceMetric = z.enum([
 ]);
 
 /**
+ * ErrorDetail
+ */
+export const zErrorDetail = z.object({
+    id: z.string(),
+    error: z.string()
+});
+
+/**
+ * ErrorResponse
+ */
+export const zErrorResponse = z.object({
+    detail: zErrorDetail
+});
+
+/**
  * FirstSolutionStrategy
  */
 export const zFirstSolutionStrategy = z.enum([
@@ -105,6 +120,46 @@ export const zResourceConstraint = z.strictObject({
 });
 
 /**
+ * Route
+ */
+export const zRoute = z.object({
+    vehicle_id: z.int(),
+    vehicle_index: z.int(),
+    used: z.boolean(),
+    nodes: z.array(z.int()),
+    distance: z.int(),
+    arrival_times: z.array(z.int()).nullish()
+});
+
+/**
+ * SolveError
+ */
+export const zSolveError = z.object({
+    status: z.literal('error'),
+    error_type: z.string(),
+    message: z.string()
+});
+
+/**
+ * SolveNoSolution
+ */
+export const zSolveNoSolution = z.object({
+    status: z.literal('no_solution'),
+    solver_status: z.int()
+});
+
+/**
+ * SolveSuccess
+ */
+export const zSolveSuccess = z.object({
+    status: z.literal('success'),
+    objective: z.int(),
+    total_distance: z.int(),
+    routes: z.array(zRoute),
+    dropped_nodes: z.array(z.int())
+});
+
+/**
  * SolverOptions
  */
 export const zSolverOptions = z.strictObject({
@@ -156,6 +211,19 @@ export const zRoutingConfig = z.strictObject({
 });
 
 export const zGenerateTemplateModelGeneratePostBody = zRoutingConfig;
+
+export const zSolveModelSolvePostBody = zRoutingConfig;
+
+/**
+ * Response Solve Model Solve Post
+ *
+ * Successful Response
+ */
+export const zSolveModelSolvePostResponse = z.discriminatedUnion('status', [
+    zSolveSuccess,
+    zSolveNoSolution,
+    zSolveError
+]);
 
 /**
  * Response Root  Get

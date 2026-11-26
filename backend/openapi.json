@@ -36,6 +36,90 @@
         }
       }
     },
+    "/model/solve": {
+      "post": {
+        "tags": [
+          "solver"
+        ],
+        "summary": "Solve",
+        "description": "Run the generated solver for `cfg` in a child process and return what it prints.\n\n`solver_options.time_limit_seconds` is capped (60 s by default); the process is\nkilled if it runs a few seconds past that.",
+        "operationId": "solve_model_solve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SolveSuccess"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SolveNoSolution"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SolveError"
+                    }
+                  ],
+                  "title": "Response Solve Model Solve Post",
+                  "discriminator": {
+                    "propertyName": "status",
+                    "mapping": {
+                      "success": "#/components/schemas/SolveSuccess",
+                      "no_solution": "#/components/schemas/SolveNoSolution",
+                      "error": "#/components/schemas/SolveError"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid configuration: `{detail: {id, errors}}`."
+          },
+          "500": {
+            "description": "The solver process crashed or printed an unexpected result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every solver slot is busy; retry after `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The solver ran past its wall-clock timeout and was stopped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": [
@@ -113,6 +197,37 @@
           "matrix"
         ],
         "title": "DistanceMetric"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Operation id, also sent in the `X-Operation-ID` header."
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "error"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse"
       },
       "FirstSolutionStrategy": {
         "type": "string",
@@ -407,6 +522,62 @@
         ],
         "title": "ResourceConstraint"
       },
+      "Route": {
+        "properties": {
+          "vehicle_id": {
+            "type": "integer",
+            "title": "Vehicle Id",
+            "description": "The vehicle's `id`."
+          },
+          "vehicle_index": {
+            "type": "integer",
+            "title": "Vehicle Index",
+            "description": "The vehicle's position in `vehicles`."
+          },
+          "used": {
+            "type": "boolean",
+            "title": "Used",
+            "description": "False when the vehicle stays at its start node."
+          },
+          "nodes": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Nodes",
+            "description": "Location indices visited, start and end node included."
+          },
+          "distance": {
+            "type": "integer",
+            "title": "Distance",
+            "description": "Route distance in solver units (after `distance_scale`)."
+          },
+          "arrival_times": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrival Times",
+            "description": "Arrival time at each node; present when a Time dimension exists."
+          }
+        },
+        "type": "object",
+        "required": [
+          "vehicle_id",
+          "vehicle_index",
+          "used",
+          "nodes",
+          "distance"
+        ],
+        "title": "Route"
+      },
       "RoutingConfig": {
         "properties": {
           "name": {
@@ -587,6 +758,92 @@
           "vehicles"
         ],
         "title": "RoutingConfig"
+      },
+      "SolveError": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "error",
+            "title": "Status"
+          },
+          "error_type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "error_type",
+          "message"
+        ],
+        "title": "SolveError"
+      },
+      "SolveNoSolution": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "no_solution",
+            "title": "Status"
+          },
+          "solver_status": {
+            "type": "integer",
+            "title": "Solver Status",
+            "description": "OR-Tools `RoutingSearchStatus` value."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "solver_status"
+        ],
+        "title": "SolveNoSolution"
+      },
+      "SolveSuccess": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "success",
+            "title": "Status"
+          },
+          "objective": {
+            "type": "integer",
+            "title": "Objective"
+          },
+          "total_distance": {
+            "type": "integer",
+            "title": "Total Distance"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/Route"
+            },
+            "type": "array",
+            "title": "Routes",
+            "description": "One route per vehicle, in `vehicles` order."
+          },
+          "dropped_nodes": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Dropped Nodes",
+            "description": "Location indices left unvisited."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "objective",
+          "total_distance",
+          "routes",
+          "dropped_nodes"
+        ],
+        "title": "SolveSuccess"
       },
       "SolverOptions": {
         "properties": {
