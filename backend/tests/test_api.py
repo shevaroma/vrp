@@ -232,6 +232,37 @@ def test_solve_is_turned_away_when_every_slot_is_busy(monkeypatch: pytest.Monkey
     assert response.json()["detail"]["id"] == response.headers["x-operation-id"]
 
 
+def test_solve_rejects_more_locations_than_its_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+
+    async def fake_run(_script: str, config: dict[str, Any], _timeout: float) -> dict[str, Any]:
+        calls.append(len(config["locations"]))
+        await asyncio.sleep(0)
+        return {"status": "no_solution", "solver_status": 4}
+
+    monkeypatch.setattr(solve, "run_solver_script", fake_run)
+    monkeypatch.setattr(solve, "settings", solve.SolveSettings(max_locations=3))
+
+    at_cap = client.post("/model/solve", json=payload(locations=line_locations([0, 10, 20])))
+    assert at_cap.status_code == 200
+
+    over = client.post("/model/solve", json=payload(locations=line_locations([0, 10, 20, 30])))
+    assert over.status_code == 422
+    detail = over.json()["detail"]
+    assert detail["id"] == over.headers["x-operation-id"]
+    [error] = detail["errors"]
+    assert error["loc"] == ["body", "locations"]
+    assert "limited to 3 locations (got 4)" in error["msg"]
+    assert calls == [3]
+
+
+def test_solve_location_cap_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SOLVE_MAX_LOCATIONS", "500")
+    assert solve.SolveSettings.from_env().max_locations == 500
+    monkeypatch.delenv("SOLVE_MAX_LOCATIONS")
+    assert solve.SolveSettings.from_env().max_locations == 2_000
+
+
 @pytest.mark.parametrize(("requested", "applied"), [(5, 5), (600, 60), (0, 60)])
 def test_solve_caps_the_time_limit(
     monkeypatch: pytest.MonkeyPatch, requested: int, applied: int

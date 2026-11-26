@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from fastapi import APIRouter, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
 from pydantic import TypeAdapter, ValidationError
 
 from app.generator.builder import build_script
@@ -32,6 +33,7 @@ class SolveSettings:
     max_time_limit_seconds: int = 60
     timeout_grace_seconds: int = 10
     max_concurrency: int = 2
+    max_locations: int = 2_000
 
     @classmethod
     def from_env(cls) -> Self:
@@ -43,6 +45,7 @@ class SolveSettings:
                 "SOLVE_TIMEOUT_GRACE_SECONDS", cls.timeout_grace_seconds
             ),
             max_concurrency=_env_int("SOLVE_MAX_CONCURRENCY", cls.max_concurrency),
+            max_locations=_env_int("SOLVE_MAX_LOCATIONS", cls.max_locations),
         )
 
     def time_limit(self, requested: int) -> int:
@@ -67,7 +70,12 @@ def _error(
 @router.post(
     "/solve",
     responses={
-        422: {"description": "Invalid configuration: `{detail: {id, errors}}`."},
+        422: {
+            "description": (
+                "Invalid configuration, or more locations than the solve endpoint "
+                "accepts: `{detail: {id, errors}}`."
+            )
+        },
         500: {
             "model": ErrorResponse,
             "description": "The solver process crashed or printed an unexpected result.",
@@ -83,12 +91,19 @@ def _error(
     },
 )
 async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
-    """Run the generated solver for `cfg` in a child process and return what it prints.
-
-    `solver_options.time_limit_seconds` is capped (60 s by default); the process is
-    killed if it runs a few seconds past that.
-    """
+    """Run the generated solver in a child process, with a capped time limit and location count."""
     op_id: str = request.state.op_id
+    if len(cfg.locations) > settings.max_locations:
+        raise RequestValidationError([
+            {
+                "type": "too_long",
+                "loc": ("body", "locations"),
+                "msg": (
+                    f"Solving in the app is limited to {settings.max_locations} locations "
+                    f"(got {len(cfg.locations)}); download the script to solve this locally."
+                ),
+            }
+        ])
     if _slots.locked():
         raise _error(
             status.HTTP_503_SERVICE_UNAVAILABLE,

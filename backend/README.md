@@ -59,6 +59,7 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
    | `SOLVE_MAX_TIME_LIMIT_SECONDS` | `60`                                  | Cap on `solver_options.time_limit_seconds` for `POST /model/solve` (`0`, no limit, gets the cap too). |
    | `SOLVE_TIMEOUT_GRACE_SECONDS`  | `10`                                  | The solver process is killed this long after its time limit. |
    | `SOLVE_MAX_CONCURRENCY`        | `2`                                   | Solves running at once per API process; more get `503`. |
+   | `SOLVE_MAX_LOCATIONS`          | `2000`                                | Most locations `POST /model/solve` accepts; larger configs get `422`. |
 
    Interactive API docs with the full request schema are at http://127.0.0.1:8000/docs.
 
@@ -102,6 +103,7 @@ Generates the same script and runs it in a separate Python process (`python -I s
 - **Success** – `200` with the script's JSON result (see [Result Format](#result-format)), typed in OpenAPI as `SolveSuccess`, `SolveNoSolution` or `SolveError` by `status`. `no_solution` and `error` are results, not HTTP errors.
 - **Time limit** – `solver_options.time_limit_seconds` is capped at `SOLVE_MAX_TIME_LIMIT_SECONDS` (60 s by default); `0` (no limit) gets the cap as well.
 - **Timeout** – the process is killed if it runs `SOLVE_TIMEOUT_GRACE_SECONDS` past that limit: `504` `{ "detail": { "id": "…", "error": "…" } }`.
+- **Size** – at most `SOLVE_MAX_LOCATIONS` locations (2,000 by default); larger configs get `422`. Memory grows with the square of the location count: about 0.6 GiB at 2,000, 1.5 GiB at 4,000.
 - **Busy** – at most `SOLVE_MAX_CONCURRENCY` solves run at once per API process; further requests get `503` with `Retry-After` instead of queueing.
 - **Crash** – a non-zero exit or output that isn't a valid result: `500` with the same shape; the process's stderr is logged under the operation id.
 - **Validation failure** – `422`, as for `/model/generate`.

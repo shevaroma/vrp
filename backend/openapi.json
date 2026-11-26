@@ -42,7 +42,7 @@
           "solver"
         ],
         "summary": "Solve",
-        "description": "Run the generated solver for `cfg` in a child process and return what it prints.\n\n`solver_options.time_limit_seconds` is capped (60 s by default); the process is\nkilled if it runs a few seconds past that.",
+        "description": "Run the generated solver in a child process, with a capped time limit and location count.",
         "operationId": "solve_model_solve_post",
         "requestBody": {
           "content": {
@@ -85,7 +85,7 @@
             }
           },
           "422": {
-            "description": "Invalid configuration: `{detail: {id, errors}}`."
+            "description": "Invalid configuration, or more locations than the solve endpoint accepts: `{detail: {id, errors}}`."
           },
           "500": {
             "description": "The solver process crashed or printed an unexpected result.",
