@@ -21,10 +21,7 @@ if len(resource_capacities) != num_vehicles:
         f"Resource capacities length {len(resource_capacities)} does not match vehicles {num_vehicles}"
     )
 
-def resource_callback(index: int) -> int:
-    return resource_usage[manager.IndexToNode(index)]
-
-resource_index = routing.RegisterUnaryTransitCallback(resource_callback)
+resource_index = routing.RegisterUnaryTransitVector(resource_usage)
 routing.AddDimensionWithVehicleCapacity(
     resource_index,
     0,

@@ -18,10 +18,7 @@ for pd in data.get("pickups_deliveries") or []:
     pdp_demands[pickup] = load
     pdp_demands[delivery] = -load
 
-def pdp_load_callback(index: int) -> int:
-    return pdp_demands[manager.IndexToNode(index)]
-
-load_callback_index = routing.RegisterUnaryTransitCallback(pdp_load_callback)
+load_callback_index = routing.RegisterUnaryTransitVector(pdp_demands)
 
 total_load = sum(d for d in pdp_demands if d > 0)
 vehicle_caps: list[int] = []

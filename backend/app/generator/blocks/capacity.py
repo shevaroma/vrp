@@ -16,10 +16,7 @@ for loc in locations:
         )
     demands.append(demand_value)
 
-def demand_callback(from_index: int) -> int:
-    return demands[manager.IndexToNode(from_index)]
-
-demand_callback_index = routing.RegisterUnaryTransitCallback(demand_callback)
+demand_callback_index = routing.RegisterUnaryTransitVector(demands)
 
 total_demand = sum(demands)
 vehicle_capacities: list[int] = []
