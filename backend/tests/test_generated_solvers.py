@@ -609,3 +609,28 @@ def test_time_matrix_sets_travel_times() -> None:
     assert result["status"] == "success"
     assert result["routes"][0]["arrival_times"][1] == 50
     assert result["total_distance"] == 20  # distances still come from coordinates
+
+
+def test_callbacks_past_the_matrix_budget_give_the_same_result() -> None:
+    locations = line_locations([0, 10, 20, -10, -20])
+    locations[2]["time_window"] = [0, 30]
+    locations[3]["service_time"] = 3
+    cfg = {
+        "locations": locations,
+        # two speeds -> two time transits; a fractional distance weight -> weighted arc costs
+        "vehicles": [{"id": 1, "speed": 2}, {"id": 2, "speed": 5}],
+        "constraints": {"time_windows": True},
+        "objective": {"weights": {"distance": 0.5, "total_time": 1, "vehicles_used": 10}},
+        "solver_options": {"time_limit_seconds": 2},
+    }
+
+    def run(budget: int) -> dict[str, Any]:
+        namespace: dict[str, Any] = {"__name__": "generated_vrp"}
+        exec(compile(generate(cfg), "generated_vrp.py", "exec"), namespace)
+        namespace["MATRIX_ENTRY_BUDGET"] = budget
+        return namespace["solve_from_config"](cfg)
+
+    with_matrices, with_callbacks = run(10_000_000), run(0)
+
+    assert with_matrices["status"] == "success"
+    assert with_callbacks == with_matrices

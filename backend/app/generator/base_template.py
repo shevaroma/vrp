@@ -9,6 +9,8 @@ from typing import Any
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
 EARTH_RADIUS_M = 6_371_008.8  # mean Earth radius
+# Entries allowed in transit matrices besides the distance matrix.
+MATRIX_ENTRY_BUDGET = 10_000_000
 
 
 def _coerce_int(value: Any, *, default: int = 0) -> int:
@@ -177,28 +179,41 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     manager = pywrapcp.RoutingIndexManager(num_locations, num_vehicles, starts, ends)
     routing = pywrapcp.RoutingModel(manager)
 
-    # Matrices and vectors are registered as data, not Python callbacks, so the
-    # solver reads them in C++ without calling back into Python for every arc.
+    # Matrices are read in C++, unlike callbacks; past the budget, fall back to callbacks.
+    matrix_entry_budget = MATRIX_ENTRY_BUDGET
+
+    def register_transit(value: Any) -> int:
+        nonlocal matrix_entry_budget
+        entries = num_locations * num_locations
+        if entries <= matrix_entry_budget:
+            matrix_entry_budget -= entries
+            return routing.RegisterTransitMatrix(
+                [[value(a, b) for b in range(num_locations)] for a in range(num_locations)]
+            )
+
+        def callback(from_index: int, to_index: int) -> int:
+            return value(manager.IndexToNode(from_index), manager.IndexToNode(to_index))
+
+        return routing.RegisterTransitCallback(callback)
+
     distance_callback_index = routing.RegisterTransitMatrix(dist_matrix)
     if distance_weight == 1.0:
         arc_cost_index = distance_callback_index
     else:
-        arc_cost_index = routing.RegisterTransitMatrix(
-            [[round(d * distance_weight) for d in row] for row in dist_matrix]
+        arc_cost_index = register_transit(
+            lambda a, b: round(dist_matrix[a][b] * distance_weight)
         )
     routing.SetArcCostEvaluatorOfAllVehicles(arc_cost_index)
 
-    def time_transits(speed: float) -> list[list[int]]:
-        # Travel time plus service at the origin and unloading at the destination.
-        return [
-            [
+    def time_transit(speed: float) -> Any:
+        def value(from_node: int, to_node: int) -> int:
+            return (
                 travel_time(from_node, to_node, speed)
                 + service_times[from_node]
                 + unloading_times[to_node]
-                for to_node in range(num_locations)
-            ]
-            for from_node in range(num_locations)
-        ]
+            )
+
+        return value
 
     def has_dimension(name: str) -> bool:
         return name in list(routing.GetAllDimensionNames())
@@ -208,9 +223,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
             return routing.GetDimensionOrDie("Time")
         # One transit callback per distinct speed; a time matrix is shared by all.
         speeds = [1.0] * num_vehicles if time_matrix is not None else vehicle_speeds
-        callback_index = {
-            speed: routing.RegisterTransitMatrix(time_transits(speed)) for speed in set(speeds)
-        }
+        callback_index = {speed: register_transit(time_transit(speed)) for speed in set(speeds)}
         # Slack == horizon lets vehicles wait for a time window to open.
         if len(callback_index) == 1:
             routing.AddDimension(callback_index[speeds[0]], horizon, horizon, False, "Time")

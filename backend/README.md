@@ -133,7 +133,7 @@ Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. 
 
 ## Generated Solver Anatomy
 
-- Distance, travel time, demand and resource data are registered with OR-Tools as matrices and vectors (`RegisterTransitMatrix`, `RegisterUnaryTransitVector`), so the search doesn't call back into Python for every arc.
+- Distance, travel time, demand and resource data are passed to OR-Tools as matrices and vectors (`RegisterTransitMatrix`, `RegisterUnaryTransitVector`) instead of Python callbacks. Extra matrices (weighted arc costs, travel times per speed) share a budget of `MATRIX_ENTRY_BUDGET` entries; past it they fall back to callbacks.
 - The first comment lines say how to run the script, followed by the scenario `description`.
 - `create_data_model(cfg)` normalizes raw JSON dictionaries before solving. This separation makes it easy to adjust preprocessing without touching the solver logic.
 - `solve_from_data(data)` contains the OR-Tools model: manager/model creation, distance callbacks, registered dimension blocks, and objective configuration.
