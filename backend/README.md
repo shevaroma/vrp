@@ -77,7 +77,7 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 - **Body** – JSON payload conforming to `RoutingConfig` (see below).
 - **Success** – Python script (`text/x-python`) with download headers.
 - **Validation failure** – `422` JSON: `{ "detail": { "id": "…", "errors": [...] } }`.
-- **Body too large** (over 10 MiB) – `413` JSON with the same shape and an `error` message.
+- **Body too large** (over 10 MiB, with or without a `Content-Length` header) – `413` JSON with the same shape and an `error` message.
 - **Server error** – `500` JSON: `{ "detail": { "id": "…", "error": "…" } }`.
 
 Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. `solver_options.first_solution_strategy` accepts the OR-Tools strategies that work without extra setup (see `FirstSolutionStrategy` in `app/models.py`; `EVALUATOR_STRATEGY` and `SWEEP` are rejected).

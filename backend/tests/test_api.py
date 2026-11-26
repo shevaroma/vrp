@@ -11,6 +11,7 @@ from app.routers.service import MAX_REQUEST_BYTES
 from .conftest import line_locations
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from typing import Any
 
     import pytest
@@ -67,6 +68,19 @@ def test_oversized_request_is_rejected() -> None:
         "/model/generate",
         content=b" " * (MAX_REQUEST_BYTES + 1),
         headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
+    assert response.json()["detail"]["id"] == response.headers["x-operation-id"]
+
+
+def test_oversized_chunked_request_is_rejected() -> None:
+    def chunks() -> Iterator[bytes]:
+        # A generator body is sent chunked, without a Content-Length header.
+        for _ in range(11):
+            yield b" " * (MAX_REQUEST_BYTES // 10)
+
+    response = client.post(
+        "/model/generate", content=chunks(), headers={"Content-Type": "application/json"}
     )
     assert response.status_code == 413
     assert response.json()["detail"]["id"] == response.headers["x-operation-id"]
