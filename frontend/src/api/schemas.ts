@@ -50,7 +50,6 @@ export type Objective = z.input<typeof zObjective>;
 export type ObjectiveName = z.infer<typeof zObjectiveName>;
 export type DistanceMetric = z.infer<typeof zDistanceMetric>;
 
-// Response types: what `POST /model/solve` returns.
 export type SolveResult = z.infer<typeof zSolveResult>;
 export type SolveSuccess = z.infer<typeof zSolveSuccess>;
 export type SolveRoute = z.infer<typeof zRoute>;

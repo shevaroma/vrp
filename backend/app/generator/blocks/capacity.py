@@ -6,7 +6,7 @@ def generate_capacity_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Capacity constraint (VRP mode)
+# Capacity
 demands: list[int] = []
 for loc in locations:
     demand_value = _coerce_int(loc.get("demand"), default=0)

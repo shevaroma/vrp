@@ -339,8 +339,7 @@ def test_allow_partial_solution_drops_only_what_does_not_fit(
 
 
 def test_partial_solution_serves_every_node_when_feasible_despite_costly_objectives() -> None:
-    # Serving both stops forces a ~515-unit route; with total_time weighted 1000 that
-    # costs far more than dropping one under the old 100 x arc-cost penalty.
+    # Serving both stops costs far more than the old 100 x arc-cost drop penalty.
     locations = line_locations([0, 10, 20])
     locations[1]["time_window"] = [0, 15]
     locations[2]["time_window"] = [500, 520]

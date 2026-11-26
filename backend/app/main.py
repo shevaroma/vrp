@@ -39,12 +39,7 @@ class RequestTooLarge(HTTPException):
 
 
 class BodySizeLimit:
-    """Stop reading a request body past MAX_REQUEST_BYTES.
-
-    Covers bodies without a Content-Length (chunked uploads), which the check in
-    `operation_context` can't see. FastAPI re-raises HTTPExceptions from body parsing,
-    so the handler below answers with the usual 413.
-    """
+    """413 for bodies over MAX_REQUEST_BYTES, including chunked ones without Content-Length."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app

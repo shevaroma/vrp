@@ -8,7 +8,7 @@ def generate_skills_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Skills / allowed vehicles constraint (allowed_vehicle_ids refer to vehicle "id" values)
+# Skills and allowed vehicles (allowed_vehicle_ids are vehicle "id" values)
 for loc_idx, loc in enumerate(locations):
     required_skills = set(loc.get("skills") or [])
     allowed_ids = set(loc.get("allowed_vehicle_ids") or [])

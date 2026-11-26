@@ -56,8 +56,7 @@ export const usePreviewState = (
       ? { [preview.cause.editor]: preview.cause.message }
       : {};
 
-  // Fall back to parsing core editors independently so an error in an optional
-  // editor (e.g. while typing penalties) does not gray out unrelated controls.
+  // Parse these on their own so an error in another editor doesn't gray out controls.
   const locations =
     preview.payload?.locations ??
     tryParse(() =>

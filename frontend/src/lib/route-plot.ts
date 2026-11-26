@@ -27,13 +27,7 @@ export const routeColors = (routes: SolveRoute[]): Map<number, string> =>
       ]),
   );
 
-/**
- * Plane coordinates (y up) for each location, or null when there are none to plot.
- *
- * Euclidean uses x/y as they are. Haversine reads x as longitude and y as latitude
- * and projects them equirectangularly: longitude is scaled by cos(mean latitude),
- * so distances look right near the data.
- */
+/** Plane coordinates (y up) per location, or null; haversine is projected equirectangularly. */
 export const projectLocations = (
   locations: Location[],
   metric: DistanceMetric,

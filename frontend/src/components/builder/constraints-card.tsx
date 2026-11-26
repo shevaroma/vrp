@@ -36,10 +36,7 @@ interface ConstraintSwitchProps {
   onBlur: () => void;
 }
 
-/**
- * The switch stores the user's preference. The constraint is sent only when the
- * preference is on and the data has the fields it needs.
- */
+/** Stores the user's preference; the constraint is sent only if the data supports it. */
 function ConstraintSwitch({
   id,
   title,

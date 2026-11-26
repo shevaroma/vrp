@@ -1,9 +1,8 @@
 from app.models import RoutingConfig
 
-# Distance weight is applied to the arc cost in the base template, and tardiness
-# turns time window upper bounds into soft bounds in the time windows block.
+# The distance weight is applied in the base template, tardiness in the time windows block.
 _VEHICLE_COSTS = """
-# Objective: per-vehicle fixed cost = vehicles_used + fixed_costs * vehicle.fixed_cost
+# Objective: vehicles used and fixed costs
 vehicles_used_cost = float(objective_weights.get("vehicles_used", 0))
 fixed_cost_weight = float(objective_weights.get("fixed_costs", 0))
 for vehicle_id, vehicle in enumerate(vehicles):
@@ -15,7 +14,7 @@ for vehicle_id, vehicle in enumerate(vehicles):
 """
 
 _TOTAL_TIME = """
-# Objective: total route duration (including waiting)
+# Objective: total route time
 ensure_time_dimension().SetSpanCostCoefficientForAllVehicles(
     round(float(objective_weights["total_time"]))
 )
@@ -30,7 +29,7 @@ routing.GetDimensionOrDie(resource_dim_name).SetSpanCostCoefficientForAllVehicle
 """
 
 _MINIMIZE_MAX_ROUTE = """
-# Objective: balance routes by penalizing the longest one (time if modeled, else distance)
+# Objective: longest route (time if modeled, else distance)
 span_dimension = (
     routing.GetDimensionOrDie("Time") if has_dimension("Time") else ensure_distance_dimension()
 )

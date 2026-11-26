@@ -120,14 +120,12 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     else:
         measure = _haversine if metric == "haversine" else _euclidean
         distance_scale = float(data.get("distance_scale") or 1.0)
-        # OR-Tools needs integer arcs; distance_scale keeps small distances
-        # from rounding to zero.
+        # OR-Tools needs integer arcs; distance_scale keeps small ones above zero.
         dist_matrix = [
             [round(measure(a, b) * distance_scale) for b in locations] for a in locations
         ]
 
-    # Travel time: a time matrix if given, otherwise distance / speed, where a
-    # vehicle's own speed overrides the global one (default 1: time == distance).
+    # Travel time: the time matrix, else distance / speed (a vehicle's speed wins).
     time_matrix = _square_matrix("time_matrix") if data.get("time_matrix") else None
     global_speed = float(data.get("speed") or 1.0)
     vehicle_speeds = [float(v.get("speed") or global_speed) for v in vehicles]
@@ -160,8 +158,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     window_ends = [
         _coerce_int(loc["time_window"][1]) for loc in locations if loc.get("time_window")
     ]
-    # Generous upper bound on any route's duration, so the horizon never
-    # makes a feasible model infeasible.
+    # Upper bound on any route's duration, so the horizon never cuts a feasible route.
     horizon = max(
         1,
         max(window_ends, default=0)

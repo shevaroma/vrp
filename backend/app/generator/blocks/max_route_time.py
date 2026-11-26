@@ -7,7 +7,7 @@ def generate_max_route_time_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Max route time constraint (per-vehicle limit overrides the global one; 0 = no limit)
+# Max route time (a vehicle's limit overrides the global one; 0 = none)
 time_dimension = ensure_time_dimension()
 global_route_time = (data.get("constraints") or {}).get("max_route_time")
 for vehicle_id, vehicle in enumerate(vehicles):

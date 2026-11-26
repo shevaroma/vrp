@@ -7,8 +7,7 @@ import {
 } from "@/api/schemas";
 import { SELF_STOPPING_METAHEURISTICS } from "@/lib/builder-constants";
 
-// Number inputs report an empty or unparsable field as NaN; say so plainly
-// instead of zod's "expected number, received NaN".
+// Empty or unparsable number inputs are NaN; replace zod's "received NaN" message.
 const number = z.number({ error: "Enter a number" });
 const numberOrNull = number.nonnegative("Must be 0 or more").nullable();
 const intOrNull = number

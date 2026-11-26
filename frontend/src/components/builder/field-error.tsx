@@ -7,11 +7,7 @@ interface FieldErrorProps {
   name: FieldPath<BuilderFormValues>;
 }
 
-/**
- * Shows a field's validation message. It subscribes to that field's form state
- * itself, so it re-renders on its own instead of relying on the parent reading
- * `form.formState` (a mutable proxy the React Compiler can't track).
- */
+/** A field's validation message; subscribes itself, as the React Compiler can't track `formState`. */
 export function FieldError({ control, name }: FieldErrorProps) {
   const formState = useFormState({ control, name });
   const message = control.getFieldState(name, formState).error?.message;

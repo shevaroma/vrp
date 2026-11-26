@@ -141,8 +141,7 @@ export function ScenarioBasicsCard({
                 <Select
                   value={field.value}
                   onValueChange={(value) => {
-                    // Radix reports "" when react-hook-form's reset() also resets
-                    // the native <form>; no option is empty, so ignore it.
+                    // Radix reports "" when reset() clears the native <form>.
                     if (value) {
                       field.onChange(value);
                     }

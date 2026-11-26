@@ -6,7 +6,7 @@ def generate_pickup_delivery_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Pickup & Delivery (PDP) constraint: same vehicle, pickup visited first
+# Pickup & delivery: same vehicle, pickup first
 distance_dimension = ensure_distance_dimension()
 pd_time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") else None
 solver = routing.solver()

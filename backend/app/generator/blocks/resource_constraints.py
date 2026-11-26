@@ -6,7 +6,7 @@ def generate_resource_constraints_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Resource constraint
+# Custom resource
 resource_cfg = data.get("resources") or {}
 resource_usage = [_coerce_int(u) for u in resource_cfg.get("usage") or []]
 resource_capacities = [_coerce_int(c) for c in resource_cfg.get("capacities") or []]

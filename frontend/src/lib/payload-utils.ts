@@ -26,10 +26,7 @@ const describe = (error: unknown): string => {
 const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
-/**
- * Validates an editor's JSON against its schema and returns the JSON as written:
- * the backend fills in its own defaults, so the request stays what the user typed.
- */
+/** Validates an editor's JSON and returns it as written; the backend fills in defaults. */
 export const parseEditorJSON = <S extends z.ZodType>(
   editor: EditorKey,
   raw: string,

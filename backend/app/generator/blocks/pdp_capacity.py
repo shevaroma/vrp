@@ -6,7 +6,7 @@ def generate_pdp_capacity_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# PDP capacity (signed loads): the pickup loads the pair's demand, the delivery unloads it
+# Pickup & delivery load: the pickup adds the pair's demand, the delivery removes it
 pdp_demands = [0] * len(locations)
 for pd in data.get("pickups_deliveries") or []:
     pickup = _node(pd.get("pickup"), "pickup")

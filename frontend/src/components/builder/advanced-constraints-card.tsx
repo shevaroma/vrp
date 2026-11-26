@@ -56,8 +56,7 @@ export function AdvancedConstraintsCard({
   editorErrors,
   onEditorChange,
 }: AdvancedConstraintsCardProps) {
-  // Sections the user opened; a section with content (typed or restored from a
-  // shared link) is always open.
+  // Sections the user opened; a section with content is always open.
   const [opened, setOpened] = useState<Partial<Record<EditorKey, boolean>>>({});
 
   return (

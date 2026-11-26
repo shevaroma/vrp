@@ -24,7 +24,7 @@ class ObjectiveName(StrEnum):
     MINIMIZE_MAX_ROUTE = "minimize_max_route"
 
 
-# These weights become integer OR-Tools coefficients, so fractions would be lost.
+# OR-Tools takes these as integer coefficients.
 _INTEGER_WEIGHTS = {
     "vehicles_used",
     "total_time",
@@ -35,8 +35,7 @@ _INTEGER_WEIGHTS = {
 _RESERVED_DIMENSIONS = {"Time", "Distance", "Capacity", "Load"}
 
 
-# OR-Tools strategies that work without extra setup. EVALUATOR_STRATEGY needs a custom
-# evaluator and SWEEP needs node coordinates registered with a sweep arranger.
+# EVALUATOR_STRATEGY and SWEEP are left out: they need extra setup.
 class FirstSolutionStrategy(StrEnum):
     AUTOMATIC = "AUTOMATIC"
     PATH_CHEAPEST_ARC = "PATH_CHEAPEST_ARC"
@@ -64,7 +63,6 @@ class LocalSearchMetaheuristic(StrEnum):
     GENERIC_TABU_SEARCH = "GENERIC_TABU_SEARCH"
 
 
-# Greedy descent stops at the first local optimum; the others search until the time limit.
 _SELF_STOPPING_METAHEURISTICS = {
     LocalSearchMetaheuristic.AUTOMATIC,
     LocalSearchMetaheuristic.GREEDY_DESCENT,
@@ -77,7 +75,6 @@ MAX_TIME_LIMIT_SECONDS = 3_600
 
 
 class _Model(BaseModel):
-    # Unknown keys are typos or unsupported options; reject them instead of ignoring them.
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
@@ -256,7 +253,7 @@ class RoutingConfig(_Model):
 
     @field_validator("description")
     def description_fits_a_comment(cls, value: str | None) -> str | None:
-        # The description becomes comments in Python source served as UTF-8.
+        # It becomes comments in Python source served as UTF-8.
         if value is None:
             return value
         if "\x00" in value:
@@ -393,12 +390,7 @@ class RoutingConfig(_Model):
         return self
 
     def _check_distance_precision(self) -> None:
-        """Reject coordinates whose scaled distances round to zero (e.g. raw lat/lon).
-
-        Points closer than `cell` can only be in the same or a neighbouring grid cell,
-        so bucketing keeps this linear instead of comparing every pair. Haversine
-        points are bucketed by a local projection to meters.
-        """
+        """Reject points whose scaled distance rounds to 0; grid buckets avoid comparing all pairs."""
         coords = [(loc.x or 0.0, loc.y or 0.0) for loc in self.locations]
         if self.distance_metric == DistanceMetric.HAVERSINE:
             measure = haversine_m
@@ -430,9 +422,7 @@ class RoutingConfig(_Model):
             grid.setdefault((cx, cy), []).append(j)
 
 
-# --- Solve results ---------------------------------------------------------
-# What the generated script prints, as returned by POST /model/solve. These are
-# response models, so unknown keys are ignored rather than rejected.
+# --- Solve results (what the generated script prints) ------------------------
 
 
 class Route(BaseModel):

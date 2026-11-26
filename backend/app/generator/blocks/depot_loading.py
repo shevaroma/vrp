@@ -2,13 +2,7 @@ from app.models import RoutingConfig
 
 
 def generate_depot_loading_block(cfg: RoutingConfig) -> str:
-    """Limit how many vehicles can load/unload at a depot at the same time.
-
-    Each vehicle starting at a depot with `loading_slots` gets a loading interval at its
-    route start; each vehicle ending there gets an unloading interval at its route end.
-    A cumulative constraint caps overlapping intervals at `loading_slots`. Intervals of
-    unused vehicles are inactive, so they do not occupy a slot.
-    """
+    """Cap how many vehicles load or unload at a depot at once; unused vehicles take no slot."""
     has_slots = any(
         loc.loading_slots is not None and (loc.loading_time or loc.unloading_time)
         for loc in cfg.locations
@@ -17,7 +11,7 @@ def generate_depot_loading_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Depot loading slots (cumulative constraint over loading/unloading intervals)
+# Depot loading slots
 time_dimension = ensure_time_dimension()
 solver = routing.solver()
 for node, loc in enumerate(locations):

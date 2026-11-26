@@ -106,8 +106,7 @@ export function SolverObjectiveCard({
                 <Select
                   value={field.value}
                   onValueChange={(value) => {
-                    // Radix reports "" when react-hook-form's reset() also resets
-                    // the native <form>; no option is empty, so ignore it.
+                    // Radix reports "" when reset() clears the native <form>.
                     if (value) {
                       field.onChange(value);
                     }
@@ -149,7 +148,7 @@ export function SolverObjectiveCard({
                 <Select
                   value={field.value}
                   onValueChange={(value) => {
-                    // See the strategy select: ignore the "" a form reset reports.
+                    // As above: ignore the "" a form reset reports.
                     if (value) {
                       field.onChange(value);
                       // The search-time error depends on this choice.

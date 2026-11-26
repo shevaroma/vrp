@@ -6,7 +6,7 @@ def generate_time_window_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Time windows constraint (soft upper bounds when a tardiness weight is set)
+# Time windows (soft ends when a tardiness weight is set)
 time_dimension = ensure_time_dimension()
 tardiness_penalty = round(float(objective_weights.get("tardiness", 0)))
 

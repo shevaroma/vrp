@@ -26,12 +26,7 @@ class SolverProcessError(Exception):
 
 
 async def run_solver_script(script: str, config: dict[str, Any], timeout: float) -> dict[str, Any]:
-    """Run `python solver.py config.json` and return the JSON object it prints.
-
-    The child runs in isolated mode (`-I`) from a fresh temporary directory, so the
-    API's working directory, user site-packages and PYTHON* variables don't leak in.
-    It is killed if it outlives `timeout` seconds or the request is cancelled.
-    """
+    """Run `python -I solver.py config.json` in a temp dir; kill it after `timeout` seconds."""
     with tempfile.TemporaryDirectory(prefix="vrp-solve-") as workdir:
         script_path = Path(workdir) / "solver.py"
         config_path = Path(workdir) / "config.json"

@@ -17,11 +17,7 @@ import type { UseFormReturn } from "react-hook-form";
 
 const WRITE_DELAY_MS = 300;
 
-/**
- * Keeps the URL in sync with the builder so it can be shared: changed form fields
- * go in the query string, editor contents (compressed) in the hash. On load the
- * URL is read back into the form and editors before any write happens.
- */
+/** Syncs the URL with the builder: changed fields in the query, editors (compressed) in the hash. */
 export const useShareableUrl = (
   form: UseFormReturn<BuilderFormValues>,
   initialValues: BuilderFormValues,
