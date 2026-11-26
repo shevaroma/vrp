@@ -25,6 +25,7 @@ export const useBuilderSubmission = (
   const submission = useBuilderStore((state) => state.submission);
   const setSubmission = useBuilderStore((state) => state.setSubmission);
   const resetEditors = useBuilderStore((state) => state.resetEditors);
+  const setSolve = useBuilderStore((state) => state.setSolve);
 
   const handleDownloadJson = () => {
     try {
@@ -97,6 +98,7 @@ export const useBuilderSubmission = (
     form.reset(cloneFormDefaults());
     resetEditors();
     setSubmission({ status: "idle" });
+    setSolve({ status: "idle" });
   };
 
   return {

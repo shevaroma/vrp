@@ -1,3 +1,4 @@
+import type { RoutingConfigPayload, SolveResult } from "@/api/schemas";
 import type { builderFormSchema } from "@/schemas/builder-form";
 import type { z } from "zod";
 
@@ -22,12 +23,27 @@ export interface SubmissionState {
   operationId?: string;
 }
 
+/** The last in-app solve; `payload` and `json` are the request that was solved. */
+export type SolveState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "error"; message: string; operationId?: string }
+  | {
+      status: "done";
+      result: SolveResult;
+      payload: RoutingConfigPayload;
+      json: string;
+      operationId?: string;
+    };
+
 export interface BuilderStore {
   editors: BuilderEditors;
   submission: SubmissionState;
+  solve: SolveState;
   setEditor: (key: EditorKey, value: string) => void;
   resetEditors: () => BuilderEditors;
   setSubmission: (submission: SubmissionState) => void;
+  setSolve: (solve: SolveState) => void;
 }
 
 export type EditorErrorMap = Partial<Record<EditorKey, string>>;

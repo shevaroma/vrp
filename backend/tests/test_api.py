@@ -1,20 +1,23 @@
 from __future__ import annotations
 
+import asyncio
+import os
+import time
 from typing import TYPE_CHECKING
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.routers import generate
+from app.routers import generate, solve
 from app.routers.service import MAX_REQUEST_BYTES
 
 from .conftest import line_locations
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
     from typing import Any
-
-    import pytest
 
 client = TestClient(app, raise_server_exceptions=False)
 ORIGIN = "http://localhost:3000"
@@ -130,3 +133,136 @@ def test_openapi_documents_the_request_body() -> None:
     strategies = spec["components"]["schemas"]["FirstSolutionStrategy"]["enum"]
     assert "PATH_CHEAPEST_ARC" in strategies
     assert "EVALUATOR_STRATEGY" not in strategies
+
+
+# --- /model/solve -----------------------------------------------------------
+
+
+def test_solve_returns_the_routes() -> None:
+    response = client.post(
+        "/model/solve",
+        json=payload(locations=line_locations([0, 10, 20]), vehicles=[{"id": 7}]),
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "success"
+    assert result["total_distance"] == 40
+    assert result["dropped_nodes"] == []
+    [route] = result["routes"]
+    assert route["vehicle_id"] == 7
+    assert route["used"] is True
+    assert route["nodes"] in ([0, 1, 2, 0], [0, 2, 1, 0])
+    assert route["distance"] == 40
+
+
+def test_solve_reports_no_solution() -> None:
+    response = client.post(
+        "/model/solve",
+        json=payload(
+            locations=line_locations([0, 10, 20], demand=5),
+            vehicles=[{"id": 1, "capacity": 1}],
+            constraints={"capacity": True},
+        ),
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "no_solution"
+    assert isinstance(result["solver_status"], int)
+
+
+def test_solve_rejects_an_invalid_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    def never(*_args: object) -> dict[str, Any]:
+        raise AssertionError("an invalid config must not reach the solver")
+
+    monkeypatch.setattr(solve, "run_solver_script", never)
+    response = client.post("/model/solve", json=payload(depot_index=5))
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert detail["id"] == response.headers["x-operation-id"]
+    assert "depot_index 5 out of range" in detail["errors"][0]["msg"]
+
+
+def test_solve_times_out_and_kills_the_solver(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pid_file = tmp_path / "pid"
+    hang = (
+        f"import os, time\nopen({str(pid_file)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
+    )
+    monkeypatch.setattr(solve, "build_script", lambda _cfg: hang)
+    monkeypatch.setattr(
+        solve, "settings", solve.SolveSettings(max_time_limit_seconds=1, timeout_grace_seconds=1)
+    )
+
+    started = time.perf_counter()
+    response = client.post("/model/solve", json=payload())
+
+    assert time.perf_counter() - started < 10
+    assert response.status_code == 504
+    assert response.json() == {
+        "detail": {
+            "id": response.headers["x-operation-id"],
+            "error": "The solver did not finish within 2 s and was stopped.",
+        }
+    }
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)
+    assert not solve._slots.locked()
+
+
+def test_solve_crash_returns_500_with_operation_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(solve, "build_script", lambda _cfg: "raise SystemExit(3)\n")
+    response = client.post("/model/solve", json=payload())
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": {"id": response.headers["x-operation-id"], "error": "The solver process failed."}
+    }
+
+
+def test_solve_is_turned_away_when_every_slot_is_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(solve, "_slots", asyncio.Semaphore(0))
+    response = client.post("/model/solve", json=payload())
+
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "5"
+    assert response.json()["detail"]["id"] == response.headers["x-operation-id"]
+
+
+@pytest.mark.parametrize(("requested", "applied"), [(5, 5), (600, 60), (0, 60)])
+def test_solve_caps_the_time_limit(
+    monkeypatch: pytest.MonkeyPatch, requested: int, applied: int
+) -> None:
+    calls: list[tuple[dict[str, Any], float]] = []
+
+    async def fake_run(_script: str, config: dict[str, Any], timeout: float) -> dict[str, Any]:
+        calls.append((config, timeout))
+        await asyncio.sleep(0)
+        return {"status": "no_solution", "solver_status": 4}
+
+    monkeypatch.setattr(solve, "run_solver_script", fake_run)
+    monkeypatch.setattr(solve, "settings", solve.SolveSettings(max_time_limit_seconds=60))
+    response = client.post(
+        "/model/solve", json=payload(solver_options={"time_limit_seconds": requested})
+    )
+
+    assert response.status_code == 200
+    [(config, timeout)] = calls
+    assert config["solver_options"]["time_limit_seconds"] == applied
+    assert timeout == applied + solve.SolveSettings.timeout_grace_seconds
+
+
+def test_openapi_documents_the_solve_result() -> None:
+    spec = client.get("/openapi.json").json()
+    ok = spec["paths"]["/model/solve"]["post"]["responses"]["200"]
+    schema = ok["content"]["application/json"]["schema"]
+
+    assert {ref["$ref"].rsplit("/", 1)[1] for ref in schema["oneOf"]} == {
+        "SolveSuccess",
+        "SolveNoSolution",
+        "SolveError",
+    }
+    assert schema["discriminator"]["propertyName"] == "status"

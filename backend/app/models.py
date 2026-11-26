@@ -1,6 +1,6 @@
 import math
 from enum import StrEnum
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -428,3 +428,50 @@ class RoutingConfig(_Model):
                                 "distance_scale (e.g. 1000) so distances keep their precision"
                             )
             grid.setdefault((cx, cy), []).append(j)
+
+
+# --- Solve results ---------------------------------------------------------
+# What the generated script prints, as returned by POST /model/solve. These are
+# response models, so unknown keys are ignored rather than rejected.
+
+
+class Route(BaseModel):
+    vehicle_id: int = Field(description="The vehicle's `id`.")
+    vehicle_index: int = Field(description="The vehicle's position in `vehicles`.")
+    used: bool = Field(description="False when the vehicle stays at its start node.")
+    nodes: list[int] = Field(description="Location indices visited, start and end node included.")
+    distance: int = Field(description="Route distance in solver units (after `distance_scale`).")
+    arrival_times: list[int] | None = Field(
+        default=None, description="Arrival time at each node; present when a Time dimension exists."
+    )
+
+
+class SolveSuccess(BaseModel):
+    status: Literal["success"]
+    objective: int
+    total_distance: int
+    routes: list[Route] = Field(description="One route per vehicle, in `vehicles` order.")
+    dropped_nodes: list[int] = Field(description="Location indices left unvisited.")
+
+
+class SolveNoSolution(BaseModel):
+    status: Literal["no_solution"]
+    solver_status: int = Field(description="OR-Tools `RoutingSearchStatus` value.")
+
+
+class SolveError(BaseModel):
+    status: Literal["error"]
+    error_type: str
+    message: str
+
+
+SolveResult = Annotated[SolveSuccess | SolveNoSolution | SolveError, Field(discriminator="status")]
+
+
+class ErrorDetail(BaseModel):
+    id: str = Field(description="Operation id, also sent in the `X-Operation-ID` header.")
+    error: str
+
+
+class ErrorResponse(BaseModel):
+    detail: ErrorDetail

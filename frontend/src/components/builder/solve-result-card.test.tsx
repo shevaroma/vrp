@@ -1,0 +1,181 @@
+// @vitest-environment jsdom
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { SolveResultCard } from "@/components/builder/solve-result-card";
+
+import type {
+  RoutingConfigPayload,
+  SolveResult,
+  SolveSuccess,
+} from "@/api/schemas";
+
+const LOCATIONS = [
+  { id: 0, x: 0, y: 0 },
+  { id: 1, x: 10, y: 0 },
+  { id: 2, x: 10, y: 10 },
+  { id: 3, x: 0, y: 10 },
+];
+
+const SUCCESS: SolveSuccess = {
+  status: "success",
+  objective: 12345,
+  total_distance: 34,
+  routes: [
+    {
+      vehicle_id: 7,
+      vehicle_index: 0,
+      used: true,
+      nodes: [0, 1, 2, 0],
+      distance: 34,
+      arrival_times: [0, 10, 20, 34],
+    },
+    {
+      vehicle_id: 8,
+      vehicle_index: 1,
+      used: false,
+      nodes: [0, 0],
+      distance: 0,
+    },
+  ],
+  dropped_nodes: [3],
+};
+
+/** Tooltips of the map's marks (`<title>` children of SVG shapes). */
+const svgTitles = () =>
+  Array.from(document.querySelectorAll("svg title"), (el) => el.textContent);
+
+const renderDone = (
+  result: SolveResult,
+  payload: Partial<RoutingConfigPayload> = {},
+  stale = false,
+) =>
+  render(
+    <SolveResultCard
+      solve={{
+        status: "done",
+        result,
+        payload: {
+          locations: LOCATIONS,
+          vehicles: [{ id: 7 }, { id: 8 }],
+          ...payload,
+        },
+        json: "",
+        operationId: "op-1",
+      }}
+      stale={stale}
+    />,
+  );
+
+describe("SolveResultCard", () => {
+  it("shows the totals, a route table and a map of the routes", () => {
+    renderDone(SUCCESS);
+
+    expect(screen.getByText("12,345")).toBeInTheDocument();
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
+    expect(screen.getByText("Dropped locations: 3")).toBeInTheDocument();
+    expect(screen.getByText("Unused vehicles: 8")).toBeInTheDocument();
+    expect(screen.getByText("op-1")).toBeInTheDocument();
+
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    expect(rows).toHaveLength(2);
+    const row = within(rows[1] ?? document.body);
+    expect(row.getByRole("rowheader")).toHaveTextContent("7");
+    expect(row.getByText("0 → 1 → 2 → 0")).toBeInTheDocument();
+    expect(row.getByText("arrivals: 0, 10, 20, 34")).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("img", {
+        name: "Route map: 1 route over 4 locations",
+      }),
+    ).toBeInTheDocument();
+    const titles = svgTitles();
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        "Vehicle 7: 0 → 1 → 2 → 0",
+        "Location 0 (depot)",
+        "Location 1",
+        "Location 3 (dropped)",
+      ]),
+    );
+    const polyline = document.querySelector("polyline");
+    expect(polyline?.getAttribute("points")?.split(" ")).toHaveLength(4);
+  });
+
+  it("projects haversine coordinates onto a map", () => {
+    renderDone(SUCCESS, {
+      distance_metric: "haversine",
+      locations: [
+        { id: 0, x: 24.0, y: 49.8 },
+        { id: 1, x: 24.1, y: 49.8 },
+        { id: 2, x: 24.1, y: 49.9 },
+        { id: 3, x: 24.0, y: 49.9 },
+      ],
+    });
+
+    expect(screen.getByRole("img", { name: /Route map/ })).toBeInTheDocument();
+  });
+
+  it("lists the routes without a map for a distance matrix", () => {
+    renderDone(SUCCESS, {
+      distance_metric: "matrix",
+      locations: LOCATIONS.map(({ id }) => ({ id })),
+    });
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByText(/so there is no map/)).toBeInTheDocument();
+    expect(screen.getByRole("table")).toHaveTextContent("0 → 1 → 2 → 0");
+  });
+
+  it("explains a missing solution", () => {
+    renderDone({ status: "no_solution", solver_status: 4 });
+
+    expect(
+      screen.getByText(
+        /the time limit ran out before a first solution was found/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows the solver's own error", () => {
+    renderDone({
+      status: "error",
+      error_type: "ValueError",
+      message: "speed must be positive.",
+    });
+
+    expect(
+      screen.getByText(
+        "The solver rejected the configuration: ValueError: speed must be positive.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("warns when the configuration changed after the solve", () => {
+    renderDone(SUCCESS, {}, true);
+
+    expect(
+      screen.getByText(/configuration has changed since this solve/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a request error with its operation id", () => {
+    render(
+      <SolveResultCard
+        solve={{
+          status: "error",
+          message: "The solver did not finish within 70 s and was stopped.",
+          operationId: "op-9",
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "Solve failed: The solver did not finish within 70 s and was stopped.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("op-9")).toBeInTheDocument();
+  });
+});
