@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import {
   Accordion,
   AccordionContent,
@@ -26,10 +28,15 @@ export function DataEditor({
   error,
   structureExample,
 }: DataEditorProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
   return (
     <div className="space-y-1">
       <div className="flex flex-col gap-1">
-        <Label className="text-xs uppercase tracking-wide font-semibold">
+        <Label
+          htmlFor={id}
+          className="text-xs uppercase tracking-wide font-semibold"
+        >
           {label}
         </Label>
         {description ? (
@@ -51,6 +58,9 @@ export function DataEditor({
         </Accordion>
       ) : null}
       <Textarea
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
         value={value}
         placeholder="Start typing..."
         onChange={(event) => {
@@ -60,7 +70,11 @@ export function DataEditor({
         spellCheck={false}
         className="font-mono text-xs"
       />
-      {error ? <p className="text-xs text-red-600">{error}</p> : null}
+      {error ? (
+        <p id={errorId} className="text-xs text-red-600">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

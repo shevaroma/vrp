@@ -41,6 +41,14 @@ beforeEach(() => {
 });
 
 describe("BuilderPage", () => {
+  it("labels the data editors and route limits", () => {
+    const { editors } = setup();
+    expect(screen.getByLabelText("Locations")).toBe(editors()[0]);
+    expect(screen.getByLabelText("Vehicles")).toBe(editors()[1]);
+    expect(screen.getByLabelText("Max route distance")).toBeInTheDocument();
+    expect(screen.getByLabelText("Max route time")).toBeInTheDocument();
+  });
+
   it("shows and clears a field's validation message", async () => {
     const { user } = setup();
     const name = screen.getByLabelText("Scenario name");

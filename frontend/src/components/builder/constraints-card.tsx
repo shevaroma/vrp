@@ -132,8 +132,9 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
             name="constraints.max_route_distance"
             render={({ field }) => (
               <div className="space-y-2">
-                <Label>Max route distance</Label>
+                <Label htmlFor="max_route_distance">Max route distance</Label>
                 <Input
+                  id="max_route_distance"
                   type="number"
                   min={0}
                   step="any"
@@ -161,8 +162,9 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
             name="constraints.max_route_time"
             render={({ field }) => (
               <div className="space-y-2">
-                <Label>Max route time</Label>
+                <Label htmlFor="max_route_time">Max route time</Label>
                 <Input
+                  id="max_route_time"
                   type="number"
                   min={0}
                   step={1}
