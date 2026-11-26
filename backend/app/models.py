@@ -219,6 +219,19 @@ class RoutingConfig(_Model):
         description="Allow dropping non-depot nodes (at a large penalty) when not all can be served.",
     )
 
+    @field_validator("description")
+    def description_fits_a_comment(cls, value: str | None) -> str | None:
+        # The description becomes comments in Python source served as UTF-8.
+        if value is None:
+            return value
+        if "\x00" in value:
+            raise ValueError("description cannot contain NUL characters")
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("description cannot contain lone surrogate characters") from None
+        return value
+
     def depot_nodes(self) -> set[int]:
         """Nodes used as a vehicle start or end; depot_index is the default for both."""
         nodes: set[int] = set()

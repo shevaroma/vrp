@@ -72,6 +72,11 @@ def test_oversized_request_is_rejected() -> None:
     assert response.json()["detail"]["id"] == response.headers["x-operation-id"]
 
 
+def test_nul_in_description_returns_422() -> None:
+    response = client.post("/model/generate", json=payload(description="a\u0000b"))
+    assert response.status_code == 422
+
+
 def test_unexpected_error_returns_500_with_operation_id(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

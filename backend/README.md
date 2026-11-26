@@ -87,7 +87,7 @@ Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. 
 | Field                     | Type                     | Notes |
 |--------------------------|--------------------------|-------|
 | `name`                   | string                   | Used as download filename (`generated_vrp.py` default). |
-| `description`            | string                   | Written as comment lines at the top of the generated script. |
+| `description`            | string                   | Written as comment lines at the top of the generated script (no NUL characters). |
 | `locations`              | list                     | Each location needs a unique `id` and `x`, `y` (euclidean); optional `demand` (int >= 0), `service_time`, `time_window`, `skills`, `allowed_vehicle_ids` (vehicle `id` values), and on start/end nodes only, depot loading metadata (`loading_slots`, `loading_time`, `unloading_time`). |
 | `depot_index`            | int                      | Default start/end node for vehicles without `start_index`/`end_index`. |
 | `vehicles`               | list                     | Unique `id`; supports `capacity`, `start_index`, `end_index` (multi-depot), `skills`, `fixed_cost`, `max_route_distance`, `max_route_time` (override the global limits), `speed` (overrides the global `speed`). |

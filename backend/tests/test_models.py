@@ -158,6 +158,14 @@ def test_strategy_is_case_insensitive() -> None:
     assert cfg.solver_options.first_solution_strategy == "SAVINGS"
 
 
+@pytest.mark.parametrize(
+    ("description", "message"),
+    [("a\x00b", "NUL"), ("a\ud800b", "surrogate")],
+)
+def test_description_must_fit_in_a_source_comment(description: str, message: str) -> None:
+    assert_invalid(base_cfg(description=description), message)
+
+
 @pytest.mark.parametrize("seconds", [-1, 3601])
 def test_time_limit_is_bounded(seconds: int) -> None:
     assert_invalid(base_cfg(solver_options={"time_limit_seconds": seconds}), "time_limit")
