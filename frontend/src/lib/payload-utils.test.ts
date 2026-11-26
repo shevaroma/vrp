@@ -25,8 +25,20 @@ const catchError = (fn: () => unknown): unknown => {
 };
 
 describe("buildObjective", () => {
-  it("falls back to distance when every weight is zero", () => {
+  it("minimizes distance by default", () => {
     expect(buildObjective(formValues())).toEqual({ weights: { distance: 1 } });
+  });
+
+  it("keeps distance when another weight is added", () => {
+    expect(
+      buildObjective(formValues({ objective_vehicles_weight: 5 })).weights,
+    ).toEqual({ distance: 1, vehicles_used: 5 });
+  });
+
+  it("falls back to distance when every weight is zero", () => {
+    expect(
+      buildObjective(formValues({ objective_distance_weight: 0 })),
+    ).toEqual({ weights: { distance: 1 } });
   });
 
   it("includes only positive weights", () => {
@@ -50,6 +62,7 @@ describe("buildObjective", () => {
       }),
     );
     expect(objective.weights).toEqual({
+      distance: 1,
       total_time: 1,
       tardiness: 2,
       resource_usage: 3,

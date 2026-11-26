@@ -30,7 +30,8 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
     log_search: false,
   },
   allow_partial_solution: false,
-  objective_distance_weight: 0,
+  // Distance stays in the objective when other weights are added; 0 drops it.
+  objective_distance_weight: 1,
   objective_vehicles_weight: 0,
   objective_fixed_costs_weight: 0,
   objective_total_time_weight: 0,

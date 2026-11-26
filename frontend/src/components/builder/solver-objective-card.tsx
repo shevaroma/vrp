@@ -177,7 +177,7 @@ export function SolverObjectiveCard({
                   onChange={(next) => {
                     field.onChange(next);
                   }}
-                  description="Higher values make the solver prioritize minimizing total distance."
+                  description="Cost per distance unit. Higher values prioritize shorter routes; 0 ignores distance."
                 />
               )}
             />

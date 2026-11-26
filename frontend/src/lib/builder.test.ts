@@ -203,6 +203,7 @@ describe("objective prerequisites", () => {
 
     const withWindows = values({ objective_tardiness_weight: 5 });
     expect(buildPayload(withWindows, editors()).objective.weights).toEqual({
+      distance: 1,
       tardiness: 5,
     });
   });
@@ -217,7 +218,7 @@ describe("objective prerequisites", () => {
         form,
         editors({ resources: '{"usage": [0, 1], "capacities": [5]}' }),
       ).objective.weights,
-    ).toEqual({ resource_usage: 2 });
+    ).toEqual({ distance: 1, resource_usage: 2 });
   });
 });
 
