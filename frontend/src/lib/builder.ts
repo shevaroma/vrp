@@ -112,6 +112,8 @@ export const buildPayload = (
     }),
     solver_options: {
       first_solution_strategy: values.solver_options.first_solution_strategy,
+      local_search_metaheuristic:
+        values.solver_options.local_search_metaheuristic,
       // An empty field means the backend default; 0 means no time limit.
       time_limit_seconds: values.solver_options.time_limit_seconds ?? 10,
       log_search: values.solver_options.log_search,

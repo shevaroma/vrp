@@ -24,6 +24,7 @@ describe("form values in the query string", () => {
     values.constraints.capacity = false;
     values.constraints.max_route_time = 480;
     values.solver_options.first_solution_strategy = "SAVINGS";
+    values.solver_options.local_search_metaheuristic = "GUIDED_LOCAL_SEARCH";
     values.solver_options.log_search = true;
     values.objective_tardiness_weight = 7;
 

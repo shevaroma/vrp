@@ -43,6 +43,18 @@ export const zFirstSolutionStrategy = z.enum([
 ]);
 
 /**
+ * LocalSearchMetaheuristic
+ */
+export const zLocalSearchMetaheuristic = z.enum([
+    'AUTOMATIC',
+    'GREEDY_DESCENT',
+    'GUIDED_LOCAL_SEARCH',
+    'SIMULATED_ANNEALING',
+    'TABU_SEARCH',
+    'GENERIC_TABU_SEARCH'
+]);
+
+/**
  * Location
  */
 export const zLocation = z.strictObject({
@@ -109,6 +121,7 @@ export const zResourceConstraint = z.strictObject({
  */
 export const zSolverOptions = z.strictObject({
     first_solution_strategy: zFirstSolutionStrategy.optional().default('PATH_CHEAPEST_ARC'),
+    local_search_metaheuristic: zLocalSearchMetaheuristic.optional().default('AUTOMATIC'),
     time_limit_seconds: z.int().gte(0).lte(3600).optional().default(10),
     log_search: z.boolean().optional().default(false)
 });
@@ -146,6 +159,7 @@ export const zRoutingConfig = z.strictObject({
     objective: zObjective.optional().default({ weights: { distance: 1 } }),
     solver_options: zSolverOptions.optional().default({
         first_solution_strategy: 'PATH_CHEAPEST_ARC',
+        local_search_metaheuristic: 'AUTOMATIC',
         time_limit_seconds: 10,
         log_search: false
     }),

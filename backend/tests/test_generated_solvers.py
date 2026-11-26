@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -505,6 +506,40 @@ def test_description_cannot_declare_the_source_encoding(line5: list[dict[str, An
     })
     # Compiling bytes honors an encoding declaration on line 1 or 2, as running the file does.
     compile(code.encode("utf-8"), "generated_vrp.py", "exec")
+
+
+# --- search ---------------------------------------------------------------
+
+
+def test_guided_local_search_runs_until_the_time_limit(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "solver_options": {
+            "local_search_metaheuristic": "GUIDED_LOCAL_SEARCH",
+            "time_limit_seconds": 1,
+        },
+    }
+    started = time.perf_counter()
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert result["total_distance"] == 80
+    assert time.perf_counter() - started >= 0.9
+
+
+def test_metaheuristic_without_time_limit_in_raw_config_is_an_error(
+    line5: list[dict[str, Any]],
+) -> None:
+    cfg = {"locations": line5, "vehicles": [{"id": 1}]}
+    raw = {
+        **cfg,
+        "solver_options": {"local_search_metaheuristic": "tabu_search", "time_limit_seconds": 0},
+    }
+    result = solve(cfg, raw_cfg=raw)
+
+    assert result["status"] == "error"
+    assert "time_limit_seconds" in result["message"]
 
 
 # --- travel model ---------------------------------------------------------

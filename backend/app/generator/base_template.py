@@ -245,19 +245,28 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
 __BLOCKS__
     search_params = pywrapcp.DefaultRoutingSearchParameters()
     solver_options = data.get("solver_options", {})
-    strategy_name = str(
-        solver_options.get("first_solution_strategy", "PATH_CHEAPEST_ARC")
-    ).upper()
-    if hasattr(routing_enums_pb2.FirstSolutionStrategy, strategy_name):
-        search_params.first_solution_strategy = getattr(
-            routing_enums_pb2.FirstSolutionStrategy, strategy_name
-        )
-    else:
-        raise ValueError(f"Unsupported first_solution_strategy: {strategy_name}")
 
-    time_limit_seconds = int(solver_options.get("time_limit_seconds", 10))
+    def _enum_value(enum: Any, option: str, default: str) -> int:
+        name = str(solver_options.get(option) or default).strip().upper()
+        if name not in enum.Value.keys():
+            raise ValueError(f"Unsupported {option}: {name}")
+        return enum.Value.Value(name)
+
+    search_params.first_solution_strategy = _enum_value(
+        routing_enums_pb2.FirstSolutionStrategy, "first_solution_strategy", "PATH_CHEAPEST_ARC"
+    )
+    search_params.local_search_metaheuristic = _enum_value(
+        routing_enums_pb2.LocalSearchMetaheuristic, "local_search_metaheuristic", "AUTOMATIC"
+    )
+
+    time_limit_seconds = _coerce_int(solver_options.get("time_limit_seconds"), default=10)
     if time_limit_seconds > 0:
         search_params.time_limit.FromSeconds(time_limit_seconds)
+    elif search_params.local_search_metaheuristic not in (
+        routing_enums_pb2.LocalSearchMetaheuristic.AUTOMATIC,
+        routing_enums_pb2.LocalSearchMetaheuristic.GREEDY_DESCENT,
+    ):
+        raise ValueError("local_search_metaheuristic needs a time_limit_seconds above 0.")
     search_params.log_search = bool(solver_options.get("log_search", False))
 
     solution = routing.SolveWithParameters(search_params)

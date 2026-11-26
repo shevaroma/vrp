@@ -248,6 +248,25 @@ describe("builderFormSchema", () => {
     expect(builderFormSchema.safeParse(withTimeLimit).success).toBe(false);
   });
 
+  it("requires a search time for metaheuristics that never stop", () => {
+    const form = values();
+    form.solver_options.local_search_metaheuristic = "GUIDED_LOCAL_SEARCH";
+    form.solver_options.time_limit_seconds = 0;
+    const result = builderFormSchema.safeParse(form);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([
+      "solver_options",
+      "time_limit_seconds",
+    ]);
+
+    form.solver_options.time_limit_seconds = 5;
+    expect(builderFormSchema.safeParse(form).success).toBe(true);
+
+    form.solver_options.local_search_metaheuristic = "GREEDY_DESCENT";
+    form.solver_options.time_limit_seconds = 0;
+    expect(builderFormSchema.safeParse(form).success).toBe(true);
+  });
+
   it.each([0, -1, Number.NaN])("rejects distance_scale %s", (scale) => {
     const result = builderFormSchema.safeParse(
       values({ distance_scale: scale }),

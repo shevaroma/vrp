@@ -158,6 +158,34 @@ def test_strategy_is_case_insensitive() -> None:
     assert cfg.solver_options.first_solution_strategy == "SAVINGS"
 
 
+def test_metaheuristic_is_case_insensitive() -> None:
+    cfg = RoutingConfig.model_validate(
+        base_cfg(solver_options={"local_search_metaheuristic": " guided_local_search "})
+    )
+    assert cfg.solver_options.local_search_metaheuristic == "GUIDED_LOCAL_SEARCH"
+
+
+@pytest.mark.parametrize("metaheuristic", ["AUTOMATIC", "GREEDY_DESCENT"])
+def test_self_stopping_metaheuristics_allow_no_time_limit(metaheuristic: str) -> None:
+    RoutingConfig.model_validate(
+        base_cfg(
+            solver_options={"local_search_metaheuristic": metaheuristic, "time_limit_seconds": 0}
+        )
+    )
+
+
+def test_metaheuristic_that_never_stops_needs_a_time_limit() -> None:
+    assert_invalid(
+        base_cfg(
+            solver_options={
+                "local_search_metaheuristic": "GUIDED_LOCAL_SEARCH",
+                "time_limit_seconds": 0,
+            }
+        ),
+        "never stops on its own",
+    )
+
+
 @pytest.mark.parametrize(
     ("description", "message"),
     [("a\x00b", "NUL"), ("a\ud800b", "surrogate")],

@@ -1,4 +1,8 @@
-import { zDistanceMetric, zFirstSolutionStrategy } from "@/api/schemas";
+import {
+  zDistanceMetric,
+  zFirstSolutionStrategy,
+  zLocalSearchMetaheuristic,
+} from "@/api/schemas";
 
 import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 
@@ -27,6 +31,11 @@ const SHARED_FIELDS: {
     path: "solver_options.first_solution_strategy",
     kind: "text",
     options: zFirstSolutionStrategy.options,
+  },
+  {
+    path: "solver_options.local_search_metaheuristic",
+    kind: "text",
+    options: zLocalSearchMetaheuristic.options,
   },
   { path: "solver_options.time_limit_seconds", kind: "number" },
   { path: "solver_options.log_search", kind: "boolean" },

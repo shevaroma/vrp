@@ -80,7 +80,7 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
 - **Body too large** (over 10 MiB, with or without a `Content-Length` header) – `413` JSON with the same shape and an `error` message.
 - **Server error** – `500` JSON: `{ "detail": { "id": "…", "error": "…" } }`.
 
-Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. `solver_options.first_solution_strategy` accepts the OR-Tools strategies that work without extra setup (see `FirstSolutionStrategy` in `app/models.py`; `EVALUATOR_STRATEGY` and `SWEEP` are rejected).
+Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. `solver_options.first_solution_strategy` accepts the OR-Tools strategies that work without extra setup (see `FirstSolutionStrategy` in `app/models.py`; `EVALUATOR_STRATEGY` and `SWEEP` are rejected). `solver_options.local_search_metaheuristic` defaults to `AUTOMATIC`, which stops at the first local optimum; `GUIDED_LOCAL_SEARCH`, `SIMULATED_ANNEALING`, `TABU_SEARCH` and `GENERIC_TABU_SEARCH` keep improving the routes until `time_limit_seconds`, so they need a limit above 0.
 
 ## Configuration Schema Overview
 
@@ -101,6 +101,7 @@ Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. 
 | `pickups_deliveries`     | list[{pickup, delivery}] | Switches to PDP mode: same vehicle, pickup before delivery. A node may appear in one pair only; depots are not allowed. |
 | `penalties`              | list[{node, penalty}]    | Optional visits: the node may be dropped at that cost. |
 | `resources`              | object                   | Custom resource dimension (`usage` by node, per-vehicle `capacities`, optional `name`). |
+| `solver_options`         | object                   | `first_solution_strategy` (default `PATH_CHEAPEST_ARC`), `local_search_metaheuristic` (default `AUTOMATIC`), `time_limit_seconds` (default 10, `0` = no limit), `log_search`. |
 | `allow_partial_solution` | bool                     | Every non-depot node may be dropped. Its penalty exceeds the cost of any solution that serves every node, so nodes are dropped only when serving all of them is infeasible. Dropped nodes are listed in the result. |
 
 

@@ -1,8 +1,18 @@
-import { zFirstSolutionStrategy } from "@/api/schemas";
+import {
+  zFirstSolutionStrategy,
+  zLocalSearchMetaheuristic,
+} from "@/api/schemas";
 
 import type { EditorKey } from "@/types/builder-models";
 
 export const STRATEGIES = zFirstSolutionStrategy.options;
+export const METAHEURISTICS = zLocalSearchMetaheuristic.options;
+
+/** Metaheuristics that stop at the first local optimum; the others need a time limit. */
+export const SELF_STOPPING_METAHEURISTICS: readonly string[] = [
+  "AUTOMATIC",
+  "GREEDY_DESCENT",
+];
 
 export const DISTANCE_METRICS = [
   { value: "euclidean", label: "Euclidean (coord)" },

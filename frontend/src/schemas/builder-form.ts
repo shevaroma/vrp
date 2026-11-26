@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { zDistanceMetric, zFirstSolutionStrategy } from "@/api/schemas";
+import {
+  zDistanceMetric,
+  zFirstSolutionStrategy,
+  zLocalSearchMetaheuristic,
+} from "@/api/schemas";
+import { SELF_STOPPING_METAHEURISTICS } from "@/lib/builder-constants";
 
 // Number inputs report an empty or unparsable field as NaN; say so plainly
 // instead of zod's "expected number, received NaN".
@@ -24,14 +29,27 @@ export const builderFormSchema = z.object({
     max_route_distance: numberOrNull,
     max_route_time: intOrNull,
   }),
-  solver_options: z.object({
-    first_solution_strategy: zFirstSolutionStrategy,
-    time_limit_seconds: intOrNull.refine(
-      (value) => value === null || value <= 3600,
-      "Search time can be at most 3600 seconds",
+  solver_options: z
+    .object({
+      first_solution_strategy: zFirstSolutionStrategy,
+      local_search_metaheuristic: zLocalSearchMetaheuristic,
+      time_limit_seconds: intOrNull.refine(
+        (value) => value === null || value <= 3600,
+        "Search time can be at most 3600 seconds",
+      ),
+      log_search: z.boolean(),
+    })
+    .refine(
+      (options) =>
+        options.time_limit_seconds !== 0 ||
+        SELF_STOPPING_METAHEURISTICS.includes(
+          options.local_search_metaheuristic,
+        ),
+      {
+        error: "This metaheuristic never stops on its own; set a search time",
+        path: ["time_limit_seconds"],
+      },
     ),
-    log_search: z.boolean(),
-  }),
   allow_partial_solution: z.boolean(),
   objective_distance_weight: z.number().min(0),
   objective_fixed_costs_weight: z.number().min(0),

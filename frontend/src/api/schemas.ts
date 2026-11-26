@@ -3,6 +3,7 @@
 import {
   zDistanceMetric,
   zFirstSolutionStrategy,
+  zLocalSearchMetaheuristic,
   zLocation,
   zObjectiveName,
   zPenaltyNode,
@@ -18,6 +19,7 @@ import type { z } from "zod";
 export {
   zDistanceMetric,
   zFirstSolutionStrategy,
+  zLocalSearchMetaheuristic,
   zLocation,
   zObjectiveName,
   zPenaltyNode,

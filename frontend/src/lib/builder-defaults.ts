@@ -26,6 +26,7 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
   },
   solver_options: {
     first_solution_strategy: "PATH_CHEAPEST_ARC",
+    local_search_metaheuristic: "AUTOMATIC",
     time_limit_seconds: 10,
     log_search: false,
   },

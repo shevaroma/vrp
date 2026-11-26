@@ -55,6 +55,22 @@ class FirstSolutionStrategy(StrEnum):
     FIRST_UNBOUND_MIN_VALUE = "FIRST_UNBOUND_MIN_VALUE"
 
 
+class LocalSearchMetaheuristic(StrEnum):
+    AUTOMATIC = "AUTOMATIC"
+    GREEDY_DESCENT = "GREEDY_DESCENT"
+    GUIDED_LOCAL_SEARCH = "GUIDED_LOCAL_SEARCH"
+    SIMULATED_ANNEALING = "SIMULATED_ANNEALING"
+    TABU_SEARCH = "TABU_SEARCH"
+    GENERIC_TABU_SEARCH = "GENERIC_TABU_SEARCH"
+
+
+# Greedy descent stops at the first local optimum; the others search until the time limit.
+_SELF_STOPPING_METAHEURISTICS = {
+    LocalSearchMetaheuristic.AUTOMATIC,
+    LocalSearchMetaheuristic.GREEDY_DESCENT,
+}
+
+
 MAX_LOCATIONS = 10_000
 MAX_VEHICLES = 1_000
 MAX_TIME_LIMIT_SECONDS = 3_600
@@ -157,14 +173,33 @@ class ResourceConstraint(_Model):
 
 class SolverOptions(_Model):
     first_solution_strategy: FirstSolutionStrategy = FirstSolutionStrategy.PATH_CHEAPEST_ARC
+    local_search_metaheuristic: LocalSearchMetaheuristic = Field(
+        default=LocalSearchMetaheuristic.AUTOMATIC,
+        description=(
+            "AUTOMATIC/GREEDY_DESCENT stop at the first local optimum; the others keep "
+            "improving the solution until time_limit_seconds, which they require."
+        ),
+    )
     time_limit_seconds: int = Field(
         default=10, ge=0, le=MAX_TIME_LIMIT_SECONDS, description="0 = no time limit"
     )
     log_search: bool = False
 
-    @field_validator("first_solution_strategy", mode="before")
-    def normalize_strategy(cls, value: Any) -> Any:
+    @field_validator("first_solution_strategy", "local_search_metaheuristic", mode="before")
+    def normalize_enum(cls, value: Any) -> Any:
         return value.strip().upper() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def metaheuristic_needs_time_limit(self) -> Self:
+        if (
+            self.local_search_metaheuristic not in _SELF_STOPPING_METAHEURISTICS
+            and self.time_limit_seconds == 0
+        ):
+            raise ValueError(
+                f"local_search_metaheuristic {self.local_search_metaheuristic.value} never "
+                "stops on its own; set time_limit_seconds above 0"
+            )
+        return self
 
 
 class Vehicle(_Model):

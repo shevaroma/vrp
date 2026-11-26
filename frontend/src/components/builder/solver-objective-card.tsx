@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { STRATEGIES } from "@/lib/builder-constants";
+import { METAHEURISTICS, STRATEGIES } from "@/lib/builder-constants";
 
 import type { BuilderFormValues } from "@/types/builder-models";
 
@@ -130,6 +130,50 @@ export function SolverObjectiveCard({
               control={form.control}
               name="solver_options.first_solution_strategy"
             />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="metaheuristic">
+              Local search{" "}
+              <a
+                className="text-violet-800 underline"
+                href="https://developers.google.com/optimization/routing/routing_options#local_search_options"
+                target="_blank"
+              >
+                metaheuristic
+              </a>
+            </Label>
+            <Controller
+              control={form.control}
+              name="solver_options.local_search_metaheuristic"
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={(value) => {
+                    // See the strategy select: ignore the "" a form reset reports.
+                    if (value) {
+                      field.onChange(value);
+                      // The search-time error depends on this choice.
+                      void form.trigger("solver_options.time_limit_seconds");
+                    }
+                  }}
+                >
+                  <SelectTrigger id="metaheuristic">
+                    <SelectValue placeholder="Pick metaheuristic" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {METAHEURISTICS.map((metaheuristic) => (
+                      <SelectItem key={metaheuristic} value={metaheuristic}>
+                        {metaheuristic}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            <p className="text-xs text-zinc-500">
+              AUTOMATIC and GREEDY_DESCENT stop at the first local optimum; the
+              others keep improving routes until the search time runs out.
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="time_limit">Search time (seconds)</Label>
