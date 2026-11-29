@@ -28,7 +28,7 @@ const SECTIONS = [
   {
     key: "pickupsDeliveries",
     title: "Pickup & delivery pairs",
-    example: DATA_PLACEHOLDERS.pickups,
+    example: DATA_PLACEHOLDERS.pickupsDeliveries,
   },
   {
     key: "penalties",

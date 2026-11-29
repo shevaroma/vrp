@@ -281,7 +281,7 @@ describe("DATA_PLACEHOLDERS", () => {
       [DATA_PLACEHOLDERS.locations, zLocation.array()],
       [DATA_PLACEHOLDERS.vehicles, zVehicle.array()],
       [DATA_PLACEHOLDERS.distanceMatrix, zDistanceMatrix],
-      [DATA_PLACEHOLDERS.pickups, zPickupDeliveryPair.array()],
+      [DATA_PLACEHOLDERS.pickupsDeliveries, zPickupDeliveryPair.array()],
       [DATA_PLACEHOLDERS.penalties, zPenaltyNode.array()],
       [DATA_PLACEHOLDERS.resources, zResourceConstraint],
       [DATA_PLACEHOLDERS.timeMatrix, zTimeMatrix],

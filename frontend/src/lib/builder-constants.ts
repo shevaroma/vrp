@@ -64,7 +64,7 @@ export const DATA_PLACEHOLDERS = {
   [5, 0, 6],
   [7, 6, 0]
 ]`,
-  pickups: `[
+  pickupsDeliveries: `[
   { "pickup": 1, "delivery": 3 }
 ]`,
   penalties: `[
