@@ -175,6 +175,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9007199254740991.0,
                 "minimum": 0.0
               },
               {
@@ -271,7 +272,9 @@
           "x": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "number",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -282,7 +285,9 @@
           "y": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "number",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
               },
               {
                 "type": "null"
@@ -294,6 +299,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9007199254740991.0,
                 "minimum": 0.0
               },
               {
@@ -307,6 +313,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9007199254740991.0,
                 "minimum": 0.0
               },
               {
@@ -322,10 +329,12 @@
                 "prefixItems": [
                   {
                     "type": "integer",
+                    "maximum": 9007199254740991.0,
                     "minimum": 0.0
                   },
                   {
                     "type": "integer",
+                    "maximum": 9007199254740991.0,
                     "minimum": 0.0
                   }
                 ],
@@ -385,6 +394,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9007199254740991.0,
                 "minimum": 0.0
               },
               {
@@ -398,6 +408,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9007199254740991.0,
                 "minimum": 0.0
               },
               {
@@ -422,6 +433,7 @@
               {
                 "additionalProperties": {
                   "type": "number",
+                  "maximum": 9007199254740991.0,
                   "minimum": 0.0
                 },
                 "propertyNames": {
@@ -462,6 +474,7 @@
           },
           "penalty": {
             "type": "integer",
+            "maximum": 9007199254740991.0,
             "exclusiveMinimum": 0.0,
             "title": "Penalty"
           }
@@ -499,7 +512,9 @@
         "properties": {
           "usage": {
             "items": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 9007199254740991.0,
+              "minimum": -9007199254740991.0
             },
             "type": "array",
             "minItems": 1,
@@ -507,7 +522,9 @@
           },
           "capacities": {
             "items": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 9007199254740991.0,
+              "minimum": 0.0
             },
             "type": "array",
             "minItems": 1,
@@ -644,6 +661,7 @@
                 "items": {
                   "items": {
                     "type": "integer",
+                    "maximum": 9007199254740991.0,
                     "minimum": 0.0
                   },
                   "type": "array"
@@ -658,6 +676,7 @@
           },
           "distance_scale": {
             "type": "number",
+            "maximum": 9007199254740991.0,
             "exclusiveMinimum": 0.0,
             "title": "Distance Scale",
             "description": "Multiplier applied to euclidean/haversine distances before rounding to integers; travel times do not change.",
@@ -682,6 +701,7 @@
                 "items": {
                   "items": {
                     "type": "integer",
+                    "maximum": 9007199254740991.0,
                     "minimum": 0.0
                   },
                   "type": "array"
@@ -897,6 +917,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9007199254740991.0,
                 "minimum": 0.0
               },
               {
@@ -933,6 +954,7 @@
             "anyOf": [
               {
                 "type": "number",
+                "maximum": 9007199254740991.0,
                 "minimum": 0.0
               },
               {
@@ -959,6 +981,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 9007199254740991.0,
                 "minimum": 0.0
               },
               {

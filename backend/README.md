@@ -108,7 +108,7 @@ Generates the same script and runs it in a separate Python process (`python -I s
 - **Crash** – a non-zero exit or output that isn't a valid result: `500` with the same shape; the process's stderr is logged under the operation id.
 - **Validation failure** – `422`, as for `/model/generate`.
 
-Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. `solver_options.first_solution_strategy` accepts the OR-Tools strategies that work without extra setup (see `FirstSolutionStrategy` in `app/models.py`; `EVALUATOR_STRATEGY` and `SWEEP` are rejected). `solver_options.local_search_metaheuristic` defaults to `AUTOMATIC`, which stops at the first local optimum; `GUIDED_LOCAL_SEARCH`, `SIMULATED_ANNEALING`, `TABU_SEARCH` and `GENERIC_TABU_SEARCH` keep improving the routes until `time_limit_seconds`, so they need a limit above 0.
+Limits: up to 10,000 locations, 1,000 vehicles and a 3,600 s solver time limit. Coordinates, quantities, costs and weights go up to 2^53 - 1, and distances, times, demands and vehicle costs may not add up past 2^62 (the solver uses 64-bit integers). `solver_options.first_solution_strategy` accepts the OR-Tools strategies that work without extra setup (see `FirstSolutionStrategy` in `app/models.py`; `EVALUATOR_STRATEGY` and `SWEEP` are rejected). `solver_options.local_search_metaheuristic` defaults to `AUTOMATIC`, which stops at the first local optimum; `GUIDED_LOCAL_SEARCH`, `SIMULATED_ANNEALING`, `TABU_SEARCH` and `GENERIC_TABU_SEARCH` keep improving the routes until `time_limit_seconds`, so they need a limit above 0.
 
 ## Configuration Schema Overview
 

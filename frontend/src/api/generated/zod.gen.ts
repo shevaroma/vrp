@@ -9,7 +9,7 @@ export const zConstraints = z.strictObject({
     capacity: z.boolean().optional().default(false),
     time_windows: z.boolean().optional().default(false),
     max_route_distance: z.number().gte(0).nullish(),
-    max_route_time: z.int().gte(0).nullish()
+    max_route_time: z.int().gte(0).lte(9007199254740991).nullish()
 });
 
 /**
@@ -74,16 +74,16 @@ export const zLocalSearchMetaheuristic = z.enum([
  */
 export const zLocation = z.strictObject({
     id: z.int(),
-    x: z.number().nullish(),
-    y: z.number().nullish(),
-    demand: z.int().gte(0).nullish().default(0),
-    service_time: z.int().gte(0).nullish().default(0),
-    time_window: z.tuple([z.int().gte(0), z.int().gte(0)]).nullish(),
+    x: z.number().gte(-9007199254740991).lte(9007199254740991).nullish(),
+    y: z.number().gte(-9007199254740991).lte(9007199254740991).nullish(),
+    demand: z.int().gte(0).lte(9007199254740991).nullish().default(0),
+    service_time: z.int().gte(0).lte(9007199254740991).nullish().default(0),
+    time_window: z.tuple([z.int().gte(0).lte(9007199254740991), z.int().gte(0).lte(9007199254740991)]).nullish(),
     skills: z.array(z.string()).nullish(),
     allowed_vehicle_ids: z.array(z.int()).nullish(),
     loading_slots: z.int().gt(0).nullish(),
-    loading_time: z.int().gte(0).nullish(),
-    unloading_time: z.int().gte(0).nullish()
+    loading_time: z.int().gte(0).lte(9007199254740991).nullish(),
+    unloading_time: z.int().gte(0).lte(9007199254740991).nullish()
 });
 
 /**
@@ -103,7 +103,7 @@ export const zObjectiveName = z.enum([
  * Objective
  */
 export const zObjective = z.strictObject({
-    weights: z.record(z.string(), z.number().gte(0)).nullish()
+    weights: z.record(z.string(), z.number().gte(0).lte(9007199254740991)).nullish()
 });
 
 /**
@@ -111,7 +111,7 @@ export const zObjective = z.strictObject({
  */
 export const zPenaltyNode = z.strictObject({
     node: z.int().gte(0),
-    penalty: z.int().gt(0)
+    penalty: z.int().gt(0).lte(9007199254740991)
 });
 
 /**
@@ -126,8 +126,8 @@ export const zPickupDeliveryPair = z.strictObject({
  * ResourceConstraint
  */
 export const zResourceConstraint = z.strictObject({
-    usage: z.array(z.int()).min(1),
-    capacities: z.array(z.int()).min(1),
+    usage: z.array(z.int().gte(-9007199254740991).lte(9007199254740991)).min(1),
+    capacities: z.array(z.int().gte(0).lte(9007199254740991)).min(1),
     name: z.string().nullish().default('Resource')
 });
 
@@ -186,12 +186,12 @@ export const zSolverOptions = z.strictObject({
  */
 export const zVehicle = z.strictObject({
     id: z.int(),
-    capacity: z.int().gte(0).nullish(),
+    capacity: z.int().gte(0).lte(9007199254740991).nullish(),
     start_index: z.int().gte(0).nullish(),
     end_index: z.int().gte(0).nullish(),
-    fixed_cost: z.number().gte(0).nullish().default(0),
+    fixed_cost: z.number().gte(0).lte(9007199254740991).nullish().default(0),
     max_route_distance: z.number().gte(0).nullish(),
-    max_route_time: z.int().gte(0).nullish(),
+    max_route_time: z.int().gte(0).lte(9007199254740991).nullish(),
     skills: z.array(z.string()).nullish(),
     speed: z.number().gt(0).nullish()
 });
@@ -206,10 +206,10 @@ export const zRoutingConfig = z.strictObject({
     depot_index: z.int().gte(0).optional().default(0),
     vehicles: z.array(zVehicle).min(1).max(1000),
     distance_metric: zDistanceMetric.optional().default('euclidean'),
-    distance_matrix: z.array(z.array(z.int().gte(0))).nullish(),
-    distance_scale: z.number().gt(0).optional().default(1),
+    distance_matrix: z.array(z.array(z.int().gte(0).lte(9007199254740991))).nullish(),
+    distance_scale: z.number().gt(0).lte(9007199254740991).optional().default(1),
     speed: z.number().gt(0).nullish(),
-    time_matrix: z.array(z.array(z.int().gte(0))).nullish(),
+    time_matrix: z.array(z.array(z.int().gte(0).lte(9007199254740991))).nullish(),
     constraints: zConstraints.optional().default({ capacity: false, time_windows: false }),
     objective: zObjective.optional().default({ weights: { distance: 1 } }),
     solver_options: zSolverOptions.optional().default({

@@ -20,6 +20,8 @@ if len(resource_capacities) != num_vehicles:
     raise ValueError(
         f"Resource capacities length {len(resource_capacities)} does not match vehicles {num_vehicles}"
     )
+if min(resource_capacities) < 0:
+    raise ValueError("Resource capacities cannot be negative.")
 
 resource_index = routing.RegisterUnaryTransitVector(resource_usage)
 routing.AddDimensionWithVehicleCapacity(

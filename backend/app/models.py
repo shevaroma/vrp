@@ -72,6 +72,11 @@ _SELF_STOPPING_METAHEURISTICS = {
 MAX_LOCATIONS = 10_000
 MAX_VEHICLES = 1_000
 MAX_TIME_LIMIT_SECONDS = 3_600
+MAX_NUMBER = 2**53 - 1  # the largest integer every JSON client represents exactly
+MAX_TOTAL = 2**62  # keeps sums within the solver's int64
+
+Quantity = Annotated[int, Field(ge=0, le=MAX_NUMBER)]
+Coordinate = Annotated[float, Field(ge=-MAX_NUMBER, le=MAX_NUMBER)]
 
 
 class _Model(BaseModel):
@@ -82,7 +87,7 @@ class Constraints(_Model):
     capacity: bool = False
     time_windows: bool = False
     max_route_distance: float | None = Field(default=None, ge=0, description="0 or null = no limit")
-    max_route_time: NonNegativeInt | None = Field(default=None, description="0 or null = no limit")
+    max_route_time: Quantity | None = Field(default=None, description="0 or null = no limit")
 
 
 class DistanceMetric(StrEnum):
@@ -104,11 +109,11 @@ def haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
 
 class Location(_Model):
     id: int
-    x: float | None = None
-    y: float | None = None
-    demand: NonNegativeInt | None = 0
-    service_time: NonNegativeInt | None = 0
-    time_window: tuple[NonNegativeInt, NonNegativeInt] | None = None
+    x: Coordinate | None = None
+    y: Coordinate | None = None
+    demand: Quantity | None = 0
+    service_time: Quantity | None = 0
+    time_window: tuple[Quantity, Quantity] | None = None
     skills: list[str] | None = None
     allowed_vehicle_ids: list[int] | None = Field(
         default=None, description="Vehicle `id` values allowed to serve this location."
@@ -117,11 +122,11 @@ class Location(_Model):
         default=None,
         description="Max vehicles loading/unloading at this depot at the same time.",
     )
-    loading_time: NonNegativeInt | None = Field(
+    loading_time: Quantity | None = Field(
         default=None,
         description="Loading time at the start of each route departing this depot.",
     )
-    unloading_time: NonNegativeInt | None = Field(
+    unloading_time: Quantity | None = Field(
         default=None,
         description="Unloading time at the end of each route returning to this depot.",
     )
@@ -134,7 +139,7 @@ class Location(_Model):
 
 
 class Objective(_Model):
-    weights: dict[ObjectiveName, Annotated[float, Field(ge=0)]] | None = Field(
+    weights: dict[ObjectiveName, Annotated[float, Field(ge=0, le=MAX_NUMBER)]] | None = Field(
         default_factory=lambda: {ObjectiveName.DISTANCE: 1.0}
     )
 
@@ -148,7 +153,7 @@ class Objective(_Model):
 
 class PenaltyNode(_Model):
     node: NonNegativeInt
-    penalty: PositiveInt
+    penalty: PositiveInt = Field(le=MAX_NUMBER)
 
 
 class PickupDeliveryPair(_Model):
@@ -157,8 +162,8 @@ class PickupDeliveryPair(_Model):
 
 
 class ResourceConstraint(_Model):
-    usage: list[int] = Field(min_length=1)
-    capacities: list[int] = Field(min_length=1)
+    usage: list[Annotated[int, Field(ge=-MAX_NUMBER, le=MAX_NUMBER)]] = Field(min_length=1)
+    capacities: list[Quantity] = Field(min_length=1)
     name: str | None = "Resource"
 
     @field_validator("name")
@@ -201,12 +206,12 @@ class SolverOptions(_Model):
 
 class Vehicle(_Model):
     id: int
-    capacity: NonNegativeInt | None = None
+    capacity: Quantity | None = None
     start_index: NonNegativeInt | None = None
     end_index: NonNegativeInt | None = None
-    fixed_cost: float | None = Field(default=0.0, ge=0)
+    fixed_cost: float | None = Field(default=0.0, ge=0, le=MAX_NUMBER)
     max_route_distance: float | None = Field(default=None, ge=0, description="0 or null = no limit")
-    max_route_time: NonNegativeInt | None = Field(default=None, description="0 or null = no limit")
+    max_route_time: Quantity | None = Field(default=None, description="0 or null = no limit")
     skills: list[str] | None = None
     speed: PositiveFloat | None = Field(
         default=None, description="Distance units per time unit; overrides the global speed."
@@ -224,17 +229,18 @@ class RoutingConfig(_Model):
     vehicles: list[Vehicle] = Field(min_length=1, max_length=MAX_VEHICLES)
 
     distance_metric: DistanceMetric = DistanceMetric.EUCLIDEAN
-    distance_matrix: list[list[NonNegativeInt]] | None = None
+    distance_matrix: list[list[Quantity]] | None = None
     distance_scale: float = Field(
         default=1.0,
         gt=0,
+        le=MAX_NUMBER,
         description="Multiplier applied to euclidean/haversine distances before rounding to integers; travel times do not change.",
     )
     speed: PositiveFloat | None = Field(
         default=None,
         description="Unscaled distance units per time unit, so travel time = distance / speed (default 1).",
     )
-    time_matrix: list[list[NonNegativeInt]] | None = Field(
+    time_matrix: list[list[Quantity]] | None = Field(
         default=None, description="Travel times between locations; replaces distance / speed."
     )
 
@@ -394,7 +400,49 @@ class RoutingConfig(_Model):
         if weights.get("resource_usage") and not self.resources:
             raise ValueError("resource_usage objective requires resources")
 
+        self._check_totals()
         return self
+
+    def _check_totals(self) -> None:
+        """Reject numbers that could add up past what the solver's 64-bit integers hold."""
+        scale = self.distance_scale
+        if self.distance_metric == DistanceMetric.MATRIX:
+            scale = 1.0
+            longest = float(max(map(max, self.distance_matrix or [[0]])))
+        elif self.distance_metric == DistanceMetric.HAVERSINE:
+            longest = math.pi * EARTH_RADIUS_M
+        else:
+            xs = [loc.x or 0.0 for loc in self.locations]
+            ys = [loc.y or 0.0 for loc in self.locations]
+            longest = math.hypot(max(xs) - min(xs), max(ys) - min(ys))
+        if self.time_matrix is not None:
+            slowest = float(max(map(max, self.time_matrix)))
+        else:
+            slowest = longest / min(v.speed or self.speed or 1.0 for v in self.vehicles)
+
+        weights = self.objective.weights or {}
+        arcs = len(self.locations) + len(self.vehicles)
+        totals = {
+            "distances": longest * scale * max(1.0, weights.get("distance", 1.0)) * arcs,
+            "times": slowest * arcs
+            + max((loc.time_window[1] for loc in self.locations if loc.time_window), default=0)
+            + sum(
+                (loc.service_time or 0) + (loc.loading_time or 0) + (loc.unloading_time or 0)
+                for loc in self.locations
+            ),
+            "demands": sum(loc.demand or 0 for loc in self.locations),
+            "vehicle costs": sum(
+                weights.get("vehicles_used", 0.0)
+                + weights.get("fixed_costs", 0.0) * (v.fixed_cost or 0.0)
+                for v in self.vehicles
+            ),
+        }
+        for label, total in totals.items():
+            if total > MAX_TOTAL:
+                raise ValueError(
+                    f"{label} could add up to {total:.2g}, more than the solver can handle; "
+                    "use smaller numbers"
+                )
 
     def _check_distance_precision(self) -> None:
         """Reject points whose scaled distance rounds to 0; grid buckets avoid comparing all pairs."""

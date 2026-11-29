@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from app.models import MAX_NUMBER
+
 from .conftest import generate, line_locations, route_of, solve
 
 if TYPE_CHECKING:
@@ -317,6 +319,36 @@ def test_resource_usage_objective_runs() -> None:
 
     assert result["status"] == "success"
     assert result["objective"] == 40 + 5
+
+
+def test_negative_resource_capacity_in_raw_config_is_an_error() -> None:
+    cfg = {
+        "locations": line_locations([0, 10]),
+        "vehicles": [{"id": 1}],
+        "resources": {"usage": [0, 1], "capacities": [5]},
+    }
+    raw = {**cfg, "resources": {"usage": [0, 1], "capacities": [-5]}}
+    result = solve(cfg, raw_cfg=raw)
+
+    assert result["status"] == "error"
+    assert "cannot be negative" in result["message"]
+
+
+def test_largest_allowed_limits_still_solve(line5: list[dict[str, Any]]) -> None:
+    for loc in line5:
+        loc["time_window"] = [0, MAX_NUMBER]
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "capacity": MAX_NUMBER, "max_route_time": MAX_NUMBER}],
+        "constraints": {"capacity": True, "time_windows": True, "max_route_distance": 1e300},
+        "resources": {"usage": [0, 1, 1, 1, 1], "capacities": [MAX_NUMBER]},
+        "penalties": [{"node": 1, "penalty": MAX_NUMBER}],
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert served(result) == [1, 2, 3, 4]
+    assert result["total_distance"] == 80
 
 
 # --- optional visits ------------------------------------------------------

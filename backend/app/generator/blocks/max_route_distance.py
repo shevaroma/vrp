@@ -16,7 +16,8 @@ for vehicle_id, vehicle in enumerate(vehicles):
     raw_limit = vehicle.get("max_route_distance")
     limit = global_route_distance if raw_limit is None else raw_limit
     if limit is not None and float(limit) > 0:
+        # No route is longer than the horizon, so a limit past it changes nothing.
         distance_dimension.SetSpanUpperBoundForVehicle(
-            round(float(limit) * distance_scale), vehicle_id
+            round(min(float(limit) * distance_scale, distance_horizon)), vehicle_id
         )
 """

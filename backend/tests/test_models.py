@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from app.models import RoutingConfig
+from app.models import MAX_NUMBER, RoutingConfig
 
 from .conftest import line_locations
 
@@ -259,6 +259,87 @@ def test_haversine_precision_check_uses_meters() -> None:
     # whole-meter distances between real addresses pass as is
     city = [{"id": 0, "x": 30.5234, "y": 50.4501}, {"id": 1, "x": 30.5241, "y": 50.4510}]
     RoutingConfig.model_validate(base_cfg(locations=city, distance_metric="haversine"))
+
+
+def test_negative_resource_capacity_is_rejected() -> None:
+    resources = {"usage": [0, 1, 1, 1], "capacities": [-5]}
+    assert_invalid(base_cfg(resources=resources), "greater than or equal to 0")
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"constraints": {"max_route_time": MAX_NUMBER + 1}},
+        {"distance_scale": 1e300},
+        {"distance_metric": "matrix", "distance_matrix": [[MAX_NUMBER + 1] * 4] * 4},
+        {"objective": {"weights": {"vehicles_used": 1e30}}},
+        {"penalties": [{"node": 1, "penalty": MAX_NUMBER + 1}]},
+        {"resources": {"usage": [0, 1, 1, 1], "capacities": [MAX_NUMBER + 1]}},
+        {"resources": {"usage": [0, 1, 1, MAX_NUMBER + 1], "capacities": [5]}},
+        {"time_matrix": [[MAX_NUMBER + 1] * 4] * 4},
+        {"vehicles": [{"id": 1, "capacity": MAX_NUMBER + 1}]},
+        {"vehicles": [{"id": 1, "fixed_cost": 1e30}]},
+        {"vehicles": [{"id": 1, "max_route_time": MAX_NUMBER + 1}]},
+    ],
+)
+def test_too_large_numbers_are_rejected(overrides: dict[str, Any]) -> None:
+    assert_invalid(base_cfg(**overrides), "less than or equal to")
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("x", 1e308),
+        ("y", -1e308),
+        ("demand", 10**20),
+        ("service_time", MAX_NUMBER + 1),
+        ("time_window", [0, MAX_NUMBER + 1]),
+        ("loading_time", MAX_NUMBER + 1),
+        ("unloading_time", MAX_NUMBER + 1),
+    ],
+)
+def test_too_large_location_numbers_are_rejected(field: str, value: object) -> None:
+    cfg = base_cfg()
+    cfg["locations"][0][field] = value
+    assert_invalid(cfg, "(less|greater) than or equal to")
+
+
+@pytest.mark.parametrize(
+    ("label", "overrides"),
+    [
+        ("distances", {"distance_scale": 1e15, "objective": {"weights": {"distance": 1000}}}),
+        (
+            "distances",
+            {
+                "distance_metric": "matrix",
+                "distance_matrix": [[MAX_NUMBER] * 4] * 4,
+                "objective": {"weights": {"distance": 1000}},
+            },
+        ),
+        ("distances", {"distance_metric": "haversine", "distance_scale": 1e15}),
+        ("times", {"speed": 1e-300}),
+        ("times", {"vehicles": [{"id": 1}, {"id": 2, "speed": 1e-300}]}),
+        (
+            "times",
+            {
+                "time_matrix": [[MAX_NUMBER] * 4] * 4,
+                "vehicles": [{"id": i} for i in range(600)],
+            },
+        ),
+        ("demands", {"locations": line_locations(list(range(0, 6000, 10)), demand=MAX_NUMBER)}),
+        (
+            "vehicle costs",
+            {
+                "vehicles": [{"id": 1, "fixed_cost": 1e15}],
+                "objective": {"weights": {"distance": 1, "fixed_costs": 1e6}},
+            },
+        ),
+    ],
+)
+def test_numbers_that_overflow_the_solver_are_rejected(
+    label: str, overrides: dict[str, Any]
+) -> None:
+    assert_invalid(base_cfg(**overrides), f"{label} could add up to")
 
 
 @pytest.mark.parametrize("bad", [float("inf"), float("-inf"), float("nan")])
