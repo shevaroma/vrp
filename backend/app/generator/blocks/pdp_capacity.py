@@ -8,6 +8,7 @@ def generate_pdp_capacity_block(cfg: RoutingConfig) -> str:
     return """
 # Pickup & delivery load: the pickup adds the pair's demand, the delivery removes it
 pdp_demands = [0] * len(locations)
+paired_nodes: set[int] = set()
 for pd in data.get("pickups_deliveries") or []:
     pickup = _node(pd.get("pickup"), "pickup")
     delivery = _node(pd.get("delivery"), "delivery")
@@ -17,6 +18,13 @@ for pd in data.get("pickups_deliveries") or []:
     )
     pdp_demands[pickup] = load
     pdp_demands[delivery] = -load
+    paired_nodes.update((pickup, delivery))
+
+for node, loc in enumerate(locations):
+    if node in paired_nodes or node in depot_nodes:
+        continue
+    if _coerce_int(loc.get("demand"), default=0) > 0:
+        raise ValueError(f"Location {node} has demand but is not in a pickup/delivery pair.")
 
 load_callback_index = routing.RegisterUnaryTransitVector(pdp_demands)
 

@@ -417,6 +417,20 @@ def test_pdp_capacity_tracks_onboard_load(line5: list[dict[str, Any]]) -> None:
         assert 0 <= onboard <= 5
 
 
+def test_unpaired_demand_in_raw_config_is_an_error(line5: list[dict[str, Any]]) -> None:
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1, "capacity": 5}],
+        "constraints": {"capacity": True},
+        "pickups_deliveries": [{"pickup": 1, "delivery": 3}, {"pickup": 2, "delivery": 4}],
+    }
+    raw = {**cfg, "pickups_deliveries": cfg["pickups_deliveries"][:1]}
+    result = solve(cfg, raw_cfg=raw)
+
+    assert result["status"] == "error"
+    assert "Location 2 has demand" in result["message"]
+
+
 # --- skills ---------------------------------------------------------------
 
 

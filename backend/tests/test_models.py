@@ -115,6 +115,18 @@ def test_node_in_two_pairs_is_rejected() -> None:
     assert_invalid(base_cfg(pickups_deliveries=pairs), "more than one")
 
 
+def test_unpaired_demand_is_rejected_when_capacity_counts_pair_loads() -> None:
+    pairs = [{"pickup": 1, "delivery": 2}]  # leaves location 3 with demand 1
+    cfg = base_cfg(pickups_deliveries=pairs, constraints={"capacity": True})
+    assert_invalid(cfg, "location 3 has demand but is not in a pickup/delivery pair")
+
+    RoutingConfig.model_validate(base_cfg(pickups_deliveries=pairs))  # capacity is off
+    RoutingConfig.model_validate(base_cfg(constraints={"capacity": True}))  # no pairs
+    cfg["locations"][3]["demand"] = 0
+    cfg["locations"][0]["demand"] = 1  # a depot's demand is never picked up
+    RoutingConfig.model_validate(cfg)
+
+
 def test_loading_metadata_on_customer_is_rejected() -> None:
     cfg = base_cfg()
     cfg["locations"][2]["loading_slots"] = 2

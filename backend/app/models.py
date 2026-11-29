@@ -359,6 +359,13 @@ class RoutingConfig(_Model):
                     paired,
                     f"node {node} appears in more than one pickup/delivery pair",
                 )
+        if paired and self.constraints.capacity:
+            for idx, loc in enumerate(self.locations):
+                if loc.demand and idx not in paired and idx not in depot_nodes:
+                    raise ValueError(
+                        f"location {idx} has demand but is not in a pickup/delivery pair; "
+                        "capacity counts pair loads only when pickups_deliveries is set"
+                    )
 
         penalized: set[int] = set()
         for entry in self.penalties or []:
