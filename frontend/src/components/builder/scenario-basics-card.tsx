@@ -107,8 +107,8 @@ export function ScenarioBasicsCard({
             />
             <p className="text-xs text-muted-foreground">
               Euclidean and Haversine distances are multiplied by this before
-              rounding. Use Haversine for lon/lat coordinates, or raise this for
-              small coordinate steps.
+              rounding; travel times stay the same. Use Haversine for lon/lat
+              coordinates, or raise this for small coordinate steps.
             </p>
             <FieldError control={form.control} name="distance_scale" />
           </div>

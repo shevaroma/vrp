@@ -228,11 +228,11 @@ class RoutingConfig(_Model):
     distance_scale: float = Field(
         default=1.0,
         gt=0,
-        description="Multiplier applied to euclidean/haversine distances before rounding to integers.",
+        description="Multiplier applied to euclidean/haversine distances before rounding to integers; travel times do not change.",
     )
     speed: PositiveFloat | None = Field(
         default=None,
-        description="Distance units per time unit, so travel time = distance / speed (default 1).",
+        description="Unscaled distance units per time unit, so travel time = distance / speed (default 1).",
     )
     time_matrix: list[list[NonNegativeInt]] | None = Field(
         default=None, description="Travel times between locations; replaces distance / speed."

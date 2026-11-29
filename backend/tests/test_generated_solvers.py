@@ -574,6 +574,20 @@ def test_speed_turns_distance_into_travel_time() -> None:
     assert result["routes"][0]["arrival_times"][1] == 5
 
 
+@pytest.mark.parametrize("scale", [0.1, 1, 1000])
+def test_distance_scale_does_not_change_travel_times(scale: float) -> None:
+    cfg = {
+        "locations": line_locations([0, 10]),
+        "vehicles": [{"id": 1}],
+        "distance_scale": scale,
+        "constraints": {"max_route_time": 20},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert result["routes"][0]["arrival_times"] == [0, 10, 20]
+
+
 def test_vehicle_speed_overrides_global_speed() -> None:
     locations = line_locations([0, 10, -10])
     locations[1]["allowed_vehicle_ids"] = [1]

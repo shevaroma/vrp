@@ -660,7 +660,7 @@
             "type": "number",
             "exclusiveMinimum": 0.0,
             "title": "Distance Scale",
-            "description": "Multiplier applied to euclidean/haversine distances before rounding to integers.",
+            "description": "Multiplier applied to euclidean/haversine distances before rounding to integers; travel times do not change.",
             "default": 1.0
           },
           "speed": {
@@ -674,7 +674,7 @@
               }
             ],
             "title": "Speed",
-            "description": "Distance units per time unit, so travel time = distance / speed (default 1)."
+            "description": "Unscaled distance units per time unit, so travel time = distance / speed (default 1)."
           },
           "time_matrix": {
             "anyOf": [

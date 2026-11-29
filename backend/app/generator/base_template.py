@@ -125,7 +125,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
             [round(measure(a, b) * distance_scale) for b in locations] for a in locations
         ]
 
-    # Travel time: the time matrix, else distance / speed (a vehicle's speed wins).
+    # Travel time: the time matrix, else unscaled distance / speed (a vehicle's speed wins).
     time_matrix = _square_matrix("time_matrix") if data.get("time_matrix") else None
     global_speed = float(data.get("speed") or 1.0)
     vehicle_speeds = [float(v.get("speed") or global_speed) for v in vehicles]
@@ -135,7 +135,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     def travel_time(from_node: int, to_node: int, speed: float) -> int:
         if time_matrix is not None:
             return time_matrix[from_node][to_node]
-        return round(dist_matrix[from_node][to_node] / speed)
+        return round(dist_matrix[from_node][to_node] / distance_scale / speed)
 
     # Depot loading happens before departure, unloading after the final arrival.
     service_times: list[int] = []
@@ -153,7 +153,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     max_travel = (
         max((max(row) for row in time_matrix), default=0)
         if time_matrix is not None
-        else math.ceil(max_arc / min(vehicle_speeds))
+        else math.ceil(max_arc / distance_scale / min(vehicle_speeds))
     )
     window_ends = [
         _coerce_int(loc["time_window"][1]) for loc in locations if loc.get("time_window")
