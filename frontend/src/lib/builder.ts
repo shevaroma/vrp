@@ -133,9 +133,7 @@ export const useBuilderStore = create<BuilderStore>((set) => ({
     set((state) => ({ editors: { ...state.editors, [key]: value } }));
   },
   resetEditors: () => {
-    const cloned = cloneEditorDefaults();
-    set({ editors: cloned });
-    return cloned;
+    set({ editors: cloneEditorDefaults() });
   },
   setSubmission: (submission) => {
     set({ submission });

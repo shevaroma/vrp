@@ -3,7 +3,6 @@ import { Slider } from "@/components/ui/slider";
 interface WeightSliderProps {
   label: string;
   value: number | undefined;
-  min?: number;
   max?: number;
   step?: number;
   description?: string;
@@ -14,7 +13,6 @@ interface WeightSliderProps {
 export function WeightSlider({
   label,
   value,
-  min = 0,
   max = 5,
   step = 0.1,
   description,
@@ -35,7 +33,7 @@ export function WeightSlider({
         </span>
       </div>
       <Slider
-        min={min}
+        min={0}
         max={max}
         step={step}
         value={[numericValue]}

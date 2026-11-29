@@ -1,5 +1,14 @@
 # macOS
 .DS_Store
 ._*
+**/.DS_Store
 
 .vscode/
+
+# caches
+backend/.pytest_cache/
+backend/.ruff_cache/
+backend/.coverage
+backend/.venv/
+frontend/.next/
+frontend/tsconfig.tsbuildinfo

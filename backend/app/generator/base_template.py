@@ -51,7 +51,7 @@ def create_data_model(cfg: dict[str, Any]) -> dict[str, Any]:
     data["penalties"] = cfg.get("penalties")
     data["resources"] = cfg.get("resources")
     data["objective"] = cfg.get("objective") or {}
-    data["allow_partial_solution"] = bool(cfg.get("allow_partial_solution", False))
+    data["allow_partial_solution"] = bool(cfg.get("allow_partial_solution"))
 
     return data
 
@@ -213,7 +213,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         return value
 
     def has_dimension(name: str) -> bool:
-        return name in list(routing.GetAllDimensionNames())
+        return name in routing.GetAllDimensionNames()
 
     def ensure_time_dimension() -> Any:
         if has_dimension("Time"):

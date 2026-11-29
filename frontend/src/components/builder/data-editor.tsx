@@ -11,7 +11,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 interface DataEditorProps {
   label?: string;
-  description?: string;
   value: string;
   onChange: (value: string) => void;
   rows?: number;
@@ -21,7 +20,6 @@ interface DataEditorProps {
 
 export function DataEditor({
   label,
-  description,
   value,
   onChange,
   rows = 11,
@@ -39,9 +37,6 @@ export function DataEditor({
         >
           {label}
         </Label>
-        {description ? (
-          <p className="text-xs text-zinc-500">{description}</p>
-        ) : null}
       </div>
       {structureExample ? (
         <Accordion type="single" collapsible>

@@ -308,9 +308,9 @@ describe("useBuilderStore", () => {
 
   it("resets editors to fresh defaults", () => {
     useBuilderStore.getState().setEditor("locations", LOCATIONS);
-    const reset = useBuilderStore.getState().resetEditors();
+    useBuilderStore.getState().resetEditors();
 
-    expect(reset).toEqual(cloneEditorDefaults());
+    expect(useBuilderStore.getState().editors).toEqual(cloneEditorDefaults());
     expect(useBuilderStore.getState().editors.locations).toBe("");
   });
 });

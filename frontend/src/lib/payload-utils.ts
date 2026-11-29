@@ -73,7 +73,7 @@ interface ObjectiveContext {
 
 export const buildObjective = (
   values: BuilderFormValues,
-  context: ObjectiveContext = { timeWindows: true, resources: true },
+  context: ObjectiveContext,
 ): Objective => {
   const candidates: [ObjectiveName, number, boolean][] = [
     ["distance", values.objective_distance_weight, true],

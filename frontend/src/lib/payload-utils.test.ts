@@ -15,6 +15,8 @@ const formValues = (
   overrides: Partial<BuilderFormValues> = {},
 ): BuilderFormValues => ({ ...cloneFormDefaults(), ...overrides });
 
+const ALL_APPLICABLE = { timeWindows: true, resources: true };
+
 const catchError = (fn: () => unknown): unknown => {
   try {
     fn();
@@ -26,18 +28,26 @@ const catchError = (fn: () => unknown): unknown => {
 
 describe("buildObjective", () => {
   it("minimizes distance by default", () => {
-    expect(buildObjective(formValues())).toEqual({ weights: { distance: 1 } });
+    expect(buildObjective(formValues(), ALL_APPLICABLE)).toEqual({
+      weights: { distance: 1 },
+    });
   });
 
   it("keeps distance when another weight is added", () => {
     expect(
-      buildObjective(formValues({ objective_vehicles_weight: 5 })).weights,
+      buildObjective(
+        formValues({ objective_vehicles_weight: 5 }),
+        ALL_APPLICABLE,
+      ).weights,
     ).toEqual({ distance: 1, vehicles_used: 5 });
   });
 
   it("falls back to distance when every weight is zero", () => {
     expect(
-      buildObjective(formValues({ objective_distance_weight: 0 })),
+      buildObjective(
+        formValues({ objective_distance_weight: 0 }),
+        ALL_APPLICABLE,
+      ),
     ).toEqual({ weights: { distance: 1 } });
   });
 
@@ -48,6 +58,7 @@ describe("buildObjective", () => {
         objective_vehicles_weight: 0,
         objective_fixed_costs_weight: 0.5,
       }),
+      ALL_APPLICABLE,
     );
     expect(objective.weights).toEqual({ distance: 2, fixed_costs: 0.5 });
   });
@@ -60,6 +71,7 @@ describe("buildObjective", () => {
         objective_resource_usage_weight: 3,
         objective_max_route_weight: 4,
       }),
+      ALL_APPLICABLE,
     );
     expect(objective.weights).toEqual({
       distance: 1,

@@ -24,7 +24,7 @@ select = [
     "BLE",      # flake8-blind-except
     "A",        # flake8-builtins
     "C90",      # McCabe complexity
-    "TCH",      # flake8-type-checking
+    "TC",       # flake8-type-checking
     "ISC",      # flake8-implicit-str-concat
     "PIE",      # flake8-pie
     "RUF",      # Ruff-specific rules

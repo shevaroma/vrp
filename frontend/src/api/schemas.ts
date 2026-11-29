@@ -5,7 +5,6 @@ import {
   zFirstSolutionStrategy,
   zLocalSearchMetaheuristic,
   zLocation,
-  zObjectiveName,
   zPenaltyNode,
   zPickupDeliveryPair,
   zResourceConstraint,
@@ -16,6 +15,7 @@ import {
 
 import type {
   zObjective,
+  zObjectiveName,
   zRoute,
   zSolveSuccess,
 } from "@/api/generated/zod.gen";
@@ -26,7 +26,6 @@ export {
   zFirstSolutionStrategy,
   zLocalSearchMetaheuristic,
   zLocation,
-  zObjectiveName,
   zPenaltyNode,
   zPickupDeliveryPair,
   zResourceConstraint,
