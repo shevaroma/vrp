@@ -29,7 +29,8 @@ export default function BuilderPage() {
   const setEditor = useBuilderStore((state) => state.setEditor);
   const [resetCount, setResetCount] = useState(0);
 
-  const initialValues = cloneFormDefaults();
+  // One object for the page's lifetime: useShareableUrl's effects depend on it.
+  const [initialValues] = useState(cloneFormDefaults);
 
   const form = useForm<BuilderFormValues>({
     resolver: zodResolver(builderFormSchema) as Resolver<BuilderFormValues>,
