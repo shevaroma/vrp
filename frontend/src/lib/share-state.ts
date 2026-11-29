@@ -3,6 +3,7 @@ import {
   zFirstSolutionStrategy,
   zLocalSearchMetaheuristic,
 } from "@/api/schemas";
+import { cloneEditorDefaults } from "@/lib/builder-defaults";
 
 import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 
@@ -49,15 +50,9 @@ const SHARED_FIELDS: {
   { path: "objective_max_route_weight", kind: "number" },
 ];
 
-const EDITOR_KEYS: (keyof BuilderEditors)[] = [
-  "locations",
-  "vehicles",
-  "distanceMatrix",
-  "pickupsDeliveries",
-  "penalties",
-  "resources",
-  "timeMatrix",
-];
+const EDITOR_KEYS = Object.keys(
+  cloneEditorDefaults(),
+) as (keyof BuilderEditors)[];
 
 type Tree = Record<string, unknown>;
 
