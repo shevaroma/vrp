@@ -53,13 +53,13 @@ export default function BuilderPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
       <header className="space-y-2">
-        <p className="text-xs uppercase tracking-[0.25em] text-zinc-500 dark:text-white">
+        <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">
           VRP Builder
         </p>
-        <h1 className="text-3xl font-semibold text-zinc-900 dark:text-white">
+        <h1 className="text-3xl font-semibold text-zinc-900">
           Configure, solve, and download your solver
         </h1>
-        <p className="max-w-3xl text-sm text-zinc-600 dark:text-white">
+        <p className="max-w-3xl text-sm text-zinc-600">
           Enter scenario details, enable desired constraints, and generate a
           ready-to-run OR-Tools script via FastAPI, or solve it on the server
           and see the routes.
