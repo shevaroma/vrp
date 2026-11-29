@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { DataEditor } from "@/components/builder/data-editor";
 import {
@@ -82,6 +82,8 @@ export function AdvancedConstraintsCard({
             }}
           >
             <DataEditor
+              label={title}
+              hideLabel
               value={editors[key]}
               onChange={(value) => {
                 onEditorChange(key, value);
@@ -112,14 +114,17 @@ function ConstraintToggleSection({
   onToggle,
   children,
 }: ConstraintToggleSectionProps) {
+  const id = useId();
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-medium">{title}</p>
+          <label htmlFor={id} className="block text-sm font-medium">
+            {title}
+          </label>
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
-        <Switch checked={enabled} onCheckedChange={onToggle} />
+        <Switch id={id} checked={enabled} onCheckedChange={onToggle} />
       </div>
       {enabled ? children : null}
     </section>

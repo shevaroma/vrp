@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 interface DataEditorProps {
-  label?: string;
+  label: string;
+  /** Keeps the label for screen readers only, when the title is already shown. */
+  hideLabel?: boolean;
   value: string;
   onChange: (value: string) => void;
   rows?: number;
@@ -20,6 +22,7 @@ interface DataEditorProps {
 
 export function DataEditor({
   label,
+  hideLabel = false,
   value,
   onChange,
   rows = 11,
@@ -30,14 +33,16 @@ export function DataEditor({
   const errorId = `${id}-error`;
   return (
     <div className="space-y-1">
-      <div className="flex flex-col gap-1">
-        <Label
-          htmlFor={id}
-          className="text-xs uppercase tracking-wide font-semibold"
-        >
-          {label}
-        </Label>
-      </div>
+      {hideLabel ? null : (
+        <div className="flex flex-col gap-1">
+          <Label
+            htmlFor={id}
+            className="text-xs uppercase tracking-wide font-semibold"
+          >
+            {label}
+          </Label>
+        </div>
+      )}
       {structureExample ? (
         <Accordion type="single" collapsible>
           <AccordionItem value="structure">
@@ -54,6 +59,7 @@ export function DataEditor({
       ) : null}
       <Textarea
         id={id}
+        aria-label={hideLabel ? label : undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         value={value}

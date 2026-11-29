@@ -49,6 +49,30 @@ describe("BuilderPage", () => {
     expect(screen.getByLabelText("Max route time")).toBeInTheDocument();
   });
 
+  it("names the weight sliders, advanced switches and their editors", async () => {
+    const { user } = setup();
+    for (const name of [
+      "Distance",
+      "Vehicles used",
+      "Fixed costs",
+      "Total route time",
+      "Late arrivals",
+      "Resource usage",
+      "Longest route",
+    ]) {
+      expect(screen.getByRole("slider", { name })).toBeInTheDocument();
+    }
+    for (const name of [
+      "Pickup & delivery pairs",
+      "Penalties",
+      "Resource constraint",
+      "Travel time matrix",
+    ]) {
+      await user.click(screen.getByRole("switch", { name }));
+      expect(screen.getByRole("textbox", { name })).toBeInTheDocument();
+    }
+  });
+
   it("shows and clears a field's validation message", async () => {
     const { user } = setup();
     const name = screen.getByLabelText("Scenario name");

@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import { Slider } from "@/components/ui/slider";
 
 interface WeightSliderProps {
@@ -19,6 +21,7 @@ export function WeightSlider({
   disabled = false,
   onChange,
 }: WeightSliderProps) {
+  const labelId = useId();
   const numericValue = value ?? 0;
 
   return (
@@ -27,12 +30,13 @@ export function WeightSlider({
       data-disabled={disabled}
     >
       <div className="flex items-center justify-between text-sm font-medium">
-        <span>{label}</span>
+        <span id={labelId}>{label}</span>
         <span className="font-mono text-xs text-muted-foreground">
           {numericValue.toFixed(step >= 1 ? 0 : 1)}
         </span>
       </div>
       <Slider
+        aria-labelledby={labelId}
         min={0}
         max={max}
         step={step}
