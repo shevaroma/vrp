@@ -14,7 +14,8 @@ Describe a vehicle routing problem (locations, vehicles, constraints, objectives
 ```bash
 # backend (Python 3.13) -> http://127.0.0.1:8000, API docs at /docs
 cd backend
-python -m venv .venv && source .venv/bin/activate
+python3.13 -m venv .venv   # or: uv venv --seed --python 3.13
+source .venv/bin/activate
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload
 ```

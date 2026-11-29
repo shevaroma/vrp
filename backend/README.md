@@ -39,7 +39,7 @@ Backend that validates a JSON VRP/PDP configuration and returns a fully generate
    ```bash
    git clone https://github.com/shevaroma/vrp.git
    cd vrp/backend
-   python -m venv .venv
+   python3.13 -m venv .venv   # or: uv venv --seed --python 3.13
    source .venv/bin/activate
    pip install --upgrade pip
    pip install -r requirements-dev.txt   # or requirements.txt for runtime only
