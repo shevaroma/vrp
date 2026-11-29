@@ -9,8 +9,9 @@ import time
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from ortools.constraint_solver import pywrapcp
 
-from app.models import MAX_NUMBER
+from app.models import MAX_NUMBER, RoutingConfig
 
 from .conftest import generate, line_locations, route_of, solve
 
@@ -585,6 +586,52 @@ def test_metaheuristic_without_time_limit_in_raw_config_is_an_error(
 
     assert result["status"] == "error"
     assert "time_limit_seconds" in result["message"]
+
+
+# --- defaults -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {},
+        {"constraints": {"capacity": True, "time_windows": True, "max_route_time": 500}},
+        {  # infeasible unless locations may be dropped
+            "constraints": {"capacity": True},
+            "locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1, "x": 5, "y": 0, "demand": 1}],
+        },
+        {
+            "resources": {"usage": [0, 1, 1, 1, 1], "capacities": [3, 3]},
+            "objective": {"weights": {"fixed_costs": 5, "resource_usage": 2, "total_time": 1}},
+        },
+        {"objective": {}, "solver_options": {}},
+        {"objective": {"weights": None}},
+    ],
+)
+def test_script_and_api_use_the_same_defaults(
+    monkeypatch: pytest.MonkeyPatch, overrides: dict[str, Any]
+) -> None:
+    """In-app solves get every default from the models; downloaded scripts use their own."""
+    cfg: dict[str, Any] = {
+        "locations": [{"id": i, "x": x, "y": 0} for i, x in enumerate([0, 10, 20, -10, -25])],
+        "vehicles": [{"id": 1, "capacity": 0}, {"id": 2, "capacity": 0}],
+        **overrides,
+    }
+    in_app = RoutingConfig.model_validate(cfg).model_dump(mode="json")
+    search_params: list[str] = []
+    real_solve = pywrapcp.RoutingModel.SolveWithParameters
+
+    def recording_solve(model: Any, params: Any) -> Any:
+        search_params.append(str(params))
+        return real_solve(model, params)
+
+    monkeypatch.setattr(pywrapcp.RoutingModel, "SolveWithParameters", recording_solve)
+    namespace: dict[str, Any] = {"__name__": "generated_vrp"}
+    exec(compile(generate(cfg), "generated_vrp.py", "exec"), namespace)
+
+    assert namespace["solve_from_config"](in_app) == namespace["solve_from_config"](cfg)
+    from_models, from_script = search_params
+    assert from_models == from_script
 
 
 # --- travel model ---------------------------------------------------------
