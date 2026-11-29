@@ -25,8 +25,14 @@ export const useSolve = (editors: BuilderEditors) => {
 
     const pending: SolveState = { status: "loading" };
     setSolve(pending);
-    // A Reset (or a newer solve) replaces `pending`; drop this response then.
+    // A Reset (or a newer solve) replaces `pending`; cancel this request then.
     const isCurrent = () => useBuilderStore.getState().solve === pending;
+    const controller = new AbortController();
+    const unsubscribe = useBuilderStore.subscribe(() => {
+      if (!isCurrent()) {
+        controller.abort();
+      }
+    });
 
     let response: Response;
     let body: unknown;
@@ -35,9 +41,11 @@ export const useSolve = (editors: BuilderEditors) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
       body = await response.json().catch(() => null);
     } catch (error) {
+      unsubscribe();
       if (isCurrent()) {
         setSolve({
           status: "error",
@@ -46,6 +54,7 @@ export const useSolve = (editors: BuilderEditors) => {
       }
       return;
     }
+    unsubscribe();
     if (!isCurrent()) {
       return;
     }

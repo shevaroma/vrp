@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import time
 from typing import TYPE_CHECKING
@@ -208,6 +209,53 @@ def test_solve_times_out_and_kills_the_solver(
             "error": "The solver did not finish within 2 s and was stopped.",
         }
     }
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)
+    assert not solve._slots.locked()
+
+
+def test_solve_stops_when_the_client_disconnects(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pid_file = tmp_path / "pid"
+    hang = (
+        f"import os, time\nopen({str(pid_file)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
+    )
+    monkeypatch.setattr(solve, "build_script", lambda _cfg: hang)
+    body = json.dumps(payload()).encode()
+    requests = iter([{"type": "http.request", "body": body, "more_body": False}])
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        if message := next(requests, None):
+            return message
+        while not (pid_file.exists() and pid_file.read_text()):
+            await asyncio.sleep(0.02)
+        return {"type": "http.disconnect"}
+
+    async def send(message: dict[str, Any]) -> None:
+        await asyncio.sleep(0)
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/model/solve",
+        "raw_path": b"/model/solve",
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"content-type", b"application/json")],
+        "client": ("testclient", 50000),
+        "server": ("testserver", 80),
+    }
+    started = time.perf_counter()
+    asyncio.run(app(scope, receive, send))
+
+    assert time.perf_counter() - started < 5
+    assert sent[0]["status"] == solve.CLIENT_CLOSED_REQUEST
     with pytest.raises(ProcessLookupError):
         os.kill(int(pid_file.read_text()), 0)
     assert not solve._slots.locked()

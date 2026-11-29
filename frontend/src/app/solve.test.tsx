@@ -95,6 +95,7 @@ describe("Solve", () => {
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe(`${API_BASE_URL}/model/solve`);
     expect(init?.method).toBe("POST");
+    expect(init?.signal?.aborted).toBe(false);
     expect(JSON.parse(init?.body as string)).toMatchObject({
       name: "Morning run",
       locations: LOCATIONS,
@@ -173,5 +174,28 @@ describe("Solve", () => {
       expect(useBuilderStore.getState().solve.status).toBe("idle");
     });
     expect(screen.queryByText("Solve result")).not.toBeInTheDocument();
+  });
+
+  it("cancels the request on Reset without reporting an error", async () => {
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        }),
+    );
+    const { user, solveButton } = await setup();
+
+    await user.click(solveButton);
+    expect(await screen.findByText("Solving…")).toBeInTheDocument();
+    const signal = fetchMock.mock.calls[0]?.[1]?.signal;
+    expect(signal?.aborted).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+
+    expect(signal?.aborted).toBe(true);
+    expect(useBuilderStore.getState().solve.status).toBe("idle");
+    expect(screen.queryByText(/Solve failed/)).not.toBeInTheDocument();
   });
 });

@@ -3,7 +3,7 @@ import logging
 import os
 import time
 from dataclasses import dataclass
-from typing import Self
+from typing import Any, Self
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -17,6 +17,7 @@ logger = logging.getLogger("vrp")
 router = APIRouter()
 
 RETRY_AFTER_SECONDS = 5
+CLIENT_CLOSED_REQUEST = 499  # nginx's code for a client that left; only the log shows it
 
 
 def _env_int(name: str, default: int) -> int:
@@ -65,6 +66,30 @@ def _error(
     status_code: int, op_id: str, message: str, headers: dict[str, str] | None = None
 ) -> HTTPException:
     return HTTPException(status_code, detail={"id": op_id, "error": message}, headers=headers)
+
+
+async def _client_left(request: Request) -> None:
+    """Return once the client disconnects; its request body has already been read."""
+    while (await request.receive())["type"] != "http.disconnect":
+        pass
+
+
+async def _run_while_connected(
+    request: Request, script: str, config: dict[str, Any], timeout: float
+) -> dict[str, Any] | None:
+    """The solver's result, or None if the client left first, which stops the solver."""
+    solver = asyncio.create_task(run_solver_script(script, config, timeout))
+    watcher = asyncio.create_task(_client_left(request))
+    try:
+        await asyncio.wait({solver, watcher}, return_when=asyncio.FIRST_COMPLETED)
+        if solver.done():
+            return solver.result()
+        watcher.result()  # raises if the watcher failed instead of seeing the client leave
+        return None
+    finally:
+        solver.cancel()
+        watcher.cancel()
+        await asyncio.wait({solver, watcher})
 
 
 @router.post(
@@ -122,7 +147,7 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
     started = time.perf_counter()
     async with _slots:
         try:
-            raw = await run_solver_script(script, config, timeout)
+            raw = await _run_while_connected(request, script, config, timeout)
         except SolverTimeoutError:
             logger.warning("op=%s solver killed after %d s", op_id, timeout)
             raise _error(
@@ -135,6 +160,8 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
             raise _error(
                 status.HTTP_500_INTERNAL_SERVER_ERROR, op_id, "The solver process failed."
             ) from None
+    if raw is None:
+        raise _error(CLIENT_CLOSED_REQUEST, op_id, "The client closed the request.")
 
     try:
         result = _result_adapter.validate_python(raw)
