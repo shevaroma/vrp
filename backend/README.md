@@ -166,7 +166,7 @@ ruff format app tests
 
 CI (`.github/workflows/ci.yml`) runs the same commands on every push to `main` and on pull requests.
 
-The suite generates solvers for small configs, runs them, and checks the returned routes. Every successful result is also checked against all of its constraints by an independent checker (`tests/checker.py`), and 200 seeded random configs combine every feature (`tests/test_random_configs.py`).
+The suite generates solvers for small configs, runs them, and checks the returned routes. Every successful result is also checked against all of its constraints by an independent checker (`tests/checker.py`), and 200 seeded random configs combine every feature (`tests/test_random_configs.py`). Instances small enough to enumerate are compared with their exact optimum (`tests/test_optimality.py`).
 
 ## Logging & Observability
 
