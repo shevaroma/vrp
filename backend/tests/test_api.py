@@ -7,6 +7,7 @@ import time
 from typing import TYPE_CHECKING
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -275,6 +276,18 @@ def test_solve_stops_when_the_client_disconnects(
     with pytest.raises(ProcessLookupError):
         os.kill(int(pid_file.read_text()), 0)
     assert not solve._slots.locked()
+
+
+def test_disconnect_watcher_skips_other_messages() -> None:
+    messages = iter([{"type": "http.request", "body": b""}, {"type": "http.disconnect"}])
+
+    async def receive() -> dict[str, Any]:
+        await asyncio.sleep(0)
+        return next(messages)
+
+    asyncio.run(solve._client_left(Request({"type": "http"}, receive)))
+
+    assert next(messages, None) is None
 
 
 def test_solve_crash_returns_500_with_operation_id(monkeypatch: pytest.MonkeyPatch) -> None:
