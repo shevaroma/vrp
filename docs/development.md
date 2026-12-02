@@ -1,6 +1,6 @@
 # Development
 
-Set up the [backend](../backend/README.md#quickstart) and the [frontend](../frontend/README.md) first.
+Set up the [backend](../backend/README.md#run) and the [frontend](../frontend/README.md) first.
 
 ## API schema
 
