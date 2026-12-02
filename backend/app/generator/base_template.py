@@ -265,6 +265,18 @@ __BLOCKS__
     search_params.first_solution_strategy = _enum_value(
         routing_enums_pb2.FirstSolutionStrategy, "first_solution_strategy", "PATH_CHEAPEST_ARC"
     )
+    # Christofides aborts the process on negative arc costs, which these create.
+    resource_usage = (data.get("resources") or {}).get("usage") or []
+    if (
+        search_params.first_solution_strategy
+        == routing_enums_pb2.FirstSolutionStrategy.CHRISTOFIDES
+        and float(objective_weights.get("resource_usage", 0) or 0) > 0
+        and any(_coerce_int(u) < 0 for u in resource_usage)
+    ):
+        raise ValueError(
+            "CHRISTOFIDES needs non-negative costs; it can't run with negative "
+            "resource usage and a resource_usage weight."
+        )
     search_params.local_search_metaheuristic = _enum_value(
         routing_enums_pb2.LocalSearchMetaheuristic, "local_search_metaheuristic", "AUTOMATIC"
     )

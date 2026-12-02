@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from ortools.constraint_solver import pywrapcp
 
-from app.models import MAX_NUMBER, RoutingConfig
+from app.models import MAX_NUMBER, FirstSolutionStrategy, RoutingConfig
 
 from .checker import assert_feasible
 from .conftest import generate, line_locations, route_of, solve
@@ -558,6 +558,50 @@ def test_description_cannot_declare_the_source_encoding(line5: list[dict[str, An
 
 
 # --- search ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("strategy", [s.value for s in FirstSolutionStrategy])
+def test_every_first_solution_strategy_solves_a_small_config(strategy: str) -> None:
+    locations = line_locations([0, 10, 20, -10, -20], demand=2)
+    locations[1]["time_window"] = [0, 100]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1, "capacity": 4}, {"id": 2, "capacity": 4}],
+        "constraints": {"capacity": True, "time_windows": True},
+        "solver_options": {"first_solution_strategy": strategy},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert served(result) == [1, 2, 3, 4]
+
+
+def test_christofides_with_negative_costs_in_raw_config_is_an_error(tmp_path: Path) -> None:
+    cfg = {
+        "locations": [
+            {"id": 0, "x": 4, "y": 14},
+            {"id": 1, "x": 88, "y": 25},
+            {"id": 2, "x": 4, "y": 31},
+            {"id": 3, "x": 36, "y": 98},
+        ],
+        "vehicles": [{"id": 1}],
+        "resources": {"usage": [0, 0, -1, 0], "capacities": [3]},
+        "objective": {"weights": {"resource_usage": 2}},
+    }
+    raw = {**cfg, "solver_options": {"first_solution_strategy": "CHRISTOFIDES"}}
+    script, config = tmp_path / "solver.py", tmp_path / "config.json"
+    script.write_text(generate(cfg))
+    config.write_text(json.dumps(raw))
+
+    # A child process, because OR-Tools would abort the test run along with the solver.
+    proc = subprocess.run(
+        [sys.executable, str(script), str(config)], capture_output=True, text=True, timeout=60
+    )
+
+    assert proc.returncode == 0, proc.stderr[-300:]
+    result = json.loads(proc.stdout)
+    assert result["status"] == "error"
+    assert "CHRISTOFIDES needs non-negative costs" in result["message"]
 
 
 def test_guided_local_search_runs_until_the_time_limit(line5: list[dict[str, Any]]) -> None:

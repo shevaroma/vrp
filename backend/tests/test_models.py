@@ -155,6 +155,20 @@ def test_coordinates_that_round_to_zero_need_distance_scale() -> None:
     RoutingConfig.model_validate(base_cfg(locations=locations, distance_scale=1000))
 
 
+def test_christofides_rejects_negative_costs() -> None:
+    cfg = base_cfg(
+        resources={"usage": [0, 1, -1, 1], "capacities": [5]},
+        objective={"weights": {"resource_usage": 1}},
+        solver_options={"first_solution_strategy": "CHRISTOFIDES"},
+    )
+    assert_invalid(cfg, "CHRISTOFIDES needs non-negative costs")
+
+    # Each part on its own is fine.
+    RoutingConfig.model_validate({**cfg, "objective": {"weights": {"distance": 1}}})
+    RoutingConfig.model_validate({**cfg, "resources": {"usage": [0, 1, 1, 1], "capacities": [5]}})
+    RoutingConfig.model_validate({**cfg, "solver_options": {}})
+
+
 @pytest.mark.parametrize("strategy", ["EVALUATOR_STRATEGY", "SWEEP", "FASTEST"])
 def test_unusable_first_solution_strategy_is_rejected(strategy: str) -> None:
     assert_invalid(

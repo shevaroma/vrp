@@ -399,6 +399,17 @@ class RoutingConfig(_Model):
             raise ValueError("tardiness objective requires constraints.time_windows")
         if weights.get("resource_usage") and not self.resources:
             raise ValueError("resource_usage objective requires resources")
+        if (
+            self.solver_options.first_solution_strategy == FirstSolutionStrategy.CHRISTOFIDES
+            and weights.get("resource_usage")
+            and self.resources
+            and min(self.resources.usage) < 0
+        ):
+            # OR-Tools aborts the process on the negative arc costs these create.
+            raise ValueError(
+                "first_solution_strategy CHRISTOFIDES needs non-negative costs; it can't be "
+                "combined with negative resource usage and a resource_usage weight"
+            )
 
         self._check_totals()
         return self

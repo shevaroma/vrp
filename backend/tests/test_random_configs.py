@@ -13,20 +13,13 @@ from typing import Any
 
 import pytest
 
-from app.models import RoutingConfig
+from app.models import FirstSolutionStrategy, RoutingConfig
 
 from .checker import distance_matrix, travel_time
 from .conftest import solve
 
 SEEDS = range(200)
-STRATEGIES = (
-    "PATH_CHEAPEST_ARC",
-    "PATH_MOST_CONSTRAINED_ARC",
-    "SAVINGS",
-    "PARALLEL_CHEAPEST_INSERTION",
-    "LOCAL_CHEAPEST_INSERTION",
-    "GLOBAL_CHEAPEST_ARC",
-)
+STRATEGIES = tuple(strategy.value for strategy in FirstSolutionStrategy)
 # Pairs of these must appear together in some random config.
 MAIN_FEATURES = (
     "capacity",
@@ -193,8 +186,15 @@ def random_config(seed: int) -> dict[str, Any]:
         cfg["objective"] = {"weights": weights}
     cfg["solver_options"] = {"time_limit_seconds": 1}
     if rnd.random() < 0.2:
-        cfg["solver_options"]["first_solution_strategy"] = rnd.choice(STRATEGIES)
+        strategy = rnd.choice(STRATEGIES)
+        negative_costs = weights_on(cfg, "resource_usage") and min(cfg["resources"]["usage"]) < 0
+        if strategy != "CHRISTOFIDES" or not negative_costs:  # see RoutingConfig validation
+            cfg["solver_options"]["first_solution_strategy"] = strategy
     return cfg
+
+
+def weights_on(cfg: dict[str, Any], name: str) -> bool:
+    return bool(((cfg.get("objective") or {}).get("weights") or {}).get(name))
 
 
 def _random_matrix(rnd: random.Random, n: int, zero_share: float = 0.0) -> list[list[int]]:
