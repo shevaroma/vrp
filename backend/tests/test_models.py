@@ -100,6 +100,31 @@ def test_numeric_string_demand_is_coerced() -> None:
     assert RoutingConfig.model_validate(cfg).locations[1].demand == 4
 
 
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        (
+            {"locations": [{"id": 0, "x": 0, "y": 0}, {"id": 0, "x": 1, "y": 0}]},
+            "location ids must be unique",
+        ),
+        ({"distance_metric": "matrix"}, "requires distance_matrix"),
+        ({"locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1}]}, "missing x/y coordinates"),
+        ({"pickups_deliveries": [{"pickup": 1, "delivery": 1}]}, "must be different nodes"),
+        ({"resources": {"usage": [0, 1], "capacities": [5]}}, "resource usage length 2"),
+        (
+            {"resources": {"usage": [0, 1, 1, 1], "capacities": [5, 5]}},
+            "resource capacities length 2",
+        ),
+    ],
+)
+def test_inconsistent_config_is_rejected(overrides: dict[str, Any], message: str) -> None:
+    assert_invalid(base_cfg(**overrides), message)
+
+
+def test_description_may_be_null() -> None:
+    assert RoutingConfig.model_validate(base_cfg(description=None)).description is None
+
+
 def test_penalty_on_depot_is_rejected() -> None:
     assert_invalid(base_cfg(penalties=[{"node": 0, "penalty": 5}]), "start/end")
 

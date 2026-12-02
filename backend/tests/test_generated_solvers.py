@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from .checker import assert_feasible
 from .conftest import generate, line_locations, route_of, solve
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 
@@ -137,6 +139,23 @@ def test_depot_with_two_slots_lets_vehicles_load_together() -> None:
     assert all(r["arrival_times"][-1] == 30 for r in result["routes"])
 
 
+def test_unloading_slots_serialize_returns() -> None:
+    locations = line_locations([0, 10, -10], demand=5)
+    locations[0].update({"loading_slots": 1, "unloading_time": 10})
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1, "capacity": 5}, {"id": 2, "capacity": 5}],
+        "constraints": {"capacity": True},
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    # Both trips take 20; each ends with 10 of unloading, one vehicle at a time.
+    returns = sorted(r["arrival_times"][-1] for r in result["routes"])
+    assert returns[0] >= 30
+    assert returns[1] - returns[0] >= 10
+
+
 # --- time -----------------------------------------------------------------
 
 
@@ -156,6 +175,16 @@ def test_vehicle_can_wait_for_a_time_window() -> None:
     arrival = dict(zip(route["nodes"][1:-1], route["arrival_times"][1:-1], strict=True))
     assert arrival[1] <= 15
     assert 100 <= arrival[2] <= 110
+
+
+def test_service_time_delays_the_next_stop() -> None:
+    locations = line_locations([0, 10, 20])
+    locations[1].update({"service_time": 5, "time_window": [0, 15]})  # so it is served first
+    cfg = {"locations": locations, "vehicles": [{"id": 1}], "constraints": {"time_windows": True}}
+    result = solve(cfg)
+
+    assert result["routes"][0]["nodes"] == [0, 1, 2, 0]
+    assert result["routes"][0]["arrival_times"] == [0, 10, 25, 45]
 
 
 def test_max_route_time_limits_duration_not_clock_time() -> None:
@@ -434,6 +463,24 @@ def test_pickup_is_visited_before_delivery(line5: list[dict[str, Any]]) -> None:
     assert route.index(4) < route.index(1)
 
 
+def test_pickup_and_delivery_respect_time_windows(line5: list[dict[str, Any]]) -> None:
+    line5[4]["time_window"] = [0, 100]  # the pickup
+    line5[1]["time_window"] = [100, 200]  # the delivery opens later
+    cfg = {
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},
+        "pickups_deliveries": [{"pickup": 4, "delivery": 1}],
+    }
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    route = result["routes"][0]
+    arrival = dict(zip(route["nodes"][1:-1], route["arrival_times"][1:-1], strict=True))
+    assert arrival[4] < arrival[1]
+    assert arrival[1] >= 100
+
+
 def test_pdp_capacity_tracks_onboard_load(line5: list[dict[str, Any]]) -> None:
     cfg = {
         "locations": line5,
@@ -468,6 +515,15 @@ def test_unpaired_demand_in_raw_config_is_an_error(line5: list[dict[str, Any]]) 
 # --- skills ---------------------------------------------------------------
 
 
+def test_stop_no_vehicle_may_serve_is_an_error() -> None:
+    locations = line_locations([0, 10, 20])
+    locations[1]["skills"] = ["crane"]
+    result = solve({"locations": locations, "vehicles": [{"id": 1, "skills": ["cold"]}]})
+
+    assert result["status"] == "error"
+    assert result["message"] == "No vehicles meet skill/allow-list constraints for node 1"
+
+
 def test_skills_and_allowed_vehicle_ids_use_real_ids() -> None:
     locations = line_locations([0, 10, 20, 30])
     locations[1]["skills"] = ["cold"]
@@ -482,6 +538,93 @@ def test_skills_and_allowed_vehicle_ids_use_real_ids() -> None:
     assert result["routes"][0]["vehicle_id"] == 42
     assert 1 in route_of(result, 1)
     assert 3 in route_of(result, 0)
+
+
+# --- hand-edited configs ---------------------------------------------------
+
+# Valid as validated; each case then breaks the JSON the script runs on, as a user editing
+# the config file of a downloaded script could.
+HAND_EDITED_BASE: dict[str, Any] = {
+    "locations": line_locations([0, 10, 20, 30], demand=1),
+    "vehicles": [{"id": 1, "capacity": 10}],
+    "constraints": {"capacity": True},
+    "penalties": [{"node": 3, "penalty": 100}],
+    "resources": {"usage": [0, 1, 1, 1], "capacities": [10]},
+}
+HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
+    (
+        "bool demand",
+        lambda c: c["locations"][1].update(demand=True),
+        "Expected an integer, got True",
+    ),
+    (
+        "fractional demand",
+        lambda c: c["locations"][1].update(demand=1.5),
+        "Expected a whole number",
+    ),
+    (
+        "text demand",
+        lambda c: c["locations"][1].update(demand="many"),
+        "Expected an integer, got 'many'",
+    ),
+    ("list demand", lambda c: c["locations"][1].update(demand=[1]), "Expected an integer, got [1]"),
+    ("no locations", lambda c: c.update(locations=[]), "at least one location"),
+    ("no vehicles", lambda c: c.update(vehicles=[]), "at least one vehicle"),
+    ("text depot", lambda c: c.update(depot_index="0"), "depot_index must be an integer"),
+    ("depot out of range", lambda c: c.update(depot_index=9), "depot_index out of range"),
+    (
+        "start out of range",
+        lambda c: c["vehicles"][0].update(start_index=9),
+        "start_index 9 out of range",
+    ),
+    ("missing matrix", lambda c: c.update(distance_metric="matrix"), "distance_matrix is required"),
+    (
+        "non-square matrix",
+        lambda c: c.update(distance_metric="matrix", distance_matrix=[[0]]),
+        "must be square",
+    ),
+    ("negative speed", lambda c: c.update(speed=-1), "speed must be positive"),
+    (
+        "negative capacity",
+        lambda c: c["vehicles"][0].update(capacity=-1),
+        "capacity cannot be negative",
+    ),
+    (
+        "zero penalty",
+        lambda c: c["penalties"][0].update(penalty=0),
+        "Penalty for node 3 must be positive",
+    ),
+    (
+        "penalty on the depot",
+        lambda c: c["penalties"][0].update(node=0),
+        "penalty node 0 is a vehicle start/end node",
+    ),
+    ("short resource usage", lambda c: c["resources"].update(usage=[0]), "Resource usage length 1"),
+    (
+        "extra resource capacity",
+        lambda c: c["resources"].update(capacities=[1, 1]),
+        "Resource capacities length 2",
+    ),
+    (
+        "unknown strategy",
+        lambda c: c.update(solver_options={"first_solution_strategy": "FASTEST"}),
+        "Unsupported first_solution_strategy: FASTEST",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"), [case[1:] for case in HAND_EDITS], ids=[case[0] for case in HAND_EDITS]
+)
+def test_hand_edited_config_is_an_error(
+    edit: Callable[[dict[str, Any]], object], message: str
+) -> None:
+    raw = copy.deepcopy(HAND_EDITED_BASE)
+    edit(raw)
+    result = solve(HAND_EDITED_BASE, raw_cfg=raw)
+
+    assert result["status"] == "error"
+    assert message in result["message"]
 
 
 # --- CLI ------------------------------------------------------------------

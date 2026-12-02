@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import BuilderPage from "@/app/page";
 import { useBuilderStore } from "@/lib/builder";
 import { cloneEditorDefaults } from "@/lib/builder-defaults";
-import { EDITORS_HASH_KEY, encodeEditors } from "@/lib/share-state";
+import {
+  decodeEditors,
+  EDITORS_HASH_KEY,
+  encodeEditors,
+} from "@/lib/share-state";
 
 const LOCATIONS = JSON.stringify([
   { id: 0, x: 0, y: 0 },
@@ -163,6 +167,26 @@ describe("BuilderPage", () => {
     expect(
       screen.getByDisplayValue('[{"node": 1, "penalty": 50}]'),
     ).toBeInTheDocument();
+  });
+
+  it("writes changed fields and the editors to the URL", async () => {
+    const { user, fillData } = setup();
+    await user.type(screen.getByLabelText("Scenario name"), "Shared run");
+    await fillData();
+
+    await waitFor(
+      async () => {
+        expect(window.location.search).toBe("?name=Shared+run");
+        const encoded = new URLSearchParams(window.location.hash.slice(1)).get(
+          EDITORS_HASH_KEY,
+        );
+        expect(await decodeEditors(encoded ?? "")).toMatchObject({
+          locations: LOCATIONS,
+          vehicles: VEHICLES,
+        });
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("keeps select values when a shared link is restored", async () => {

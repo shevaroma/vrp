@@ -127,6 +127,22 @@ def test_cors_rejects_unknown_origin() -> None:
     assert "access-control-allow-origin" not in response.headers
 
 
+def test_root_reports_the_service_is_up() -> None:
+    with TestClient(app) as running:  # also sends lifespan events through the middleware
+        response = running.get("/")
+
+    assert response.json() == {"status": "working"}
+
+
+@pytest.mark.parametrize(
+    ("name", "filename"), [("route.py", "route.py"), (".py", "generated_vrp.py")]
+)
+def test_download_name_keeps_one_py_extension(name: str, filename: str) -> None:
+    response = client.post("/model/generate", json=payload(name=name))
+
+    assert response.headers["content-disposition"] == f'attachment; filename="{filename}"'
+
+
 def test_openapi_documents_the_request_body() -> None:
     spec = client.get("/openapi.json").json()
     body = spec["paths"]["/model/generate"]["post"]["requestBody"]
@@ -269,6 +285,33 @@ def test_solve_crash_returns_500_with_operation_id(monkeypatch: pytest.MonkeyPat
     assert response.json() == {
         "detail": {"id": response.headers["x-operation-id"], "error": "The solver process failed."}
     }
+
+
+@pytest.mark.parametrize(
+    ("printed", "error"),
+    [
+        ('{"status": "maybe"}', "The solver returned an unexpected result."),
+        ("not json", "The solver process failed."),
+        ("[1, 2]", "The solver process failed."),
+    ],
+)
+def test_solve_rejects_unexpected_solver_output(
+    monkeypatch: pytest.MonkeyPatch, printed: str, error: str
+) -> None:
+    monkeypatch.setattr(solve, "build_script", lambda _cfg: f"print({printed!r})\n")
+    response = client.post("/model/solve", json=payload())
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": {"id": response.headers["x-operation-id"], "error": error}}
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "two"])
+def test_solve_settings_reject_invalid_environment_values(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("SOLVE_MAX_CONCURRENCY", value)
+    with pytest.raises(ValueError, match="SOLVE_MAX_CONCURRENCY must be a positive integer"):
+        solve.SolveSettings.from_env()
 
 
 def test_solve_is_turned_away_when_every_slot_is_busy(monkeypatch: pytest.MonkeyPatch) -> None:
