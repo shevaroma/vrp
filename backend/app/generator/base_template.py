@@ -353,15 +353,16 @@ def solve_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
 
 def main() -> None:
     if len(sys.argv) < 2:
-        print("Usage: python __ENTRY_FILENAME__ <config.json>")
-        raise SystemExit(1)
-
-    config_path = Path(sys.argv[1])
-    if not config_path.exists():
-        raise FileNotFoundError(f"Config file not found: {config_path}")
-
-    with config_path.open("r", encoding="utf-8") as fh:
-        cfg = json.load(fh)
+        sys.exit("Usage: python __ENTRY_FILENAME__ <config.json>")
+    path = Path(sys.argv[1])
+    try:
+        cfg = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        sys.exit(f"Cannot read {path}: {exc.strerror or exc}")
+    except ValueError as exc:
+        sys.exit(f"{path} is not valid JSON: {exc}")
+    if not isinstance(cfg, dict):
+        sys.exit(f"{path} must contain a JSON object")
 
     result = solve_from_config(cfg)
     json.dump(result, sys.stdout, indent=2, default=str)

@@ -653,6 +653,37 @@ def test_cli_prints_only_json(tmp_path: Path, line5: list[dict[str, Any]]) -> No
     assert "Warning" in proc.stderr
 
 
+@pytest.mark.parametrize(
+    ("args", "content", "error"),
+    [
+        ([], None, "Usage: python generated_vrp.py <config.json>"),
+        (["missing.json"], None, "Cannot read missing.json: No such file or directory"),
+        (["config.json"], "{", "config.json is not valid JSON: Expecting property name"),
+        (["config.json"], "[]", "config.json must contain a JSON object"),
+    ],
+    ids=["no argument", "missing file", "invalid JSON", "not an object"],
+)
+def test_cli_reports_bad_input_in_one_line(
+    tmp_path: Path, args: list[str], content: str | None, error: str
+) -> None:
+    script = generate({"locations": line_locations([0, 10]), "vehicles": [{"id": 1}]})
+    (tmp_path / "generated_vrp.py").write_text(script)
+    if content is not None:
+        (tmp_path / "config.json").write_text(content)
+
+    proc = subprocess.run(
+        [sys.executable, "generated_vrp.py", *args],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert (proc.returncode, proc.stdout) == (1, "")
+    assert proc.stderr.startswith(error)
+    assert proc.stderr.count("\n") == 1
+
+
 @pytest.mark.parametrize("metric", ["euclidean", "matrix"])
 def test_both_distance_metrics(metric: str, line5: list[dict[str, Any]]) -> None:
     cfg: dict[str, Any] = {"locations": line5, "vehicles": [{"id": 1}], "distance_metric": metric}
