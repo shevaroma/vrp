@@ -13,6 +13,7 @@ from app.main import app
 from app.routers import generate, solve
 from app.routers.service import MAX_REQUEST_BYTES
 
+from .checker import assert_feasible
 from .conftest import line_locations
 
 if TYPE_CHECKING:
@@ -140,10 +141,8 @@ def test_openapi_documents_the_request_body() -> None:
 
 
 def test_solve_returns_the_routes() -> None:
-    response = client.post(
-        "/model/solve",
-        json=payload(locations=line_locations([0, 10, 20]), vehicles=[{"id": 7}]),
-    )
+    cfg = payload(locations=line_locations([0, 10, 20]), vehicles=[{"id": 7}])
+    response = client.post("/model/solve", json=cfg)
 
     assert response.status_code == 200
     result = response.json()
@@ -155,6 +154,7 @@ def test_solve_returns_the_routes() -> None:
     assert route["used"] is True
     assert route["nodes"] in ([0, 1, 2, 0], [0, 2, 1, 0])
     assert route["distance"] == 40
+    assert_feasible(cfg, result)
 
 
 def test_solve_reports_no_solution() -> None:

@@ -13,6 +13,7 @@ from ortools.constraint_solver import pywrapcp
 
 from app.models import MAX_NUMBER, RoutingConfig
 
+from .checker import assert_feasible
 from .conftest import generate, line_locations, route_of, solve
 
 if TYPE_CHECKING:
@@ -506,7 +507,9 @@ def test_cli_prints_only_json(tmp_path: Path, line5: list[dict[str, Any]]) -> No
         timeout=60,
     )
 
-    assert json.loads(proc.stdout)["status"] == "success"
+    result = json.loads(proc.stdout)
+    assert result["status"] == "success"
+    assert_feasible(cfg, result)
     assert "Warning" in proc.stderr
 
 
@@ -629,7 +632,9 @@ def test_script_and_api_use_the_same_defaults(
     namespace: dict[str, Any] = {"__name__": "generated_vrp"}
     exec(compile(generate(cfg), "generated_vrp.py", "exec"), namespace)
 
-    assert namespace["solve_from_config"](in_app) == namespace["solve_from_config"](cfg)
+    result = namespace["solve_from_config"](in_app)
+    assert result == namespace["solve_from_config"](cfg)
+    assert_feasible(cfg, result)
     from_models, from_script = search_params
     assert from_models == from_script
 
@@ -740,3 +745,4 @@ def test_callbacks_past_the_matrix_budget_give_the_same_result() -> None:
 
     assert with_matrices["status"] == "success"
     assert with_callbacks == with_matrices
+    assert_feasible(cfg, with_matrices)

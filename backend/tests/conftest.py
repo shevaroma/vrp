@@ -8,22 +8,28 @@ import pytest
 from app.generator.builder import build_script
 from app.models import RoutingConfig
 
+from .checker import assert_feasible
+
 
 def generate(cfg: dict[str, Any]) -> str:
     return build_script(RoutingConfig.model_validate(cfg))
 
 
 def solve(cfg: dict[str, Any], raw_cfg: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Validate cfg, generate its solver, and run it in-process on the raw config.
+    """Validate cfg, generate its solver, run it in-process, and check a success.
 
-    `raw_cfg` lets a test feed the generated script input the API would reject,
-    mirroring a user running the script on a hand-edited JSON file.
+    A success is checked against every constraint (see checker.py). `raw_cfg` lets a
+    test feed the generated script input the API would reject, as a user running the
+    script on a hand-edited JSON file does; those results are not checked.
     """
     cfg = copy.deepcopy(cfg)
     cfg.setdefault("solver_options", {}).setdefault("time_limit_seconds", 2)
     namespace: dict[str, Any] = {"__name__": "generated_vrp"}
     exec(compile(generate(cfg), "generated_vrp.py", "exec"), namespace)
-    return namespace["solve_from_config"](raw_cfg if raw_cfg is not None else cfg)
+    result = namespace["solve_from_config"](raw_cfg if raw_cfg is not None else cfg)
+    if raw_cfg is None:
+        assert_feasible(cfg, result)
+    return result
 
 
 def line_locations(xs: list[float], demand: int = 0) -> list[dict[str, Any]]:
