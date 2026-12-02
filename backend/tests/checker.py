@@ -1,9 +1,4 @@
-"""Independent check of a solver result against every constraint of its config.
-
-Finding the best routes is NP-hard, but checking a given answer is not. This module
-recomputes distances, loads and times from the documented semantics (backend/README.md)
-instead of reusing the generated solver, so one bug can't hide in both.
-"""
+"""Checks solver results against every constraint, independently of the generated solver."""
 
 from __future__ import annotations
 
@@ -21,7 +16,6 @@ Data = dict[str, Any]
 
 
 def assert_feasible(cfg: Data, result: Data) -> None:
-    """Fail with every broken constraint if `result` is a success that doesn't fit `cfg`."""
     if result["status"] != "success":
         return
     found = violations(RoutingConfig.model_validate(cfg).model_dump(mode="json"), result)
@@ -29,12 +23,11 @@ def assert_feasible(cfg: Data, result: Data) -> None:
 
 
 def violations(cfg: Data, result: Data) -> list[str]:
-    """Each way a success `result` breaks `cfg`, a validated config dumped with its defaults."""
+    """How `result` breaks `cfg`, which must be validated and dumped with its defaults."""
     return _Check(cfg, result).run()
 
 
 def distance_matrix(cfg: Data) -> tuple[list[list[int]], float]:
-    """Arc distances in solver units (scaled, rounded) and the scale used (1 for a matrix)."""
     metric = cfg.get("distance_metric", "euclidean")
     if metric == "matrix":
         return cfg["distance_matrix"], 1.0
@@ -47,7 +40,6 @@ def distance_matrix(cfg: Data) -> tuple[list[list[int]], float]:
 def travel_time(
     cfg: Data, dist: list[list[int]], scale: float, vehicle: Data
 ) -> Callable[[int, int], int]:
-    """A vehicle's travel time between nodes: the time matrix, else unscaled distance / speed."""
     if matrix := cfg.get("time_matrix"):
         return lambda a, b: matrix[a][b]
     speed = vehicle.get("speed") or cfg.get("speed") or 1.0
@@ -173,7 +165,6 @@ class _Check:
             self.check_running_total("resource", resources["usage"], resources["capacities"])
 
     def pair_loads(self, pairs: list[Data]) -> list[int]:
-        """Pickups load the pair's larger demand and deliveries unload it."""
         change = [0] * len(self.locations)
         for pair in pairs:
             load = max(self.locations[pair[end]]["demand"] or 0 for end in ("pickup", "delivery"))
@@ -181,7 +172,7 @@ class _Check:
         return change
 
     def check_running_total(self, name: str, change: list[int], limits: list[int]) -> None:
-        """What a vehicle holds after each stop (a stop's change applies as it leaves) stays in [0, limit]."""
+        """A stop's change counts once the vehicle leaves it, so the end node's never does."""
         for k, route in enumerate(self.routes):
             held = 0
             for node in route["nodes"][:-1]:
@@ -193,7 +184,6 @@ class _Check:
                     break
 
     def has_time_dimension(self) -> bool:
-        """Whether any block adds a Time dimension (see app/generator/blocks)."""
         return bool(
             self.limits["time_windows"]
             or self.limits["max_route_time"]
@@ -248,12 +238,10 @@ class _Check:
             self.check_loading_slots()
 
     def route_time_limit(self, vehicle: Data) -> int:
-        """A vehicle's own limit overrides the global one; 0 or none means no limit."""
         own = vehicle["max_route_time"]
         return (self.limits["max_route_time"] if own is None else own) or 0
 
     def check_loading_slots(self) -> None:
-        """At most loading_slots used vehicles load or unload at a depot at the same time."""
         for depot in self.depots:
             loc = self.locations[depot]
             if loc["loading_slots"] is None:
@@ -290,11 +278,7 @@ class _Check:
                 self.fail(f"skills: vehicle {vehicle['id']} may not serve node {node}")
 
     def check_objective(self) -> None:
-        """Recompute the objective when it is only arc, vehicle and drop costs.
-
-        Time-based costs depend on when the solver schedules each stop, and partial
-        solutions drop stops at an internal penalty, so those objectives are skipped.
-        """
+        """Recompute objectives made only of arc, vehicle and drop costs."""
         if {name for name, weight in self.weights.items() if weight} - {
             "distance",
             "vehicles_used",
@@ -302,7 +286,7 @@ class _Check:
         }:
             return
         if self.cfg["allow_partial_solution"] and self.dropped - set(self.penalties):
-            return
+            return  # dropped at an internal penalty
         per_distance = self.weights.get("distance", 0.0 if self.weights else 1.0)
         per_vehicle = self.weights.get("vehicles_used", 0.0)
         per_fixed_cost = self.weights.get("fixed_costs", 0.0)

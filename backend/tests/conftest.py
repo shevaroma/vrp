@@ -16,11 +16,9 @@ def generate(cfg: dict[str, Any]) -> str:
 
 
 def solve(cfg: dict[str, Any], raw_cfg: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Validate cfg, generate its solver, run it in-process, and check a success.
+    """Generate cfg's solver, run it in-process, and check a success against every constraint.
 
-    A success is checked against every constraint (see checker.py). `raw_cfg` lets a
-    test feed the generated script input the API would reject, as a user running the
-    script on a hand-edited JSON file does; those results are not checked.
+    `raw_cfg` replaces the config the script reads, like a hand-edited file; it isn't checked.
     """
     cfg = copy.deepcopy(cfg)
     cfg.setdefault("solver_options", {}).setdefault("time_limit_seconds", 2)

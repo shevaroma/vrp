@@ -1,4 +1,4 @@
-"""The checker must catch broken solutions, or its clean reports would mean nothing."""
+"""Broken solutions the checker must catch."""
 
 from __future__ import annotations
 
@@ -17,8 +17,7 @@ if TYPE_CHECKING:
 
 Data = dict[str, Any]
 
-# Two vehicles share a one-slot depot, and a pickup & delivery pair, skills, an
-# allow-list, a custom resource and route limits are all active.
+# Each breakage below needs its feature active here.
 CONFIG: Data = {
     "locations": [
         {"id": 0, "x": 0, "y": 0, "loading_slots": 1, "loading_time": 2, "time_window": [0, 1000]},
@@ -41,7 +40,6 @@ CONFIG: Data = {
 
 
 def serving(result: Data, node: int) -> int:
-    """Index of the vehicle that serves `node`."""
     return next(k for k, route in enumerate(result["routes"]) if node in route["nodes"][1:-1])
 
 

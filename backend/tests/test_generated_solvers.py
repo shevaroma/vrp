@@ -402,7 +402,6 @@ def test_allow_partial_solution_drops_only_what_does_not_fit(
 
 
 def test_partial_solution_serves_every_node_when_feasible_despite_costly_objectives() -> None:
-    # Serving both stops costs far more than the old 100 x arc-cost drop penalty.
     locations = line_locations([0, 10, 20])
     locations[1]["time_window"] = [0, 15]
     locations[2]["time_window"] = [500, 520]
@@ -542,8 +541,6 @@ def test_skills_and_allowed_vehicle_ids_use_real_ids() -> None:
 
 # --- hand-edited configs ---------------------------------------------------
 
-# Valid as validated; each case then breaks the JSON the script runs on, as a user editing
-# the config file of a downloaded script could.
 HAND_EDITED_BASE: dict[str, Any] = {
     "locations": line_locations([0, 10, 20, 30], demand=1),
     "vehicles": [{"id": 1, "capacity": 10}],

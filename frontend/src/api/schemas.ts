@@ -1,5 +1,4 @@
-// Request and response schemas and types, all derived from the backend's OpenAPI schema.
-// Edit backend/app/models.py, then regenerate (see openapi-ts.config.ts); don't edit by hand.
+// Built on src/api/generated: change the API in backend/app/models.py, then regenerate.
 import {
   zDistanceMetric,
   zFirstSolutionStrategy,

@@ -125,7 +125,6 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
             [round(measure(a, b) * distance_scale) for b in locations] for a in locations
         ]
 
-    # Travel time: the time matrix, else unscaled distance / speed (a vehicle's speed wins).
     time_matrix = _square_matrix("time_matrix") if data.get("time_matrix") else None
     global_speed = float(data.get("speed") or 1.0)
     vehicle_speeds = [float(v.get("speed") or global_speed) for v in vehicles]
@@ -265,7 +264,6 @@ __BLOCKS__
     search_params.first_solution_strategy = _enum_value(
         routing_enums_pb2.FirstSolutionStrategy, "first_solution_strategy", "PATH_CHEAPEST_ARC"
     )
-    # Christofides aborts the process on negative arc costs, which these create.
     resource_usage = (data.get("resources") or {}).get("usage") or []
     if (
         search_params.first_solution_strategy

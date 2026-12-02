@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 interface DataEditorProps {
   label: string;
-  /** Keeps the label for screen readers only, when the title is already shown. */
+  /** Label for screen readers only. */
   hideLabel?: boolean;
   value: string;
   onChange: (value: string) => void;

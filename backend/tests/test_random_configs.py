@@ -1,9 +1,4 @@
-"""Random small configs that mix every feature, each result checked independently.
-
-Finding the best routes is NP-hard, so these runs have no known right answer. What can
-be checked is that a solution keeps every constraint, which conftest.solve does with
-tests/checker.py.
-"""
+"""Random small configs that mix every feature; conftest.solve checks each success."""
 
 from __future__ import annotations
 
@@ -20,7 +15,6 @@ from .conftest import solve
 
 SEEDS = range(200)
 STRATEGIES = tuple(strategy.value for strategy in FirstSolutionStrategy)
-# Pairs of these must appear together in some random config.
 MAIN_FEATURES = (
     "capacity",
     "time_windows",
@@ -72,7 +66,7 @@ def random_config(seed: int) -> dict[str, Any]:
             cfg["speed"] = unit * rnd.choice([0.5, 2, 3])
         if rnd.random() < 0.2:
             rnd.choice(vehicles)["speed"] = unit * rnd.choice([0.5, 2, 4])
-    if rnd.random() < 0.25:  # vehicles with their own start and end nodes
+    if rnd.random() < 0.25:
         for vehicle in vehicles:
             if rnd.random() < 0.6:
                 vehicle["start_index"] = rnd.randrange(n)

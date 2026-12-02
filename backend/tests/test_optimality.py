@@ -1,8 +1,4 @@
-"""Compare with the exact optimum on instances small enough to enumerate.
-
-Finding the best routes is NP-hard, so only tiny instances have a known right answer:
-dynamic programming over every subset of stops (Held-Karp), which takes exponential time.
-"""
+"""Compare with the exact optimum (Held-Karp), affordable only for tiny instances."""
 
 from __future__ import annotations
 
@@ -18,14 +14,12 @@ from app.models import RoutingConfig
 from .checker import distance_matrix
 from .conftest import solve
 
-CASES = [(9, 1), (8, 3)]  # (stops, vehicles): one route, and routes split by capacity
-# (stops, vehicles, seed) where the default search stops above the optimum (OR-Tools 9.15),
-# so guided local search has something to improve.
+CASES = [(9, 1), (8, 3)]  # (stops, vehicles)
+# (stops, vehicles, seed) where the default search stops above the optimum (OR-Tools 9.15).
 SUBOPTIMAL = [(9, 1, 52), (9, 1, 57), (8, 3, 10), (8, 3, 19)]
 
 
 def instance(seed: int, stops: int, vehicles: int) -> dict[str, Any]:
-    """Random points; with several vehicles, demands and a capacity that forces a split."""
     rnd = random.Random(seed)
     locations = [
         {"id": i, "x": rnd.randint(0, 100), "y": rnd.randint(0, 100)} for i in range(stops + 1)
@@ -96,7 +90,7 @@ def tour_lengths(dist: list[list[int]], stops: int) -> list[float]:
 
 
 def test_exact_optimum_of_a_known_instance() -> None:
-    # A unit square around the depot: the best tour walks the perimeter.
+    # The best tour walks the square's perimeter.
     square = [(0, 0), (0, 10), (10, 10), (10, 0)]
     cfg = {
         "locations": [{"id": i, "x": x, "y": y} for i, (x, y) in enumerate(square)],

@@ -32,7 +32,6 @@ const setup = async () => {
   return { user, button };
 };
 
-/** The last downloaded file: its name and its text. */
 const downloaded = async (click: { mock: { contexts: unknown[] } }) => {
   const [blob] = createObjectURL.mock.lastCall ?? [];
   const link = click.mock.contexts.at(-1) as HTMLAnchorElement | undefined;

@@ -1,4 +1,3 @@
-// eslint.config.mjs
 import { defineConfig } from "eslint/config";
 import nextPlugin from "@next/eslint-plugin-next";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
@@ -7,11 +6,10 @@ import { createTypeScriptImportResolver } from "eslint-import-resolver-typescrip
 import importX from "eslint-plugin-import-x";
 import prettierPlugin from "eslint-plugin-prettier";
 import reactHooks from "eslint-plugin-react-hooks";
-import prettierConfig from "eslint-config-prettier"; // disables style rules that conflict with Prettier
+import prettierConfig from "eslint-config-prettier";
 
 export default defineConfig([
   {
-    // Global settings
     ignores: [
       ".next/**",
       "out/**",
@@ -25,7 +23,6 @@ export default defineConfig([
     ],
   },
 
-  // Next.js core rules (includes core-web-vitals)
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
     plugins: {
@@ -43,13 +40,12 @@ export default defineConfig([
     ...reactHooks.configs.flat.recommended,
   },
 
-  // TypeScript files
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
-        project: true, // enables type-aware rules (very powerful!)
+        project: true,
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -57,12 +53,10 @@ export default defineConfig([
       "@typescript-eslint": tsPlugin,
     },
     rules: {
-      // Strict & helpful TypeScript rules
       ...tsPlugin.configs["recommended-type-checked"].rules,
       ...tsPlugin.configs["strict-type-checked"].rules,
       ...tsPlugin.configs["stylistic-type-checked"].rules,
 
-      // Some popular strict rules (customize as needed)
       "@typescript-eslint/no-unused-vars": "error",
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/consistent-type-imports": "error",
@@ -72,7 +66,6 @@ export default defineConfig([
     },
   },
 
-  // Import sorting & validation
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
     plugins: {
@@ -108,14 +101,13 @@ export default defineConfig([
     },
   },
 
-  // Prettier integration (must be last)
   {
     plugins: {
       prettier: prettierPlugin,
     },
     rules: {
-      "prettier/prettier": "error", // shows Prettier errors as ESLint errors
+      "prettier/prettier": "error",
     },
   },
-  prettierConfig, // disables ESLint formatting rules that conflict with Prettier
+  prettierConfig, // last: turns off rules that conflict with Prettier
 ]);

@@ -2,7 +2,6 @@ from app.models import RoutingConfig
 
 
 def generate_depot_loading_block(cfg: RoutingConfig) -> str:
-    """Cap how many vehicles load or unload at a depot at once; unused vehicles take no slot."""
     has_slots = any(
         loc.loading_slots is not None and (loc.loading_time or loc.unloading_time)
         for loc in cfg.locations

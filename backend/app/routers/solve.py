@@ -140,7 +140,6 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
     time_limit = settings.time_limit(cfg.solver_options.time_limit_seconds)
     timeout = time_limit + settings.timeout_grace_seconds
     script = build_script(cfg)
-    # Validated config with every default filled in; only the time limit is overridden.
     config = cfg.model_dump(mode="json")
     config["solver_options"]["time_limit_seconds"] = time_limit
 

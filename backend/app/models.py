@@ -405,7 +405,6 @@ class RoutingConfig(_Model):
             and self.resources
             and min(self.resources.usage) < 0
         ):
-            # OR-Tools aborts the process on the negative arc costs these create.
             raise ValueError(
                 "first_solution_strategy CHRISTOFIDES needs non-negative costs; it can't be "
                 "combined with negative resource usage and a resource_usage weight"
@@ -415,7 +414,6 @@ class RoutingConfig(_Model):
         return self
 
     def _check_totals(self) -> None:
-        """Reject numbers that could add up past what the solver's 64-bit integers hold."""
         scale = self.distance_scale
         if self.distance_metric == DistanceMetric.MATRIX:
             scale = 1.0
@@ -456,7 +454,7 @@ class RoutingConfig(_Model):
                 )
 
     def _check_distance_precision(self) -> None:
-        """Reject points whose scaled distance rounds to 0; grid buckets avoid comparing all pairs."""
+        """Grid buckets find close points without comparing all pairs."""
         coords = [(loc.x or 0.0, loc.y or 0.0) for loc in self.locations]
         if self.distance_metric == DistanceMetric.HAVERSINE:
             measure = haversine_m

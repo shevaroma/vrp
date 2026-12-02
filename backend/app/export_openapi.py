@@ -1,7 +1,4 @@
-"""Write the API's OpenAPI schema; the frontend generates its zod schemas from it.
-
-Usage: python -m app.export_openapi [output path, default: openapi.json]
-"""
+"""Write the OpenAPI schema the frontend's zod schemas come from (default path: openapi.json)."""
 
 import json
 import sys
