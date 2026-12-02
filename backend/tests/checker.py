@@ -18,7 +18,9 @@ Data = dict[str, Any]
 def assert_feasible(cfg: Data, result: Data) -> None:
     if result["status"] != "success":
         return
-    found = violations(RoutingConfig.model_validate(cfg).model_dump(mode="json"), result)
+    found = violations(
+        RoutingConfig.model_validate(cfg).model_dump(mode="json"), result
+    )
     assert not found, "\n".join(found)
 
 
@@ -68,9 +70,12 @@ class _Check:
         self.routes = result["routes"]
         depot = cfg["depot_index"]
         self.starts = [
-            depot if v["start_index"] is None else v["start_index"] for v in self.vehicles
+            depot if v["start_index"] is None else v["start_index"]
+            for v in self.vehicles
         ]
-        self.ends = [depot if v["end_index"] is None else v["end_index"] for v in self.vehicles]
+        self.ends = [
+            depot if v["end_index"] is None else v["end_index"] for v in self.vehicles
+        ]
         self.depots = set(self.starts) | set(self.ends)
         self.dist, self.scale = distance_matrix(cfg)
         self.limits = cfg["constraints"]
@@ -85,7 +90,9 @@ class _Check:
 
     def run(self) -> list[str]:
         if len(self.routes) != len(self.vehicles):
-            return [f"routes: {len(self.routes)} routes for {len(self.vehicles)} vehicles"]
+            return [
+                f"routes: {len(self.routes)} routes for {len(self.vehicles)} vehicles"
+            ]
         self.check_routes()
         self.check_visits()
         self.check_pairs()
@@ -99,18 +106,27 @@ class _Check:
     def check_routes(self) -> None:
         for k, route in enumerate(self.routes):
             nodes = route["nodes"]
-            if (route["vehicle_index"], route["vehicle_id"]) != (k, self.vehicles[k]["id"]):
+            if (route["vehicle_index"], route["vehicle_id"]) != (
+                k,
+                self.vehicles[k]["id"],
+            ):
                 self.fail(f"route ids: route {k} is labelled {route['vehicle_index']}")
             if (nodes[0], nodes[-1]) != (self.starts[k], self.ends[k]):
                 self.fail(f"start/end: vehicle {k} runs {nodes}")
             if route["used"] != (len(nodes) > 2):
-                self.fail(f"used flag: vehicle {k} has used={route['used']} for {nodes}")
+                self.fail(
+                    f"used flag: vehicle {k} has used={route['used']} for {nodes}"
+                )
             for position, node in enumerate(nodes[1:-1], 1):
                 if node in self.depots:
-                    self.fail(f"depot visited: vehicle {k} stops at start/end node {node}")
+                    self.fail(
+                        f"depot visited: vehicle {k} stops at start/end node {node}"
+                    )
                 self.visits[node] += 1
                 self.stop_at[node] = (k, position)
-            length = sum(self.dist[a][b] for a, b in pairwise(nodes)) if route["used"] else 0
+            length = (
+                sum(self.dist[a][b] for a, b in pairwise(nodes)) if route["used"] else 0
+            )
             if route["distance"] != length:
                 self.fail(
                     f"route distance: vehicle {k} reports {route['distance']}, arcs add up to {length}"
@@ -133,16 +149,25 @@ class _Check:
                 self.fail(f"dropped: node {node} is both served and dropped")
             elif not visits and not dropped:
                 self.fail(f"missing: node {node} is neither served nor dropped")
-            elif dropped and node not in self.penalties and not self.cfg["allow_partial_solution"]:
+            elif (
+                dropped
+                and node not in self.penalties
+                and not self.cfg["allow_partial_solution"]
+            ):
                 self.fail(f"dropped: node {node} is not optional")
 
     def check_pairs(self) -> None:
         for pair in self.cfg["pickups_deliveries"] or []:
             pickup, delivery = pair["pickup"], pair["delivery"]
             if (pickup in self.dropped) != (delivery in self.dropped):
-                self.fail(f"pair: only one of pickup {pickup} and delivery {delivery} is dropped")
+                self.fail(
+                    f"pair: only one of pickup {pickup} and delivery {delivery} is dropped"
+                )
             elif pickup in self.stop_at and delivery in self.stop_at:
-                (by, at), (by_delivery, at_delivery) = self.stop_at[pickup], self.stop_at[delivery]
+                (by, at), (by_delivery, at_delivery) = (
+                    self.stop_at[pickup],
+                    self.stop_at[delivery],
+                )
                 if by != by_delivery:
                     self.fail(
                         f"pair: pickup {pickup} and delivery {delivery} are on different vehicles"
@@ -154,24 +179,34 @@ class _Check:
         if self.limits["capacity"]:
             pairs = self.cfg["pickups_deliveries"]
             change = (
-                self.pair_loads(pairs) if pairs else [loc["demand"] or 0 for loc in self.locations]
+                self.pair_loads(pairs)
+                if pairs
+                else [loc["demand"] or 0 for loc in self.locations]
             )
             unlimited = sum(c for c in change if c > 0)
             capacities = [
-                unlimited if v["capacity"] is None else v["capacity"] for v in self.vehicles
+                unlimited if v["capacity"] is None else v["capacity"]
+                for v in self.vehicles
             ]
             self.check_running_total("capacity", change, capacities)
         if resources := self.cfg["resources"]:
-            self.check_running_total("resource", resources["usage"], resources["capacities"])
+            self.check_running_total(
+                "resource", resources["usage"], resources["capacities"]
+            )
 
     def pair_loads(self, pairs: list[Data]) -> list[int]:
         change = [0] * len(self.locations)
         for pair in pairs:
-            load = max(self.locations[pair[end]]["demand"] or 0 for end in ("pickup", "delivery"))
+            load = max(
+                self.locations[pair[end]]["demand"] or 0
+                for end in ("pickup", "delivery")
+            )
             change[pair["pickup"]], change[pair["delivery"]] = load, -load
         return change
 
-    def check_running_total(self, name: str, change: list[int], limits: list[int]) -> None:
+    def check_running_total(
+        self, name: str, change: list[int], limits: list[int]
+    ) -> None:
         """A stop's change counts once the vehicle leaves it, so the end node's never does."""
         for k, route in enumerate(self.routes):
             held = 0
@@ -190,7 +225,8 @@ class _Check:
             or any(v["max_route_time"] for v in self.vehicles)
             or self.weights.get("total_time")
             or any(
-                loc["loading_slots"] is not None and (loc["loading_time"] or loc["unloading_time"])
+                loc["loading_slots"] is not None
+                and (loc["loading_time"] or loc["unloading_time"])
                 for loc in self.locations
             )
         )
@@ -198,13 +234,16 @@ class _Check:
     def check_times(self) -> None:
         if not any(route.get("arrival_times") for route in self.routes):
             if self.has_time_dimension():
-                self.fail("arrival times: missing although the model has a Time dimension")
+                self.fail(
+                    "arrival times: missing although the model has a Time dimension"
+                )
             return
         service, unloading = [], []
         for node, loc in enumerate(self.locations):
             at_depot = node in self.depots
             service.append(
-                (loc["service_time"] or 0) + ((loc["loading_time"] or 0) if at_depot else 0)
+                (loc["service_time"] or 0)
+                + ((loc["loading_time"] or 0) if at_depot else 0)
             )
             unloading.append((loc["unloading_time"] or 0) if at_depot else 0)
         soft_windows = bool(self.weights.get("tardiness"))
@@ -212,7 +251,9 @@ class _Check:
         for k, route in enumerate(self.routes):
             nodes, times = route["nodes"], route.get("arrival_times") or []
             if len(times) != len(nodes):
-                self.fail(f"arrival times: vehicle {k} has {len(times)} for {len(nodes)} nodes")
+                self.fail(
+                    f"arrival times: vehicle {k} has {len(times)} for {len(nodes)} nodes"
+                )
                 complete = False
                 continue
             travel = travel_time(self.cfg, self.dist, self.scale, self.vehicles[k])
@@ -225,7 +266,9 @@ class _Check:
             if self.limits["time_windows"]:
                 for node, at in zip(nodes, times, strict=True):
                     window = self.locations[node]["time_window"]
-                    if window and (at < window[0] or (at > window[1] and not soft_windows)):
+                    if window and (
+                        at < window[0] or (at > window[1] and not soft_windows)
+                    ):
                         self.fail(
                             f"time window: vehicle {k} is at node {node} at {at}, window {window}"
                         )
@@ -257,7 +300,9 @@ class _Check:
             for begin, _ in busy:
                 at_once = sum(start <= begin < end for start, end in busy)
                 if at_once > loc["loading_slots"]:
-                    self.fail(f"loading slots: {at_once} vehicles at depot {depot} at {begin}")
+                    self.fail(
+                        f"loading slots: {at_once} vehicles at depot {depot} at {begin}"
+                    )
                     break
 
     def check_distance_limits(self) -> None:
@@ -294,8 +339,13 @@ class _Check:
         for k, route in enumerate(self.routes):
             if route["used"]:
                 cost += sum(
-                    round(self.dist[a][b] * per_distance) for a, b in pairwise(route["nodes"])
+                    round(self.dist[a][b] * per_distance)
+                    for a, b in pairwise(route["nodes"])
                 )
-                cost += round(per_vehicle + per_fixed_cost * (self.vehicles[k]["fixed_cost"] or 0))
+                cost += round(
+                    per_vehicle + per_fixed_cost * (self.vehicles[k]["fixed_cost"] or 0)
+                )
         if self.result["objective"] != cost:
-            self.fail(f"objective: {self.result['objective']} reported, costs add up to {cost}")
+            self.fail(
+                f"objective: {self.result['objective']} reported, costs add up to {cost}"
+            )

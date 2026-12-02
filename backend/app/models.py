@@ -86,8 +86,12 @@ class _Model(BaseModel):
 class Constraints(_Model):
     capacity: bool = False
     time_windows: bool = False
-    max_route_distance: float | None = Field(default=None, ge=0, description="0 or null = no limit")
-    max_route_time: Quantity | None = Field(default=None, description="0 or null = no limit")
+    max_route_distance: float | None = Field(
+        default=None, ge=0, description="0 or null = no limit"
+    )
+    max_route_time: Quantity | None = Field(
+        default=None, description="0 or null = no limit"
+    )
 
 
 class DistanceMetric(StrEnum):
@@ -103,7 +107,10 @@ def haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
     """Great-circle distance in meters between (longitude, latitude) points in degrees."""
     lat1, lat2 = math.radians(a[1]), math.radians(b[1])
     dlat, dlon = lat2 - lat1, math.radians(b[0] - a[0])
-    h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    h = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    )
     return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(h)))
 
 
@@ -139,9 +146,9 @@ class Location(_Model):
 
 
 class Objective(_Model):
-    weights: dict[ObjectiveName, Annotated[float, Field(ge=0, le=MAX_NUMBER)]] | None = Field(
-        default_factory=lambda: {ObjectiveName.DISTANCE: 1.0}
-    )
+    weights: (
+        dict[ObjectiveName, Annotated[float, Field(ge=0, le=MAX_NUMBER)]] | None
+    ) = Field(default_factory=lambda: {ObjectiveName.DISTANCE: 1.0})
 
     @field_validator("weights")
     def integer_weights(cls, value: dict[str, float] | None) -> dict[str, float] | None:
@@ -162,7 +169,9 @@ class PickupDeliveryPair(_Model):
 
 
 class ResourceConstraint(_Model):
-    usage: list[Annotated[int, Field(ge=-MAX_NUMBER, le=MAX_NUMBER)]] = Field(min_length=1)
+    usage: list[Annotated[int, Field(ge=-MAX_NUMBER, le=MAX_NUMBER)]] = Field(
+        min_length=1
+    )
     capacities: list[Quantity] = Field(min_length=1)
     name: str | None = "Resource"
 
@@ -174,7 +183,9 @@ class ResourceConstraint(_Model):
 
 
 class SolverOptions(_Model):
-    first_solution_strategy: FirstSolutionStrategy = FirstSolutionStrategy.PATH_CHEAPEST_ARC
+    first_solution_strategy: FirstSolutionStrategy = (
+        FirstSolutionStrategy.PATH_CHEAPEST_ARC
+    )
     local_search_metaheuristic: LocalSearchMetaheuristic = Field(
         default=LocalSearchMetaheuristic.AUTOMATIC,
         description=(
@@ -187,7 +198,9 @@ class SolverOptions(_Model):
     )
     log_search: bool = False
 
-    @field_validator("first_solution_strategy", "local_search_metaheuristic", mode="before")
+    @field_validator(
+        "first_solution_strategy", "local_search_metaheuristic", mode="before"
+    )
     def normalize_enum(cls, value: Any) -> Any:
         return value.strip().upper() if isinstance(value, str) else value
 
@@ -210,18 +223,26 @@ class Vehicle(_Model):
     start_index: NonNegativeInt | None = None
     end_index: NonNegativeInt | None = None
     fixed_cost: float | None = Field(default=0.0, ge=0, le=MAX_NUMBER)
-    max_route_distance: float | None = Field(default=None, ge=0, description="0 or null = no limit")
-    max_route_time: Quantity | None = Field(default=None, description="0 or null = no limit")
+    max_route_distance: float | None = Field(
+        default=None, ge=0, description="0 or null = no limit"
+    )
+    max_route_time: Quantity | None = Field(
+        default=None, description="0 or null = no limit"
+    )
     skills: list[str] | None = None
     speed: PositiveFloat | None = Field(
-        default=None, description="Distance units per time unit; overrides the global speed."
+        default=None,
+        description="Distance units per time unit; overrides the global speed.",
     )
 
 
 class RoutingConfig(_Model):
-    name: str = Field(default="generated_vrp", description="Used to name the generated file")
+    name: str = Field(
+        default="generated_vrp", description="Used to name the generated file"
+    )
     description: str | None = Field(
-        default=None, description="Written as a comment at the top of the generated script."
+        default=None,
+        description="Written as a comment at the top of the generated script.",
     )
 
     locations: list[Location] = Field(min_length=1, max_length=MAX_LOCATIONS)
@@ -241,7 +262,8 @@ class RoutingConfig(_Model):
         description="Unscaled distance units per time unit, so travel time = distance / speed (default 1).",
     )
     time_matrix: list[list[Quantity]] | None = Field(
-        default=None, description="Travel times between locations; replaces distance / speed."
+        default=None,
+        description="Travel times between locations; replaces distance / speed.",
     )
 
     constraints: Constraints = Constraints()
@@ -267,15 +289,21 @@ class RoutingConfig(_Model):
         try:
             value.encode("utf-8")
         except UnicodeEncodeError:
-            raise ValueError("description cannot contain lone surrogate characters") from None
+            raise ValueError(
+                "description cannot contain lone surrogate characters"
+            ) from None
         return value
 
     def depot_nodes(self) -> set[int]:
         """Nodes used as a vehicle start or end; depot_index is the default for both."""
         nodes: set[int] = set()
         for vehicle in self.vehicles:
-            nodes.add(self.depot_index if vehicle.start_index is None else vehicle.start_index)
-            nodes.add(self.depot_index if vehicle.end_index is None else vehicle.end_index)
+            nodes.add(
+                self.depot_index if vehicle.start_index is None else vehicle.start_index
+            )
+            nodes.add(
+                self.depot_index if vehicle.end_index is None else vehicle.end_index
+            )
         return nodes
 
     @model_validator(mode="after")
@@ -284,7 +312,9 @@ class RoutingConfig(_Model):
 
         def check_node(label: str, node: int) -> None:
             if node >= num_locations:
-                raise ValueError(f"{label} {node} out of range (num locations {num_locations})")
+                raise ValueError(
+                    f"{label} {node} out of range (num locations {num_locations})"
+                )
 
         check_node("depot_index", self.depot_index)
         for vehicle in self.vehicles:
@@ -302,12 +332,18 @@ class RoutingConfig(_Model):
             raise ValueError("vehicle ids must be unique")
 
         def check_square(name: str, matrix: list[list[int]]) -> None:
-            if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
-                raise ValueError(f"{name} must be square with size == number of locations")
+            if len(matrix) != num_locations or any(
+                len(row) != num_locations for row in matrix
+            ):
+                raise ValueError(
+                    f"{name} must be square with size == number of locations"
+                )
 
         if self.distance_metric == DistanceMetric.MATRIX:
             if self.distance_matrix is None:
-                raise ValueError("distance_metric='matrix' requires distance_matrix data")
+                raise ValueError(
+                    "distance_metric='matrix' requires distance_matrix data"
+                )
             check_square("distance_matrix", self.distance_matrix)
         else:
             for idx, loc in enumerate(self.locations):
@@ -325,7 +361,9 @@ class RoutingConfig(_Model):
 
         if self.time_matrix is not None:
             check_square("time_matrix", self.time_matrix)
-            if self.speed is not None or any(v.speed is not None for v in self.vehicles):
+            if self.speed is not None or any(
+                v.speed is not None for v in self.vehicles
+            ):
                 raise ValueError("use either time_matrix or speed, not both")
 
         depot_nodes = self.depot_nodes()
@@ -358,7 +396,10 @@ class RoutingConfig(_Model):
         for pair in self.pickups_deliveries or []:
             if pair.pickup == pair.delivery:
                 raise ValueError("pickup and delivery must be different nodes")
-            for label, node in (("pickup index", pair.pickup), ("delivery index", pair.delivery)):
+            for label, node in (
+                ("pickup index", pair.pickup),
+                ("delivery index", pair.delivery),
+            ):
                 check_visit(
                     label,
                     node,
@@ -400,7 +441,8 @@ class RoutingConfig(_Model):
         if weights.get("resource_usage") and not self.resources:
             raise ValueError("resource_usage objective requires resources")
         if (
-            self.solver_options.first_solution_strategy == FirstSolutionStrategy.CHRISTOFIDES
+            self.solver_options.first_solution_strategy
+            == FirstSolutionStrategy.CHRISTOFIDES
             and weights.get("resource_usage")
             and self.resources
             and min(self.resources.usage) < 0
@@ -432,11 +474,19 @@ class RoutingConfig(_Model):
         weights = self.objective.weights or {}
         arcs = len(self.locations) + len(self.vehicles)
         totals = {
-            "distances": longest * scale * max(1.0, weights.get("distance", 1.0)) * arcs,
+            "distances": longest
+            * scale
+            * max(1.0, weights.get("distance", 1.0))
+            * arcs,
             "times": slowest * arcs
-            + max((loc.time_window[1] for loc in self.locations if loc.time_window), default=0)
+            + max(
+                (loc.time_window[1] for loc in self.locations if loc.time_window),
+                default=0,
+            )
             + sum(
-                (loc.service_time or 0) + (loc.loading_time or 0) + (loc.unloading_time or 0)
+                (loc.service_time or 0)
+                + (loc.loading_time or 0)
+                + (loc.unloading_time or 0)
                 for loc in self.locations
             ),
             "demands": sum(loc.demand or 0 for loc in self.locations),
@@ -493,10 +543,15 @@ class Route(BaseModel):
     vehicle_id: int = Field(description="The vehicle's `id`.")
     vehicle_index: int = Field(description="The vehicle's position in `vehicles`.")
     used: bool = Field(description="False when the vehicle stays at its start node.")
-    nodes: list[int] = Field(description="Location indices visited, start and end node included.")
-    distance: int = Field(description="Route distance in solver units (after `distance_scale`).")
+    nodes: list[int] = Field(
+        description="Location indices visited, start and end node included."
+    )
+    distance: int = Field(
+        description="Route distance in solver units (after `distance_scale`)."
+    )
     arrival_times: list[int] | None = Field(
-        default=None, description="Arrival time at each node; present when a Time dimension exists."
+        default=None,
+        description="Arrival time at each node; present when a Time dimension exists.",
     )
 
 
@@ -504,7 +559,9 @@ class SolveSuccess(BaseModel):
     status: Literal["success"]
     objective: int
     total_distance: int
-    routes: list[Route] = Field(description="One route per vehicle, in `vehicles` order.")
+    routes: list[Route] = Field(
+        description="One route per vehicle, in `vehicles` order."
+    )
     dropped_nodes: list[int] = Field(description="Location indices left unvisited.")
 
 
@@ -519,11 +576,15 @@ class SolveError(BaseModel):
     message: str
 
 
-SolveResult = Annotated[SolveSuccess | SolveNoSolution | SolveError, Field(discriminator="status")]
+SolveResult = Annotated[
+    SolveSuccess | SolveNoSolution | SolveError, Field(discriminator="status")
+]
 
 
 class ErrorDetail(BaseModel):
-    id: str = Field(description="Operation id, also sent in the `X-Operation-ID` header.")
+    id: str = Field(
+        description="Operation id, also sent in the `X-Operation-ID` header."
+    )
     error: str
 
 

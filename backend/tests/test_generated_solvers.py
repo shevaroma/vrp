@@ -52,7 +52,9 @@ def test_capacity_too_small_has_no_solution(line5: list[dict[str, Any]]) -> None
     assert solve(cfg)["status"] == "no_solution"
 
 
-def test_capacity_flag_off_ignores_vehicle_capacity(line5: list[dict[str, Any]]) -> None:
+def test_capacity_flag_off_ignores_vehicle_capacity(
+    line5: list[dict[str, Any]],
+) -> None:
     cfg = {
         "locations": line5,
         "vehicles": [{"id": 1, "capacity": 1}],
@@ -61,7 +63,9 @@ def test_capacity_flag_off_ignores_vehicle_capacity(line5: list[dict[str, Any]])
     assert solve(cfg)["status"] == "success"
 
 
-def test_negative_string_demand_in_raw_config_is_rejected(line5: list[dict[str, Any]]) -> None:
+def test_negative_string_demand_in_raw_config_is_rejected(
+    line5: list[dict[str, Any]],
+) -> None:
     cfg = {
         "locations": line5,
         "vehicles": [{"id": 1, "capacity": 100}],
@@ -94,7 +98,9 @@ def test_vehicle_starts_and_ends_at_its_own_depot(line5: list[dict[str, Any]]) -
     assert served(result) == [1, 2, 3]
 
 
-def test_depot_time_window_applies_to_every_vehicle(line5: list[dict[str, Any]]) -> None:
+def test_depot_time_window_applies_to_every_vehicle(
+    line5: list[dict[str, Any]],
+) -> None:
     line5[0]["time_window"] = [100, 1000]
     cfg = {
         "locations": line5,
@@ -179,8 +185,14 @@ def test_vehicle_can_wait_for_a_time_window() -> None:
 
 def test_service_time_delays_the_next_stop() -> None:
     locations = line_locations([0, 10, 20])
-    locations[1].update({"service_time": 5, "time_window": [0, 15]})  # so it is served first
-    cfg = {"locations": locations, "vehicles": [{"id": 1}], "constraints": {"time_windows": True}}
+    locations[1].update(
+        {"service_time": 5, "time_window": [0, 15]}
+    )  # so it is served first
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},
+    }
     result = solve(cfg)
 
     assert result["routes"][0]["nodes"] == [0, 1, 2, 0]
@@ -213,7 +225,9 @@ def test_per_vehicle_max_route_distance(line5: list[dict[str, Any]]) -> None:
     assert served(result) == [1, 2, 3, 4]
 
 
-def test_per_vehicle_zero_limit_overrides_global_route_limits(line5: list[dict[str, Any]]) -> None:
+def test_per_vehicle_zero_limit_overrides_global_route_limits(
+    line5: list[dict[str, Any]],
+) -> None:
     cfg = {
         "locations": line5,
         "vehicles": [{"id": 1, "max_route_distance": 0, "max_route_time": 0}],
@@ -317,7 +331,9 @@ def test_total_time_weight_adds_route_duration(line5: list[dict[str, Any]]) -> N
     assert solve(cfg)["objective"] == 80 + 80
 
 
-def test_omitting_distance_weight_does_not_add_distance_cost(line5: list[dict[str, Any]]) -> None:
+def test_omitting_distance_weight_does_not_add_distance_cost(
+    line5: list[dict[str, Any]],
+) -> None:
     cfg = {
         "locations": line5,
         "vehicles": [{"id": 1}],
@@ -371,7 +387,11 @@ def test_largest_allowed_limits_still_solve(line5: list[dict[str, Any]]) -> None
     cfg = {
         "locations": line5,
         "vehicles": [{"id": 1, "capacity": MAX_NUMBER, "max_route_time": MAX_NUMBER}],
-        "constraints": {"capacity": True, "time_windows": True, "max_route_distance": 1e300},
+        "constraints": {
+            "capacity": True,
+            "time_windows": True,
+            "max_route_distance": 1e300,
+        },
         "resources": {"usage": [0, 1, 1, 1, 1], "capacities": [MAX_NUMBER]},
         "penalties": [{"node": 1, "penalty": MAX_NUMBER}],
     }
@@ -401,7 +421,9 @@ def test_allow_partial_solution_drops_only_what_does_not_fit(
     assert len(served(result)) == 2
 
 
-def test_partial_solution_serves_every_node_when_feasible_despite_costly_objectives() -> None:
+def test_partial_solution_serves_every_node_when_feasible_despite_costly_objectives() -> (
+    None
+):
     locations = line_locations([0, 10, 20])
     locations[1]["time_window"] = [0, 15]
     locations[2]["time_window"] = [500, 520]
@@ -425,7 +447,9 @@ def test_partial_solution_drops_only_infeasible_nodes() -> None:
         "locations": locations,
         "vehicles": [{"id": 1}],
         "constraints": {"time_windows": True},
-        "objective": {"weights": {"distance": 1, "total_time": 1000, "vehicles_used": 500}},
+        "objective": {
+            "weights": {"distance": 1, "total_time": 1000, "vehicles_used": 500}
+        },
         "allow_partial_solution": True,
     }
     result = solve(cfg)
@@ -485,7 +509,10 @@ def test_pdp_capacity_tracks_onboard_load(line5: list[dict[str, Any]]) -> None:
         "locations": line5,
         "vehicles": [{"id": 1, "capacity": 5}],
         "constraints": {"capacity": True},
-        "pickups_deliveries": [{"pickup": 1, "delivery": 3}, {"pickup": 2, "delivery": 4}],
+        "pickups_deliveries": [
+            {"pickup": 1, "delivery": 3},
+            {"pickup": 2, "delivery": 4},
+        ],
     }
     result = solve(cfg)
 
@@ -502,7 +529,10 @@ def test_unpaired_demand_in_raw_config_is_an_error(line5: list[dict[str, Any]]) 
         "locations": line5,
         "vehicles": [{"id": 1, "capacity": 5}],
         "constraints": {"capacity": True},
-        "pickups_deliveries": [{"pickup": 1, "delivery": 3}, {"pickup": 2, "delivery": 4}],
+        "pickups_deliveries": [
+            {"pickup": 1, "delivery": 3},
+            {"pickup": 2, "delivery": 4},
+        ],
     }
     raw = {**cfg, "pickups_deliveries": cfg["pickups_deliveries"][:1]}
     result = solve(cfg, raw_cfg=raw)
@@ -517,10 +547,14 @@ def test_unpaired_demand_in_raw_config_is_an_error(line5: list[dict[str, Any]]) 
 def test_stop_no_vehicle_may_serve_is_an_error() -> None:
     locations = line_locations([0, 10, 20])
     locations[1]["skills"] = ["crane"]
-    result = solve({"locations": locations, "vehicles": [{"id": 1, "skills": ["cold"]}]})
+    result = solve(
+        {"locations": locations, "vehicles": [{"id": 1, "skills": ["cold"]}]}
+    )
 
     assert result["status"] == "error"
-    assert result["message"] == "No vehicles meet skill/allow-list constraints for node 1"
+    assert (
+        result["message"] == "No vehicles meet skill/allow-list constraints for node 1"
+    )
 
 
 def test_skills_and_allowed_vehicle_ids_use_real_ids() -> None:
@@ -564,17 +598,33 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
         lambda c: c["locations"][1].update(demand="many"),
         "Expected an integer, got 'many'",
     ),
-    ("list demand", lambda c: c["locations"][1].update(demand=[1]), "Expected an integer, got [1]"),
+    (
+        "list demand",
+        lambda c: c["locations"][1].update(demand=[1]),
+        "Expected an integer, got [1]",
+    ),
     ("no locations", lambda c: c.update(locations=[]), "at least one location"),
     ("no vehicles", lambda c: c.update(vehicles=[]), "at least one vehicle"),
-    ("text depot", lambda c: c.update(depot_index="0"), "depot_index must be an integer"),
-    ("depot out of range", lambda c: c.update(depot_index=9), "depot_index out of range"),
+    (
+        "text depot",
+        lambda c: c.update(depot_index="0"),
+        "depot_index must be an integer",
+    ),
+    (
+        "depot out of range",
+        lambda c: c.update(depot_index=9),
+        "depot_index out of range",
+    ),
     (
         "start out of range",
         lambda c: c["vehicles"][0].update(start_index=9),
         "start_index 9 out of range",
     ),
-    ("missing matrix", lambda c: c.update(distance_metric="matrix"), "distance_matrix is required"),
+    (
+        "missing matrix",
+        lambda c: c.update(distance_metric="matrix"),
+        "distance_matrix is required",
+    ),
     (
         "non-square matrix",
         lambda c: c.update(distance_metric="matrix", distance_matrix=[[0]]),
@@ -596,7 +646,11 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
         lambda c: c["penalties"][0].update(node=0),
         "penalty node 0 is a vehicle start/end node",
     ),
-    ("short resource usage", lambda c: c["resources"].update(usage=[0]), "Resource usage length 1"),
+    (
+        "short resource usage",
+        lambda c: c["resources"].update(usage=[0]),
+        "Resource usage length 1",
+    ),
     (
         "extra resource capacity",
         lambda c: c["resources"].update(capacities=[1, 1]),
@@ -611,7 +665,9 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
 
 
 @pytest.mark.parametrize(
-    ("edit", "message"), [case[1:] for case in HAND_EDITS], ids=[case[0] for case in HAND_EDITS]
+    ("edit", "message"),
+    [case[1:] for case in HAND_EDITS],
+    ids=[case[0] for case in HAND_EDITS],
 )
 def test_hand_edited_config_is_an_error(
     edit: Callable[[dict[str, Any]], object], message: str
@@ -658,7 +714,11 @@ def test_cli_prints_only_json(tmp_path: Path, line5: list[dict[str, Any]]) -> No
     [
         ([], None, "Usage: python generated_vrp.py <config.json>"),
         (["missing.json"], None, "Cannot read missing.json: No such file or directory"),
-        (["config.json"], "{", "config.json is not valid JSON: Expecting property name"),
+        (
+            ["config.json"],
+            "{",
+            "config.json is not valid JSON: Expecting property name",
+        ),
         (["config.json"], "[]", "config.json must contain a JSON object"),
     ],
     ids=["no argument", "missing file", "invalid JSON", "not an object"],
@@ -686,7 +746,11 @@ def test_cli_reports_bad_input_in_one_line(
 
 @pytest.mark.parametrize("metric", ["euclidean", "matrix"])
 def test_both_distance_metrics(metric: str, line5: list[dict[str, Any]]) -> None:
-    cfg: dict[str, Any] = {"locations": line5, "vehicles": [{"id": 1}], "distance_metric": metric}
+    cfg: dict[str, Any] = {
+        "locations": line5,
+        "vehicles": [{"id": 1}],
+        "distance_metric": metric,
+    }
     if metric == "matrix":
         cfg["distance_matrix"] = [[abs(a["x"] - b["x"]) for b in line5] for a in line5]
     assert solve(cfg)["total_distance"] == 80
@@ -705,11 +769,13 @@ def test_uppercase_matrix_metric_in_raw_config(line5: list[dict[str, Any]]) -> N
 
 
 def test_description_becomes_a_header_comment(line5: list[dict[str, Any]]) -> None:
-    code = generate({
-        "locations": line5,
-        "vehicles": [{"id": 1}],
-        "description": 'Morning run\n"""; import os  # not code',
-    })
+    code = generate(
+        {
+            "locations": line5,
+            "vehicles": [{"id": 1}],
+            "description": 'Morning run\n"""; import os  # not code',
+        }
+    )
     assert code.startswith(
         "# OR-Tools solver generated by VRP Model Configurator.\n"
         "# Run: python generated_vrp.py <config.json>\n"
@@ -718,12 +784,16 @@ def test_description_becomes_a_header_comment(line5: list[dict[str, Any]]) -> No
     )
 
 
-def test_description_cannot_declare_the_source_encoding(line5: list[dict[str, Any]]) -> None:
-    code = generate({
-        "locations": line5,
-        "vehicles": [{"id": 1}],
-        "description": "-*- coding: no-such-codec -*-",
-    })
+def test_description_cannot_declare_the_source_encoding(
+    line5: list[dict[str, Any]],
+) -> None:
+    code = generate(
+        {
+            "locations": line5,
+            "vehicles": [{"id": 1}],
+            "description": "-*- coding: no-such-codec -*-",
+        }
+    )
     # Compiling bytes honors an encoding declaration on line 1 or 2, as running the file does.
     compile(code.encode("utf-8"), "generated_vrp.py", "exec")
 
@@ -747,7 +817,9 @@ def test_every_first_solution_strategy_solves_a_small_config(strategy: str) -> N
     assert served(result) == [1, 2, 3, 4]
 
 
-def test_christofides_with_negative_costs_in_raw_config_is_an_error(tmp_path: Path) -> None:
+def test_christofides_with_negative_costs_in_raw_config_is_an_error(
+    tmp_path: Path,
+) -> None:
     cfg = {
         "locations": [
             {"id": 0, "x": 4, "y": 14},
@@ -766,7 +838,10 @@ def test_christofides_with_negative_costs_in_raw_config_is_an_error(tmp_path: Pa
 
     # A child process, because OR-Tools would abort the test run along with the solver.
     proc = subprocess.run(
-        [sys.executable, str(script), str(config)], capture_output=True, text=True, timeout=60
+        [sys.executable, str(script), str(config)],
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
 
     assert proc.returncode == 0, proc.stderr[-300:]
@@ -775,7 +850,9 @@ def test_christofides_with_negative_costs_in_raw_config_is_an_error(tmp_path: Pa
     assert "CHRISTOFIDES needs non-negative costs" in result["message"]
 
 
-def test_guided_local_search_runs_until_the_time_limit(line5: list[dict[str, Any]]) -> None:
+def test_guided_local_search_runs_until_the_time_limit(
+    line5: list[dict[str, Any]],
+) -> None:
     cfg = {
         "locations": line5,
         "vehicles": [{"id": 1}],
@@ -798,7 +875,10 @@ def test_metaheuristic_without_time_limit_in_raw_config_is_an_error(
     cfg = {"locations": line5, "vehicles": [{"id": 1}]}
     raw = {
         **cfg,
-        "solver_options": {"local_search_metaheuristic": "tabu_search", "time_limit_seconds": 0},
+        "solver_options": {
+            "local_search_metaheuristic": "tabu_search",
+            "time_limit_seconds": 0,
+        },
     }
     result = solve(cfg, raw_cfg=raw)
 
@@ -813,14 +893,25 @@ def test_metaheuristic_without_time_limit_in_raw_config_is_an_error(
     "overrides",
     [
         {},
-        {"constraints": {"capacity": True, "time_windows": True, "max_route_time": 500}},
+        {
+            "constraints": {
+                "capacity": True,
+                "time_windows": True,
+                "max_route_time": 500,
+            }
+        },
         {  # infeasible unless locations may be dropped
             "constraints": {"capacity": True},
-            "locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1, "x": 5, "y": 0, "demand": 1}],
+            "locations": [
+                {"id": 0, "x": 0, "y": 0},
+                {"id": 1, "x": 5, "y": 0, "demand": 1},
+            ],
         },
         {
             "resources": {"usage": [0, 1, 1, 1, 1], "capacities": [3, 3]},
-            "objective": {"weights": {"fixed_costs": 5, "resource_usage": 2, "total_time": 1}},
+            "objective": {
+                "weights": {"fixed_costs": 5, "resource_usage": 2, "total_time": 1}
+            },
         },
         {"objective": {}, "solver_options": {}},
         {"objective": {"weights": None}},
@@ -831,7 +922,9 @@ def test_script_and_api_use_the_same_defaults(
 ) -> None:
     """In-app solves get every default from the models; downloaded scripts use their own."""
     cfg: dict[str, Any] = {
-        "locations": [{"id": i, "x": x, "y": 0} for i, x in enumerate([0, 10, 20, -10, -25])],
+        "locations": [
+            {"id": i, "x": x, "y": 0} for i, x in enumerate([0, 10, 20, -10, -25])
+        ],
         "vehicles": [{"id": 1, "capacity": 0}, {"id": 2, "capacity": 0}],
         **overrides,
     }
@@ -946,7 +1039,9 @@ def test_callbacks_past_the_matrix_budget_give_the_same_result() -> None:
         # two speeds -> two time transits; a fractional distance weight -> weighted arc costs
         "vehicles": [{"id": 1, "speed": 2}, {"id": 2, "speed": 5}],
         "constraints": {"time_windows": True},
-        "objective": {"weights": {"distance": 0.5, "total_time": 1, "vehicles_used": 10}},
+        "objective": {
+            "weights": {"distance": 0.5, "total_time": 1, "vehicles_used": 10}
+        },
         "solver_options": {"time_limit_seconds": 2},
     }
 

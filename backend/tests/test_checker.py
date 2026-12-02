@@ -20,13 +20,23 @@ Data = dict[str, Any]
 # Each breakage below needs its feature active here.
 CONFIG: Data = {
     "locations": [
-        {"id": 0, "x": 0, "y": 0, "loading_slots": 1, "loading_time": 2, "time_window": [0, 1000]},
+        {
+            "id": 0,
+            "x": 0,
+            "y": 0,
+            "loading_slots": 1,
+            "loading_time": 2,
+            "time_window": [0, 1000],
+        },
         {"id": 1, "x": 10, "y": 0, "demand": 2, "time_window": [0, 500]},
         {"id": 2, "x": 20, "y": 0, "demand": 2},
         {"id": 3, "x": 0, "y": 10, "skills": ["cold"]},
         {"id": 4, "x": 0, "y": 20, "allowed_vehicle_ids": [2]},
     ],
-    "vehicles": [{"id": 1, "capacity": 5, "skills": ["cold"]}, {"id": 2, "capacity": 5}],
+    "vehicles": [
+        {"id": 1, "capacity": 5, "skills": ["cold"]},
+        {"id": 2, "capacity": 5},
+    ],
     "constraints": {
         "capacity": True,
         "time_windows": True,
@@ -40,7 +50,9 @@ CONFIG: Data = {
 
 
 def serving(result: Data, node: int) -> int:
-    return next(k for k, route in enumerate(result["routes"]) if node in route["nodes"][1:-1])
+    return next(
+        k for k, route in enumerate(result["routes"]) if node in route["nodes"][1:-1]
+    )
 
 
 def remove(route: Data, node: int) -> None:
@@ -113,7 +125,9 @@ def travel_time(_cfg: Data, result: Data) -> None:
 
 def time_window(cfg: Data, result: Data) -> None:
     route = result["routes"][0]
-    cfg["locations"][route["nodes"][1]]["time_window"] = [route["arrival_times"][1] + 1] * 2
+    cfg["locations"][route["nodes"][1]]["time_window"] = [
+        route["arrival_times"][1] + 1
+    ] * 2
 
 
 def arrival_times(_cfg: Data, result: Data) -> None:

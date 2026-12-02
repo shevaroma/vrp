@@ -22,9 +22,13 @@ SUBOPTIMAL = [(9, 1, 52), (9, 1, 57), (8, 3, 10), (8, 3, 19)]
 def instance(seed: int, stops: int, vehicles: int) -> dict[str, Any]:
     rnd = random.Random(seed)
     locations = [
-        {"id": i, "x": rnd.randint(0, 100), "y": rnd.randint(0, 100)} for i in range(stops + 1)
+        {"id": i, "x": rnd.randint(0, 100), "y": rnd.randint(0, 100)}
+        for i in range(stops + 1)
     ]
-    cfg: dict[str, Any] = {"locations": locations, "vehicles": [{"id": v} for v in range(vehicles)]}
+    cfg: dict[str, Any] = {
+        "locations": locations,
+        "vehicles": [{"id": v} for v in range(vehicles)],
+    }
     if vehicles > 1:
         demands = [rnd.randint(1, 4) for _ in range(stops)]
         for location, demand in zip(locations[1:], demands, strict=True):
@@ -43,8 +47,13 @@ def optimum(cfg: dict[str, Any]) -> int:
     stops = len(data["locations"]) - 1
     tours = tour_lengths(dist, stops)
     demand = [location["demand"] or 0 for location in data["locations"][1:]]
-    loads = [sum(d for i, d in enumerate(demand) if mask >> i & 1) for mask in range(1 << stops)]
-    capacity = data["vehicles"][0]["capacity"] if data["constraints"]["capacity"] else math.inf
+    loads = [
+        sum(d for i, d in enumerate(demand) if mask >> i & 1)
+        for mask in range(1 << stops)
+    ]
+    capacity = (
+        data["vehicles"][0]["capacity"] if data["constraints"]["capacity"] else math.inf
+    )
 
     @functools.cache
     def cheapest(mask: int, vehicles: int) -> float:
@@ -70,7 +79,9 @@ def optimum(cfg: dict[str, Any]) -> int:
 
 def tour_lengths(dist: list[list[int]], stops: int) -> list[float]:
     """Shortest round trip from depot 0 through each subset of stops 1..stops, by bitmask."""
-    path: dict[tuple[int, int], int] = {}  # (subset, last stop) -> shortest path from the depot
+    path: dict[tuple[int, int], int] = (
+        {}
+    )  # (subset, last stop) -> shortest path from the depot
     tours = [0.0] * (1 << stops)
     for mask in range(1, 1 << stops):
         members = [i for i in range(stops) if mask >> i & 1]
@@ -101,7 +112,9 @@ def test_exact_optimum_of_a_known_instance() -> None:
 
 @pytest.mark.parametrize("seed", range(10))
 @pytest.mark.parametrize(("stops", "vehicles"), CASES)
-def test_default_search_never_beats_the_optimum(stops: int, vehicles: int, seed: int) -> None:
+def test_default_search_never_beats_the_optimum(
+    stops: int, vehicles: int, seed: int
+) -> None:
     cfg = instance(seed, stops, vehicles)
     result = solve(cfg)  # also checked against every constraint
 
@@ -110,7 +123,9 @@ def test_default_search_never_beats_the_optimum(stops: int, vehicles: int, seed:
 
 
 @pytest.mark.parametrize(("stops", "vehicles", "seed"), SUBOPTIMAL)
-def test_guided_local_search_reaches_the_optimum(stops: int, vehicles: int, seed: int) -> None:
+def test_guided_local_search_reaches_the_optimum(
+    stops: int, vehicles: int, seed: int
+) -> None:
     cfg = instance(seed, stops, vehicles)
     cfg["solver_options"] = {
         "local_search_metaheuristic": "GUIDED_LOCAL_SEARCH",

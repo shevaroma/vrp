@@ -34,7 +34,9 @@ def test_valid_config_passes() -> None:
     "overrides",
     [
         {"constraints": {"allow_split_deliveries": True}},  # removed, never supported
-        {"objective": {"weights": {"distance": 1}, "primary": "distance"}},  # removed no-op
+        {
+            "objective": {"weights": {"distance": 1}, "primary": "distance"}
+        },  # removed no-op
         {"typo_field": 1},
     ],
 )
@@ -76,13 +78,15 @@ def test_fractional_distance_weight_is_allowed() -> None:
 
 def test_tardiness_requires_time_windows() -> None:
     assert_invalid(
-        base_cfg(objective={"weights": {"distance": 1, "tardiness": 10}}), "time_windows"
+        base_cfg(objective={"weights": {"distance": 1, "tardiness": 10}}),
+        "time_windows",
     )
 
 
 def test_resource_usage_requires_resources() -> None:
     assert_invalid(
-        base_cfg(objective={"weights": {"distance": 1, "resource_usage": 1}}), "resources"
+        base_cfg(objective={"weights": {"distance": 1, "resource_usage": 1}}),
+        "resources",
     )
 
 
@@ -108,16 +112,27 @@ def test_numeric_string_demand_is_coerced() -> None:
             "location ids must be unique",
         ),
         ({"distance_metric": "matrix"}, "requires distance_matrix"),
-        ({"locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1}]}, "missing x/y coordinates"),
-        ({"pickups_deliveries": [{"pickup": 1, "delivery": 1}]}, "must be different nodes"),
-        ({"resources": {"usage": [0, 1], "capacities": [5]}}, "resource usage length 2"),
+        (
+            {"locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1}]},
+            "missing x/y coordinates",
+        ),
+        (
+            {"pickups_deliveries": [{"pickup": 1, "delivery": 1}]},
+            "must be different nodes",
+        ),
+        (
+            {"resources": {"usage": [0, 1], "capacities": [5]}},
+            "resource usage length 2",
+        ),
         (
             {"resources": {"usage": [0, 1, 1, 1], "capacities": [5, 5]}},
             "resource capacities length 2",
         ),
     ],
 )
-def test_inconsistent_config_is_rejected(overrides: dict[str, Any], message: str) -> None:
+def test_inconsistent_config_is_rejected(
+    overrides: dict[str, Any], message: str
+) -> None:
     assert_invalid(base_cfg(**overrides), message)
 
 
@@ -190,7 +205,9 @@ def test_christofides_rejects_negative_costs() -> None:
 
     # Each part on its own is fine.
     RoutingConfig.model_validate({**cfg, "objective": {"weights": {"distance": 1}}})
-    RoutingConfig.model_validate({**cfg, "resources": {"usage": [0, 1, 1, 1], "capacities": [5]}})
+    RoutingConfig.model_validate(
+        {**cfg, "resources": {"usage": [0, 1, 1, 1], "capacities": [5]}}
+    )
     RoutingConfig.model_validate({**cfg, "solver_options": {}})
 
 
@@ -220,7 +237,10 @@ def test_metaheuristic_is_case_insensitive() -> None:
 def test_self_stopping_metaheuristics_allow_no_time_limit(metaheuristic: str) -> None:
     RoutingConfig.model_validate(
         base_cfg(
-            solver_options={"local_search_metaheuristic": metaheuristic, "time_limit_seconds": 0}
+            solver_options={
+                "local_search_metaheuristic": metaheuristic,
+                "time_limit_seconds": 0,
+            }
         )
     )
 
@@ -241,20 +261,26 @@ def test_metaheuristic_that_never_stops_needs_a_time_limit() -> None:
     ("description", "message"),
     [("a\x00b", "NUL"), ("a\ud800b", "surrogate")],
 )
-def test_description_must_fit_in_a_source_comment(description: str, message: str) -> None:
+def test_description_must_fit_in_a_source_comment(
+    description: str, message: str
+) -> None:
     assert_invalid(base_cfg(description=description), message)
 
 
 @pytest.mark.parametrize("seconds", [-1, 3601])
 def test_time_limit_is_bounded(seconds: int) -> None:
-    assert_invalid(base_cfg(solver_options={"time_limit_seconds": seconds}), "time_limit")
+    assert_invalid(
+        base_cfg(solver_options={"time_limit_seconds": seconds}), "time_limit"
+    )
 
 
 def test_precision_check_scales_to_many_locations() -> None:
     import time
 
     # 100 x 100 grid, 10 units apart: nothing rounds to 0, so every point is checked
-    locations = [{"id": i, "x": (i % 100) * 10, "y": (i // 100) * 10} for i in range(10_000)]
+    locations = [
+        {"id": i, "x": (i % 100) * 10, "y": (i // 100) * 10} for i in range(10_000)
+    ]
     started = time.perf_counter()
     RoutingConfig.model_validate(base_cfg(locations=locations))
     assert time.perf_counter() - started < 2
@@ -285,18 +311,25 @@ def test_speed_must_be_positive(speed: float) -> None:
 
 def test_haversine_needs_longitude_latitude() -> None:
     locations = [{"id": 0, "x": 30.5, "y": 50.4}, {"id": 1, "x": 30.6, "y": 95}]
-    assert_invalid(base_cfg(locations=locations, distance_metric="haversine"), "latitude")
+    assert_invalid(
+        base_cfg(locations=locations, distance_metric="haversine"), "latitude"
+    )
 
 
 def test_haversine_precision_check_uses_meters() -> None:
     # about 0.11 m apart: rounds to 0 m unless scaled up
     locations = [{"id": 0, "x": 30.5, "y": 50.4}, {"id": 1, "x": 30.5, "y": 50.400001}]
-    assert_invalid(base_cfg(locations=locations, distance_metric="haversine"), "distance_scale")
+    assert_invalid(
+        base_cfg(locations=locations, distance_metric="haversine"), "distance_scale"
+    )
     RoutingConfig.model_validate(
         base_cfg(locations=locations, distance_metric="haversine", distance_scale=100)
     )
     # whole-meter distances between real addresses pass as is
-    city = [{"id": 0, "x": 30.5234, "y": 50.4501}, {"id": 1, "x": 30.5241, "y": 50.4510}]
+    city = [
+        {"id": 0, "x": 30.5234, "y": 50.4501},
+        {"id": 1, "x": 30.5241, "y": 50.4510},
+    ]
     RoutingConfig.model_validate(base_cfg(locations=city, distance_metric="haversine"))
 
 
@@ -346,7 +379,10 @@ def test_too_large_location_numbers_are_rejected(field: str, value: object) -> N
 @pytest.mark.parametrize(
     ("label", "overrides"),
     [
-        ("distances", {"distance_scale": 1e15, "objective": {"weights": {"distance": 1000}}}),
+        (
+            "distances",
+            {"distance_scale": 1e15, "objective": {"weights": {"distance": 1000}}},
+        ),
         (
             "distances",
             {
@@ -365,7 +401,10 @@ def test_too_large_location_numbers_are_rejected(field: str, value: object) -> N
                 "vehicles": [{"id": i} for i in range(600)],
             },
         ),
-        ("demands", {"locations": line_locations(list(range(0, 6000, 10)), demand=MAX_NUMBER)}),
+        (
+            "demands",
+            {"locations": line_locations(list(range(0, 6000, 10)), demand=MAX_NUMBER)},
+        ),
         (
             "vehicle costs",
             {

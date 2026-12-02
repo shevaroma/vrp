@@ -50,9 +50,15 @@ def random_config(seed: int) -> dict[str, Any]:
     if rnd.random() < 0.15:  # two stops at the same place
         a, b = rnd.sample(range(1, n), 2)
         points[b] = points[a]
-    locations: list[dict[str, Any]] = [{"id": i, "x": x, "y": y} for i, (x, y) in enumerate(points)]
+    locations: list[dict[str, Any]] = [
+        {"id": i, "x": x, "y": y} for i, (x, y) in enumerate(points)
+    ]
     vehicles: list[dict[str, Any]] = [{"id": 10 + v} for v in range(m)]
-    cfg: dict[str, Any] = {"locations": locations, "vehicles": vehicles, "distance_metric": metric}
+    cfg: dict[str, Any] = {
+        "locations": locations,
+        "vehicles": vehicles,
+        "distance_metric": metric,
+    }
     if metric == "matrix":
         cfg["distance_matrix"] = _random_matrix(rnd, n, zero_share=0.05)
     elif metric == "euclidean" and rnd.random() < 0.25:
@@ -72,7 +78,11 @@ def random_config(seed: int) -> dict[str, Any]:
                 vehicle["start_index"] = rnd.randrange(n)
             if rnd.random() < 0.6:
                 vehicle["end_index"] = rnd.randrange(n)
-    depots = {vehicle.get(key, 0) for vehicle in vehicles for key in ("start_index", "end_index")}
+    depots = {
+        vehicle.get(key, 0)
+        for vehicle in vehicles
+        for key in ("start_index", "end_index")
+    }
     stops = [node for node in range(n) if node not in depots]
 
     # Time windows and route limits are scaled to the instance's longest trip.
@@ -103,14 +113,19 @@ def random_config(seed: int) -> dict[str, Any]:
         for node in stops:
             if rnd.random() < 0.7:
                 opens = rnd.randint(0, 3 * trip)
-                locations[node]["time_window"] = [opens, opens + rnd.randint(trip, 5 * trip)]
+                locations[node]["time_window"] = [
+                    opens,
+                    opens + rnd.randint(trip, 5 * trip),
+                ]
         if rnd.random() < 0.3:
             for depot in depots:
                 locations[depot]["time_window"] = [0, rnd.randint(6 * trip, 20 * trip)]
     if rnd.random() < 0.2:
         constraints["max_route_distance"] = round(rnd.uniform(1.5, 4) * longest_arc, 2)
     if rnd.random() < 0.1:
-        rnd.choice(vehicles)["max_route_distance"] = round(rnd.uniform(1, 3) * longest_arc, 2)
+        rnd.choice(vehicles)["max_route_distance"] = round(
+            rnd.uniform(1, 3) * longest_arc, 2
+        )
     if rnd.random() < 0.2:
         constraints["max_route_time"] = round(rnd.uniform(2, 6) * trip)
     if rnd.random() < 0.1:
@@ -150,7 +165,9 @@ def random_config(seed: int) -> dict[str, Any]:
     if rnd.random() < 0.25 and stops:
         top = 3 * max(1, *map(max, dist))
         dropped = rnd.sample(stops, rnd.randint(1, min(2, len(stops))))
-        cfg["penalties"] = [{"node": node, "penalty": rnd.randint(1, top)} for node in dropped]
+        cfg["penalties"] = [
+            {"node": node, "penalty": rnd.randint(1, top)} for node in dropped
+        ]
     if rnd.random() < 0.2:
         cfg["allow_partial_solution"] = True
     if rnd.random() < 0.25:
@@ -181,8 +198,12 @@ def random_config(seed: int) -> dict[str, Any]:
     cfg["solver_options"] = {"time_limit_seconds": 1}
     if rnd.random() < 0.2:
         strategy = rnd.choice(STRATEGIES)
-        negative_costs = weights_on(cfg, "resource_usage") and min(cfg["resources"]["usage"]) < 0
-        if strategy != "CHRISTOFIDES" or not negative_costs:  # see RoutingConfig validation
+        negative_costs = (
+            weights_on(cfg, "resource_usage") and min(cfg["resources"]["usage"]) < 0
+        )
+        if (
+            strategy != "CHRISTOFIDES" or not negative_costs
+        ):  # see RoutingConfig validation
             cfg["solver_options"]["first_solution_strategy"] = strategy
     return cfg
 
@@ -191,9 +212,14 @@ def weights_on(cfg: dict[str, Any], name: str) -> bool:
     return bool(((cfg.get("objective") or {}).get("weights") or {}).get(name))
 
 
-def _random_matrix(rnd: random.Random, n: int, zero_share: float = 0.0) -> list[list[int]]:
+def _random_matrix(
+    rnd: random.Random, n: int, zero_share: float = 0.0
+) -> list[list[int]]:
     return [
-        [0 if a == b else rnd.randint(0 if rnd.random() < zero_share else 1, 60) for b in range(n)]
+        [
+            0 if a == b else rnd.randint(0 if rnd.random() < zero_share else 1, 60)
+            for b in range(n)
+        ]
         for a in range(n)
     ]
 
@@ -236,14 +262,18 @@ def test_random_config_solves_within_its_constraints(seed: int) -> None:
 
     if result["status"] == "error":
         # The only error a valid config can get: a stop no vehicle may serve.
-        assert result["message"].startswith("No vehicles meet skill/allow-list constraints")
+        assert result["message"].startswith(
+            "No vehicles meet skill/allow-list constraints"
+        )
     else:
         assert result["status"] in {"success", "no_solution"}
 
 
 def test_random_configs_combine_the_main_features() -> None:
     seen = [features(random_config(seed)) for seed in SEEDS]
-    together = {pair for found in seen for pair in itertools.combinations(sorted(found), 2)}
+    together = {
+        pair for found in seen for pair in itertools.combinations(sorted(found), 2)
+    }
     exclusive = {("haversine", "matrix")}
     missing = [
         pair

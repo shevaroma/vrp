@@ -2,7 +2,9 @@ from app.models import RoutingConfig
 
 
 def generate_max_route_time_block(cfg: RoutingConfig) -> str:
-    has_limit = bool(cfg.constraints.max_route_time) or any(v.max_route_time for v in cfg.vehicles)
+    has_limit = bool(cfg.constraints.max_route_time) or any(
+        v.max_route_time for v in cfg.vehicles
+    )
     if not has_limit:
         return ""
 

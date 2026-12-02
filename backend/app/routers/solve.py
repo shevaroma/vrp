@@ -17,7 +17,9 @@ logger = logging.getLogger("vrp")
 router = APIRouter()
 
 RETRY_AFTER_SECONDS = 5
-CLIENT_CLOSED_REQUEST = 499  # nginx's code for a client that left; only the log shows it
+CLIENT_CLOSED_REQUEST = (
+    499  # nginx's code for a client that left; only the log shows it
+)
 
 
 def _env_int(name: str, default: int) -> int:
@@ -65,7 +67,9 @@ _result_adapter: TypeAdapter[SolveResult] = TypeAdapter(SolveResult)
 def _error(
     status_code: int, op_id: str, message: str, headers: dict[str, str] | None = None
 ) -> HTTPException:
-    return HTTPException(status_code, detail={"id": op_id, "error": message}, headers=headers)
+    return HTTPException(
+        status_code, detail={"id": op_id, "error": message}, headers=headers
+    )
 
 
 async def _client_left(request: Request) -> None:
@@ -119,16 +123,18 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
     """Run the generated solver in a child process, with a capped time limit and location count."""
     op_id: str = request.state.op_id
     if len(cfg.locations) > settings.max_locations:
-        raise RequestValidationError([
-            {
-                "type": "too_long",
-                "loc": ("body", "locations"),
-                "msg": (
-                    f"Solving in the app is limited to {settings.max_locations} locations "
-                    f"(got {len(cfg.locations)}); download the script to solve this locally."
-                ),
-            }
-        ])
+        raise RequestValidationError(
+            [
+                {
+                    "type": "too_long",
+                    "loc": ("body", "locations"),
+                    "msg": (
+                        f"Solving in the app is limited to {settings.max_locations} locations "
+                        f"(got {len(cfg.locations)}); download the script to solve this locally."
+                    ),
+                }
+            ]
+        )
     if _slots.locked():
         raise _error(
             status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -157,7 +163,9 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
         except SolverProcessError as exc:
             logger.error("op=%s %s; stderr:\n%s", op_id, exc, exc.stderr)
             raise _error(
-                status.HTTP_500_INTERNAL_SERVER_ERROR, op_id, "The solver process failed."
+                status.HTTP_500_INTERNAL_SERVER_ERROR,
+                op_id,
+                "The solver process failed.",
             ) from None
     if raw is None:
         raise _error(CLIENT_CLOSED_REQUEST, op_id, "The client closed the request.")

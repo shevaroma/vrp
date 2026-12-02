@@ -27,7 +27,10 @@ ORIGIN = "http://localhost:3000"
 
 
 def payload(**overrides: Any) -> dict[str, Any]:
-    body: dict[str, Any] = {"locations": line_locations([0, 10]), "vehicles": [{"id": 1}]}
+    body: dict[str, Any] = {
+        "locations": line_locations([0, 10]),
+        "vehicles": [{"id": 1}],
+    }
     body.update(overrides)
     return body
 
@@ -86,7 +89,9 @@ def test_oversized_chunked_request_is_rejected() -> None:
             yield b" " * (MAX_REQUEST_BYTES // 10)
 
     response = client.post(
-        "/model/generate", content=chunks(), headers={"Content-Type": "application/json"}
+        "/model/generate",
+        content=chunks(),
+        headers={"Content-Type": "application/json"},
     )
     assert response.status_code == 413
     assert response.json()["detail"]["id"] == response.headers["x-operation-id"]
@@ -108,12 +113,17 @@ def test_unexpected_error_returns_500_with_operation_id(
 
     assert response.status_code == 500
     assert response.json() == {
-        "detail": {"id": response.headers["x-operation-id"], "error": "Internal server error"}
+        "detail": {
+            "id": response.headers["x-operation-id"],
+            "error": "Internal server error",
+        }
     }
 
 
 def test_cors_exposes_operation_id_and_filename_headers() -> None:
-    response = client.post("/model/generate", json=payload(), headers={"Origin": ORIGIN})
+    response = client.post(
+        "/model/generate", json=payload(), headers={"Origin": ORIGIN}
+    )
 
     assert response.headers["access-control-allow-origin"] == ORIGIN
     exposed = response.headers["access-control-expose-headers"].lower()
@@ -129,7 +139,9 @@ def test_cors_rejects_unknown_origin() -> None:
 
 
 def test_root_reports_the_service_is_up() -> None:
-    with TestClient(app) as running:  # also sends lifespan events through the middleware
+    with TestClient(
+        app
+    ) as running:  # also sends lifespan events through the middleware
         response = running.get("/")
 
     assert response.json() == {"status": "working"}
@@ -141,14 +153,18 @@ def test_root_reports_the_service_is_up() -> None:
 def test_download_name_keeps_one_py_extension(name: str, filename: str) -> None:
     response = client.post("/model/generate", json=payload(name=name))
 
-    assert response.headers["content-disposition"] == f'attachment; filename="{filename}"'
+    assert (
+        response.headers["content-disposition"] == f'attachment; filename="{filename}"'
+    )
 
 
 def test_openapi_documents_the_request_body() -> None:
     spec = client.get("/openapi.json").json()
     body = spec["paths"]["/model/generate"]["post"]["requestBody"]
 
-    assert body["content"]["application/json"]["schema"]["$ref"].endswith("/RoutingConfig")
+    assert body["content"]["application/json"]["schema"]["$ref"].endswith(
+        "/RoutingConfig"
+    )
     strategies = spec["components"]["schemas"]["FirstSolutionStrategy"]["enum"]
     assert "PATH_CHEAPEST_ARC" in strategies
     assert "EVALUATOR_STRATEGY" not in strategies
@@ -207,12 +223,12 @@ def test_solve_times_out_and_kills_the_solver(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     pid_file = tmp_path / "pid"
-    hang = (
-        f"import os, time\nopen({str(pid_file)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
-    )
+    hang = f"import os, time\nopen({str(pid_file)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
     monkeypatch.setattr(solve, "build_script", lambda _cfg: hang)
     monkeypatch.setattr(
-        solve, "settings", solve.SolveSettings(max_time_limit_seconds=1, timeout_grace_seconds=1)
+        solve,
+        "settings",
+        solve.SolveSettings(max_time_limit_seconds=1, timeout_grace_seconds=1),
     )
 
     started = time.perf_counter()
@@ -235,9 +251,7 @@ def test_solve_stops_when_the_client_disconnects(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     pid_file = tmp_path / "pid"
-    hang = (
-        f"import os, time\nopen({str(pid_file)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
-    )
+    hang = f"import os, time\nopen({str(pid_file)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
     monkeypatch.setattr(solve, "build_script", lambda _cfg: hang)
     body = json.dumps(payload()).encode()
     requests = iter([{"type": "http.request", "body": body, "more_body": False}])
@@ -279,7 +293,9 @@ def test_solve_stops_when_the_client_disconnects(
 
 
 def test_disconnect_watcher_skips_other_messages() -> None:
-    messages = iter([{"type": "http.request", "body": b""}, {"type": "http.disconnect"}])
+    messages = iter(
+        [{"type": "http.request", "body": b""}, {"type": "http.disconnect"}]
+    )
 
     async def receive() -> dict[str, Any]:
         await asyncio.sleep(0)
@@ -290,13 +306,18 @@ def test_disconnect_watcher_skips_other_messages() -> None:
     assert next(messages, None) is None
 
 
-def test_solve_crash_returns_500_with_operation_id(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_solve_crash_returns_500_with_operation_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(solve, "build_script", lambda _cfg: "raise SystemExit(3)\n")
     response = client.post("/model/solve", json=payload())
 
     assert response.status_code == 500
     assert response.json() == {
-        "detail": {"id": response.headers["x-operation-id"], "error": "The solver process failed."}
+        "detail": {
+            "id": response.headers["x-operation-id"],
+            "error": "The solver process failed.",
+        }
     }
 
 
@@ -315,7 +336,9 @@ def test_solve_rejects_unexpected_solver_output(
     response = client.post("/model/solve", json=payload())
 
     assert response.status_code == 500
-    assert response.json() == {"detail": {"id": response.headers["x-operation-id"], "error": error}}
+    assert response.json() == {
+        "detail": {"id": response.headers["x-operation-id"], "error": error}
+    }
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "two"])
@@ -323,11 +346,15 @@ def test_solve_settings_reject_invalid_environment_values(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     monkeypatch.setenv("SOLVE_MAX_CONCURRENCY", value)
-    with pytest.raises(ValueError, match="SOLVE_MAX_CONCURRENCY must be a positive integer"):
+    with pytest.raises(
+        ValueError, match="SOLVE_MAX_CONCURRENCY must be a positive integer"
+    ):
         solve.SolveSettings.from_env()
 
 
-def test_solve_is_turned_away_when_every_slot_is_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_solve_is_turned_away_when_every_slot_is_busy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(solve, "_slots", asyncio.Semaphore(0))
     response = client.post("/model/solve", json=payload())
 
@@ -336,10 +363,14 @@ def test_solve_is_turned_away_when_every_slot_is_busy(monkeypatch: pytest.Monkey
     assert response.json()["detail"]["id"] == response.headers["x-operation-id"]
 
 
-def test_solve_rejects_more_locations_than_its_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_solve_rejects_more_locations_than_its_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     calls: list[int] = []
 
-    async def fake_run(_script: str, config: dict[str, Any], _timeout: float) -> dict[str, Any]:
+    async def fake_run(
+        _script: str, config: dict[str, Any], _timeout: float
+    ) -> dict[str, Any]:
         calls.append(len(config["locations"]))
         await asyncio.sleep(0)
         return {"status": "no_solution", "solver_status": 4}
@@ -347,10 +378,14 @@ def test_solve_rejects_more_locations_than_its_cap(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(solve, "run_solver_script", fake_run)
     monkeypatch.setattr(solve, "settings", solve.SolveSettings(max_locations=3))
 
-    at_cap = client.post("/model/solve", json=payload(locations=line_locations([0, 10, 20])))
+    at_cap = client.post(
+        "/model/solve", json=payload(locations=line_locations([0, 10, 20]))
+    )
     assert at_cap.status_code == 200
 
-    over = client.post("/model/solve", json=payload(locations=line_locations([0, 10, 20, 30])))
+    over = client.post(
+        "/model/solve", json=payload(locations=line_locations([0, 10, 20, 30]))
+    )
     assert over.status_code == 422
     detail = over.json()["detail"]
     assert detail["id"] == over.headers["x-operation-id"]
@@ -360,7 +395,9 @@ def test_solve_rejects_more_locations_than_its_cap(monkeypatch: pytest.MonkeyPat
     assert calls == [3]
 
 
-def test_solve_location_cap_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_solve_location_cap_comes_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("SOLVE_MAX_LOCATIONS", "500")
     assert solve.SolveSettings.from_env().max_locations == 500
     monkeypatch.delenv("SOLVE_MAX_LOCATIONS")
@@ -373,13 +410,17 @@ def test_solve_caps_the_time_limit(
 ) -> None:
     calls: list[tuple[dict[str, Any], float]] = []
 
-    async def fake_run(_script: str, config: dict[str, Any], timeout: float) -> dict[str, Any]:
+    async def fake_run(
+        _script: str, config: dict[str, Any], timeout: float
+    ) -> dict[str, Any]:
         calls.append((config, timeout))
         await asyncio.sleep(0)
         return {"status": "no_solution", "solver_status": 4}
 
     monkeypatch.setattr(solve, "run_solver_script", fake_run)
-    monkeypatch.setattr(solve, "settings", solve.SolveSettings(max_time_limit_seconds=60))
+    monkeypatch.setattr(
+        solve, "settings", solve.SolveSettings(max_time_limit_seconds=60)
+    )
     response = client.post(
         "/model/solve", json=payload(solver_options={"time_limit_seconds": requested})
     )

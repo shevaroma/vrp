@@ -10,7 +10,12 @@ from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.routers import generate, solve
-from app.routers.service import MAX_REQUEST_BYTES, OPERATION_ID_HEADER, new_id, sanitize_errors
+from app.routers.service import (
+    MAX_REQUEST_BYTES,
+    OPERATION_ID_HEADER,
+    new_id,
+    sanitize_errors,
+)
 
 logger = logging.getLogger("vrp")
 logging.basicConfig(
@@ -77,14 +82,21 @@ async def operation_context(
     started = time.perf_counter()
 
     content_length = request.headers.get("content-length")
-    if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_BYTES:
+    if (
+        content_length
+        and content_length.isdigit()
+        and int(content_length) > MAX_REQUEST_BYTES
+    ):
         response: Response = too_large_response(op_id)
     else:
         try:
             response = await call_next(request)
         except Exception:
             logger.exception(
-                "op=%s unhandled error on %s %s", op_id, request.method, request.url.path
+                "op=%s unhandled error on %s %s",
+                op_id,
+                request.method,
+                request.url.path,
             )
             response = JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -104,7 +116,9 @@ async def operation_context(
 
 
 @app.exception_handler(RequestValidationError)
-def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+def validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
     op_id = getattr(request.state, "op_id", new_id())
     errors = sanitize_errors([dict(e) for e in exc.errors()])
     logger.info("op=%s validation failed: %s", op_id, [e.get("msg") for e in errors])

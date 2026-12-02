@@ -25,7 +25,9 @@ class SolverProcessError(Exception):
         self.stderr = stderr
 
 
-async def run_solver_script(script: str, config: dict[str, Any], timeout: float) -> dict[str, Any]:
+async def run_solver_script(
+    script: str, config: dict[str, Any], timeout: float
+) -> dict[str, Any]:
     """Run `python -I solver.py config.json` in a temp dir; kill it after `timeout` seconds."""
     with tempfile.TemporaryDirectory(prefix="vrp-solve-") as workdir:
         script_path = Path(workdir) / "solver.py"
@@ -55,11 +57,15 @@ async def run_solver_script(script: str, config: dict[str, Any], timeout: float)
 
     stderr_tail = stderr.decode(errors="replace")[-STDERR_TAIL_CHARS:]
     if process.returncode != 0:
-        raise SolverProcessError(f"solver exited with code {process.returncode}", stderr_tail)
+        raise SolverProcessError(
+            f"solver exited with code {process.returncode}", stderr_tail
+        )
     try:
         result = json.loads(stdout)
     except ValueError:
         raise SolverProcessError("solver printed invalid JSON", stderr_tail) from None
     if not isinstance(result, dict):
-        raise SolverProcessError("solver printed JSON that is not an object", stderr_tail)
+        raise SolverProcessError(
+            "solver printed JSON that is not an object", stderr_tail
+        )
     return result

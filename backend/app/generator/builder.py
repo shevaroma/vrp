@@ -64,8 +64,7 @@ def build_script(cfg: RoutingConfig, filename: str = "generated_vrp.py") -> str:
         body = "    # No optional constraints were generated."
 
     script = (
-        BASE_TEMPLATE
-        .replace("__HEADER__", _header(cfg, filename))
+        BASE_TEMPLATE.replace("__HEADER__", _header(cfg, filename))
         .replace("__ENTRY_FILENAME__", filename)
         .replace("__BLOCKS__", body)
     )

@@ -32,7 +32,10 @@ def solve(cfg: dict[str, Any], raw_cfg: dict[str, Any] | None = None) -> dict[st
 
 def line_locations(xs: list[float], demand: int = 0) -> list[dict[str, Any]]:
     """Depot at xs[0], customers along the x axis."""
-    return [{"id": i, "x": x, "y": 0, "demand": 0 if i == 0 else demand} for i, x in enumerate(xs)]
+    return [
+        {"id": i, "x": x, "y": 0, "demand": 0 if i == 0 else demand}
+        for i, x in enumerate(xs)
+    ]
 
 
 def route_of(result: dict[str, Any], vehicle_index: int) -> list[int]:
