@@ -7,7 +7,6 @@ src = ["."]
 exclude = [
     ".git",
     ".venv",
-    "backend/generated",
     "__pycache__",
 ]
 
@@ -39,7 +38,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "backend"]
+known-first-party = ["app"]
 combine-as-imports = true
 [tool.pytest.ini_options]
 pythonpath = ["."]
