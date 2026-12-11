@@ -11,13 +11,9 @@ const buttonVariants = cva(
         default: "bg-zinc-900 text-white hover:bg-zinc-900/90",
         secondary: "bg-zinc-100 text-zinc-900 hover:bg-zinc-100/80",
         outline: "border border-zinc-200 bg-transparent hover:bg-zinc-100",
-        ghost: "text-zinc-900 hover:bg-zinc-100",
       },
       size: {
         default: "h-10 px-4 py-2",
-        sm: "h-9 px-3",
-        lg: "h-11 px-8",
-        icon: "h-9 w-9",
       },
     },
     defaultVariants: {
