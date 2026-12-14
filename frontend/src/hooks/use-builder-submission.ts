@@ -27,18 +27,13 @@ export const useBuilderSubmission = (
   const resetEditors = useBuilderStore((state) => state.resetEditors);
   const setSolve = useBuilderStore((state) => state.setSolve);
 
+  // The button is disabled while the payload doesn't build.
   const handleDownloadJson = () => {
-    try {
-      const payload = buildPayload(form.getValues(), editors);
-      const blob = new Blob([JSON.stringify(payload, null, 2)], {
-        type: "application/json",
-      });
-
-      const filename = `${sanitizeFilenameBase(payload.name)}.json`;
-      downloadBlob(blob, filename);
-    } catch (error) {
-      console.error("Unable to export JSON preview", error);
-    }
+    const payload = buildPayload(form.getValues(), editors);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    downloadBlob(blob, `${sanitizeFilenameBase(payload.name)}.json`);
   };
 
   const onSubmit = async (values: BuilderFormValues) => {
@@ -55,19 +50,12 @@ export const useBuilderSubmission = (
       const operationId = response.headers.get("X-Operation-ID") ?? undefined;
 
       if (!response.ok) {
-        let errorMessage = `Request failed with status ${response.status.toString()}`;
-        try {
-          const details = (await response.json()) as unknown;
-          const parsedDetail = extractErrorDetail(details);
-          if (parsedDetail) {
-            errorMessage = parsedDetail;
-          }
-        } catch (err) {
-          console.error("Failed to parse error response", err);
-        }
+        const details = (await response.json().catch(() => null)) as unknown;
         setSubmission({
           status: "error",
-          message: errorMessage,
+          message:
+            extractErrorDetail(details) ??
+            `Request failed with status ${response.status.toString()}`,
           operationId,
         });
         return;
@@ -145,10 +133,5 @@ const formatValidationError = (error: unknown): string => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-const sanitizeFilenameBase = (name: string | null | undefined): string => {
-  const trimmed = (name ?? "").trim();
-  if (!trimmed) {
-    return "vrp-builder";
-  }
-  return trimmed.replace(/\s+/g, "_");
-};
+const sanitizeFilenameBase = (name: string): string =>
+  name.trim().replace(/\s+/g, "_") || "vrp-builder";

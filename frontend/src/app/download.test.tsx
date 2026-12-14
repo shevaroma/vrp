@@ -124,9 +124,6 @@ describe("Download script", () => {
 
   it("falls back to the status code when the error is not JSON", async () => {
     fetchMock.mockResolvedValue(new Response("Bad gateway", { status: 502 }));
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
     const { user, button } = await setup();
 
     await user.click(button);
@@ -134,7 +131,6 @@ describe("Download script", () => {
     expect(
       await screen.findByText("Request failed with status 502"),
     ).toBeInTheDocument();
-    expect(consoleError).toHaveBeenCalled();
   });
 
   it("reports an unreachable backend", async () => {
