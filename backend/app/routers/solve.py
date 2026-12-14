@@ -49,12 +49,6 @@ class SolveSettings:
             max_locations=_env_int("SOLVE_MAX_LOCATIONS", cls.max_locations),
         )
 
-    def time_limit(self, requested: int) -> int:
-        """The config's time limit, capped; 0 (no limit) gets the cap as well."""
-        if requested <= 0:
-            return self.max_time_limit_seconds
-        return min(requested, self.max_time_limit_seconds)
-
 
 settings = SolveSettings.from_env()
 # Per API process; a solve over the limit is turned away instead of queued.
@@ -137,7 +131,9 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
             {"Retry-After": str(RETRY_AFTER_SECONDS)},
         )
 
-    time_limit = settings.time_limit(cfg.solver_options.time_limit_seconds)
+    # 0 (no limit) gets the cap as well.
+    cap = settings.max_time_limit_seconds
+    time_limit = min(cfg.solver_options.time_limit_seconds or cap, cap)
     timeout = time_limit + settings.timeout_grace_seconds
     script = build_script(cfg)
     config = cfg.model_dump(mode="json")

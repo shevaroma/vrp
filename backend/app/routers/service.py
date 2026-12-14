@@ -14,9 +14,8 @@ def new_id() -> str:
     return secrets.token_hex(12)
 
 
-def safe_filename(name: str | None) -> str:
-    name = (name or "generated_vrp").strip() or "generated_vrp"
-    safe = _filename_re.sub("_", name)
+def safe_filename(name: str) -> str:
+    safe = _filename_re.sub("_", name.strip() or "generated_vrp")
     if safe.lower().endswith(".py"):
         safe = safe[:-3] or "generated_vrp"
     return f"{safe[:97]}.py"

@@ -105,7 +105,7 @@ async def operation_context(
 
 @app.exception_handler(RequestValidationError)
 def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    op_id = getattr(request.state, "op_id", new_id())
+    op_id = request.state.op_id
     errors = sanitize_errors([dict(e) for e in exc.errors()])
     logger.info("op=%s validation failed: %s", op_id, [e.get("msg") for e in errors])
     return JSONResponse(
@@ -116,7 +116,7 @@ def validation_error_handler(request: Request, exc: RequestValidationError) -> J
 
 @app.exception_handler(RequestTooLarge)
 def too_large_handler(request: Request, _exc: RequestTooLarge) -> JSONResponse:
-    return too_large_response(getattr(request.state, "op_id", new_id()))
+    return too_large_response(request.state.op_id)
 
 
 # Added last so it wraps everything, including error responses.

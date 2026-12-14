@@ -42,14 +42,6 @@ def test_generate_returns_python_script() -> None:
     compile(response.text, "my_run.py", "exec")
 
 
-def test_long_name_keeps_py_extension() -> None:
-    response = client.post("/model/generate", json=payload(name="a" * 120))
-
-    assert response.status_code == 200
-    disposition = response.headers["content-disposition"]
-    assert disposition == f'attachment; filename="{"a" * 97}.py"'
-
-
 def test_invalid_config_returns_422_with_operation_id() -> None:
     response = client.post("/model/generate", json=payload(depot_index=5))
 
@@ -136,7 +128,8 @@ def test_root_reports_the_service_is_up() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "filename"), [("route.py", "route.py"), (".py", "generated_vrp.py")]
+    ("name", "filename"),
+    [("route.py", "route.py"), (".py", "generated_vrp.py"), ("a" * 120, f"{'a' * 97}.py")],
 )
 def test_download_name_keeps_one_py_extension(name: str, filename: str) -> None:
     response = client.post("/model/generate", json=payload(name=name))
@@ -305,7 +298,7 @@ def test_solve_crash_returns_500_with_operation_id(monkeypatch: pytest.MonkeyPat
     [
         ('{"status": "maybe"}', "The solver returned an unexpected result."),
         ("not json", "The solver process failed."),
-        ("[1, 2]", "The solver process failed."),
+        ("[1, 2]", "The solver returned an unexpected result."),
     ],
 )
 def test_solve_rejects_unexpected_solver_output(

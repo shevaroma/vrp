@@ -18,7 +18,7 @@ class SolverTimeoutError(Exception):
 
 
 class SolverProcessError(Exception):
-    """The script exited abnormally or did not print a JSON object."""
+    """The script exited abnormally or did not print JSON."""
 
     def __init__(self, message: str, stderr: str = "") -> None:
         super().__init__(message)
@@ -60,6 +60,4 @@ async def run_solver_script(script: str, config: dict[str, Any], timeout: float)
         result = json.loads(stdout)
     except ValueError:
         raise SolverProcessError("solver printed invalid JSON", stderr_tail) from None
-    if not isinstance(result, dict):
-        raise SolverProcessError("solver printed JSON that is not an object", stderr_tail)
     return result
