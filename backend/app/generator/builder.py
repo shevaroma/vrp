@@ -38,11 +38,6 @@ BLOCK_GENERATORS: tuple[Callable[[RoutingConfig], str], ...] = (
 )
 
 
-def _indent_block(block: str, spaces: int = 4) -> str:
-    dedented = textwrap.dedent(block).strip("\n")
-    return textwrap.indent(dedented, " " * spaces)
-
-
 def _header(cfg: RoutingConfig, filename: str) -> str:
     """Header comments; fixed lines 1-2 keep the description from being read as an encoding."""
     lines = [
@@ -56,13 +51,8 @@ def _header(cfg: RoutingConfig, filename: str) -> str:
 
 
 def build_script(cfg: RoutingConfig, filename: str = "generated_vrp.py") -> str:
-    rendered_blocks = [block for fn in BLOCK_GENERATORS if (block := fn(cfg)).strip()]
-
-    if rendered_blocks:
-        body = "\n\n".join(_indent_block(block) for block in rendered_blocks)
-    else:
-        body = "    # No optional constraints were generated."
-
+    blocks = [textwrap.dedent(block).strip("\n") for fn in BLOCK_GENERATORS if (block := fn(cfg))]
+    body = textwrap.indent("\n\n".join(blocks), "    ")
     script = (
         BASE_TEMPLATE
         .replace("__HEADER__", _header(cfg, filename))
