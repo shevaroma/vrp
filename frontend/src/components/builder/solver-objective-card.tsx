@@ -33,28 +33,53 @@ interface SolverObjectiveCardProps {
   resourcesProvided: boolean;
 }
 
-type IntegerWeightField =
-  | "objective_total_time_weight"
-  | "objective_tardiness_weight"
-  | "objective_resource_usage_weight"
-  | "objective_max_route_weight";
+type WeightField = Extract<keyof BuilderFormValues, `objective_${string}`>;
 
 export function SolverObjectiveCard({
   form,
   timeWindowsActive,
   resourcesProvided,
 }: SolverObjectiveCardProps) {
-  const integerWeights: {
-    name: IntegerWeightField;
+  // Integer weights become OR-Tools coefficients, so their sliders step by 1.
+  const weights: {
+    name: WeightField;
     label: string;
     description: string;
+    max: number;
+    step: number;
     disabled?: boolean;
   }[] = [
+    {
+      name: "objective_distance_weight",
+      label: "Distance",
+      description:
+        "Cost per distance unit. Higher values prioritize shorter routes; 0 ignores distance.",
+      max: 10,
+      step: 0.1,
+    },
+    {
+      name: "objective_vehicles_weight",
+      label: "Vehicles used",
+      description:
+        "Higher values make the solver strongly avoid using extra vehicles.",
+      max: 200,
+      step: 1,
+    },
+    {
+      name: "objective_fixed_costs_weight",
+      label: "Fixed costs",
+      description:
+        "Higher values make the solver to prefer cheaper vehicles over expensive ones.",
+      max: 10,
+      step: 0.1,
+    },
     {
       name: "objective_total_time_weight",
       label: "Total route time",
       description:
         "Cost per time unit a route takes, including service and waiting time.",
+      max: 100,
+      step: 1,
     },
     {
       name: "objective_tardiness_weight",
@@ -62,6 +87,8 @@ export function SolverObjectiveCard({
       description: timeWindowsActive
         ? "Makes time window ends soft: cost per time unit a visit is late."
         : "Requires active time windows.",
+      max: 100,
+      step: 1,
       disabled: !timeWindowsActive,
     },
     {
@@ -70,6 +97,8 @@ export function SolverObjectiveCard({
       description: resourcesProvided
         ? "Cost per unit of the custom resource used."
         : "Requires a resources block.",
+      max: 100,
+      step: 1,
       disabled: !resourcesProvided,
     },
     {
@@ -77,6 +106,8 @@ export function SolverObjectiveCard({
       label: "Longest route",
       description:
         "Balances routes by penalizing the longest one (time if modeled, else distance).",
+      max: 100,
+      step: 1,
     },
   ];
 
@@ -179,25 +210,23 @@ export function SolverObjectiveCard({
             <Controller
               control={form.control}
               name="solver_options.time_limit_seconds"
-              render={({ field }) => {
-                return (
-                  <Input
-                    id="time_limit"
-                    type="number"
-                    min={0}
-                    max={3600}
-                    step={1}
-                    ref={field.ref}
-                    onBlur={field.onBlur}
-                    value={field.value ?? ""}
-                    placeholder="10"
-                    onChange={(event) => {
-                      const raw = event.target.value;
-                      field.onChange(raw === "" ? null : Number(raw));
-                    }}
-                  />
-                );
-              }}
+              render={({ field }) => (
+                <Input
+                  id="time_limit"
+                  type="number"
+                  min={0}
+                  max={3600}
+                  step={1}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value ?? ""}
+                  placeholder="10"
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    field.onChange(raw === "" ? null : Number(raw));
+                  }}
+                />
+              )}
             />
             <FieldError
               control={form.control}
@@ -208,70 +237,16 @@ export function SolverObjectiveCard({
         <div className="space-y-3">
           <p className="text-sm font-medium text-zinc-700">Objective weights</p>
           <div className="space-y-3">
-            <Controller
-              control={form.control}
-              name="objective_distance_weight"
-              render={({ field }) => (
-                <WeightSlider
-                  label="Distance"
-                  value={field.value}
-                  max={10}
-                  step={0.1}
-                  onChange={(next) => {
-                    field.onChange(next);
-                  }}
-                  description="Cost per distance unit. Higher values prioritize shorter routes; 0 ignores distance."
-                />
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="objective_vehicles_weight"
-              render={({ field }) => (
-                <WeightSlider
-                  label="Vehicles used"
-                  value={field.value}
-                  max={200}
-                  step={1}
-                  onChange={(next) => {
-                    field.onChange(next);
-                  }}
-                  description="Higher values make the solver strongly avoid using extra vehicles."
-                />
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="objective_fixed_costs_weight"
-              render={({ field }) => (
-                <WeightSlider
-                  label="Fixed costs"
-                  value={field.value}
-                  max={10}
-                  step={0.1}
-                  onChange={(next) => {
-                    field.onChange(next);
-                  }}
-                  description="Higher values make the solver to prefer cheaper vehicles over expensive ones."
-                />
-              )}
-            />
-            {integerWeights.map((weight) => (
+            {weights.map(({ name, ...weight }) => (
               <Controller
-                key={weight.name}
+                key={name}
                 control={form.control}
-                name={weight.name}
+                name={name}
                 render={({ field }) => (
                   <WeightSlider
-                    label={weight.label}
+                    {...weight}
                     value={field.value}
-                    max={100}
-                    step={1}
-                    disabled={weight.disabled}
-                    onChange={(next) => {
-                      field.onChange(next);
-                    }}
-                    description={weight.description}
+                    onChange={field.onChange}
                   />
                 )}
               />
