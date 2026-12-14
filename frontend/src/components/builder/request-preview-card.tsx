@@ -16,7 +16,7 @@ interface RequestPreviewCardProps {
   previewJson: string;
   error?: string | null;
   onDownloadJson: () => void;
-  disableDownload?: boolean;
+  disableDownload: boolean;
 }
 
 export function RequestPreviewCard({
@@ -64,7 +64,7 @@ export function RequestPreviewCard({
           variant="outline"
           className="w-full gap-2"
           onClick={onDownloadJson}
-          disabled={Boolean(disableDownload)}
+          disabled={disableDownload}
         >
           <Download className="h-4 w-4" /> Download JSON
         </Button>

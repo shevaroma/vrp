@@ -72,7 +72,6 @@ export function AdvancedConstraintsCard({
           <ConstraintToggleSection
             key={key}
             title={title}
-            description="Turn on the switch to configure this constraint."
             enabled={opened[key] === true || editors[key].trim() !== ""}
             onToggle={(checked) => {
               setOpened((current) => ({ ...current, [key]: checked }));
@@ -101,7 +100,6 @@ export function AdvancedConstraintsCard({
 
 interface ConstraintToggleSectionProps {
   title: string;
-  description?: string;
   enabled: boolean;
   onToggle: (checked: boolean) => void;
   children: ReactNode;
@@ -109,7 +107,6 @@ interface ConstraintToggleSectionProps {
 
 function ConstraintToggleSection({
   title,
-  description,
   enabled,
   onToggle,
   children,
@@ -122,7 +119,9 @@ function ConstraintToggleSection({
           <label htmlFor={id} className="block text-sm font-medium">
             {title}
           </label>
-          <p className="text-xs text-muted-foreground">{description}</p>
+          <p className="text-xs text-muted-foreground">
+            Turn on the switch to configure this constraint.
+          </p>
         </div>
         <Switch id={id} checked={enabled} onCheckedChange={onToggle} />
       </div>

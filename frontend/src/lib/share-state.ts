@@ -96,10 +96,8 @@ export const formValuesToParams = (
         params.set(path, text);
       }
     } else if (kind === "number") {
-      if (typeof value === "number" && Number.isFinite(value)) {
-        if (value !== fallback) {
-          params.set(path, String(value));
-        }
+      if (Number.isFinite(value) && value !== fallback) {
+        params.set(path, String(value));
       }
     } else if (typeof value === "boolean" && value !== fallback) {
       params.set(path, String(value));

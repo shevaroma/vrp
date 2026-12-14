@@ -17,7 +17,7 @@ interface DataEditorProps {
   onChange: (value: string) => void;
   rows?: number;
   error?: string;
-  structureExample?: string;
+  structureExample: string;
 }
 
 export function DataEditor({
@@ -43,20 +43,18 @@ export function DataEditor({
           </Label>
         </div>
       )}
-      {structureExample ? (
-        <Accordion type="single" collapsible>
-          <AccordionItem value="structure">
-            <AccordionTrigger className="text-xs  uppercase tracking-wide text-zinc-600">
-              Structure
-            </AccordionTrigger>
-            <AccordionContent>
-              <pre className="max-h-64 overflow-auto rounded border bg-muted/50 p-3 font-mono text-[11px] leading-snug">
-                {structureExample}
-              </pre>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      ) : null}
+      <Accordion type="single" collapsible>
+        <AccordionItem value="structure">
+          <AccordionTrigger className="text-xs  uppercase tracking-wide text-zinc-600">
+            Structure
+          </AccordionTrigger>
+          <AccordionContent>
+            <pre className="max-h-64 overflow-auto rounded border bg-muted/50 p-3 font-mono text-[11px] leading-snug">
+              {structureExample}
+            </pre>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
       <Textarea
         id={id}
         aria-label={hideLabel ? label : undefined}
