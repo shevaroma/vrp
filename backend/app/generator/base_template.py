@@ -32,30 +32,6 @@ def _coerce_int(value: Any, *, default: int = 0) -> int:
     raise ValueError(f"Expected an integer, got {value!r}")
 
 
-def create_data_model(cfg: dict[str, Any]) -> dict[str, Any]:
-    data: dict[str, Any] = {}
-    data["locations"] = cfg.get("locations", [])
-    data["vehicles"] = cfg.get("vehicles", [])
-    data["depot_index"] = cfg.get("depot_index", 0)
-    data["distance_metric"] = cfg.get("distance_metric", "euclidean")
-    data["distance_scale"] = cfg.get("distance_scale", 1.0)
-    data["speed"] = cfg.get("speed")
-    data["time_matrix"] = cfg.get("time_matrix")
-
-    if str(data["distance_metric"]).lower() == "matrix":
-        data["distance_matrix"] = cfg.get("distance_matrix")
-
-    data["constraints"] = cfg.get("constraints") or {}
-    data["solver_options"] = cfg.get("solver_options") or {}
-    data["pickups_deliveries"] = cfg.get("pickups_deliveries")
-    data["penalties"] = cfg.get("penalties")
-    data["resources"] = cfg.get("resources")
-    data["objective"] = cfg.get("objective") or {}
-    data["allow_partial_solution"] = bool(cfg.get("allow_partial_solution"))
-
-    return data
-
-
 def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     locations = data.get("locations") or []
     vehicles = data.get("vehicles") or []
@@ -253,7 +229,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
 
 __BLOCKS__
     search_params = pywrapcp.DefaultRoutingSearchParameters()
-    solver_options = data.get("solver_options", {})
+    solver_options = data.get("solver_options") or {}
 
     def _enum_value(enum: Any, option: str, default: str) -> int:
         name = str(solver_options.get(option) or default).strip().upper()
@@ -341,8 +317,7 @@ __BLOCKS__
 
 def solve_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
     try:
-        data = create_data_model(cfg)
-        return solve_from_data(data)
+        return solve_from_data(cfg)
     except (ValueError, KeyError) as e:
         return {
             "status": "error",
