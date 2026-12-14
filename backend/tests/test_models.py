@@ -202,18 +202,13 @@ def test_unusable_first_solution_strategy_is_rejected(strategy: str) -> None:
     )
 
 
-def test_strategy_is_case_insensitive() -> None:
-    cfg = RoutingConfig.model_validate(
-        base_cfg(solver_options={"first_solution_strategy": "savings"})
-    )
-    assert cfg.solver_options.first_solution_strategy == "SAVINGS"
-
-
-def test_metaheuristic_is_case_insensitive() -> None:
-    cfg = RoutingConfig.model_validate(
-        base_cfg(solver_options={"local_search_metaheuristic": " guided_local_search "})
-    )
-    assert cfg.solver_options.local_search_metaheuristic == "GUIDED_LOCAL_SEARCH"
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("first_solution_strategy", "savings"), ("local_search_metaheuristic", " tabu_search ")],
+)
+def test_search_options_are_case_insensitive(field: str, value: str) -> None:
+    cfg = RoutingConfig.model_validate(base_cfg(solver_options={field: value}))
+    assert getattr(cfg.solver_options, field) == value.strip().upper()
 
 
 @pytest.mark.parametrize("metaheuristic", ["AUTOMATIC", "GREEDY_DESCENT"])

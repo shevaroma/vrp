@@ -181,14 +181,11 @@ def random_config(seed: int) -> dict[str, Any]:
     cfg["solver_options"] = {"time_limit_seconds": 1}
     if rnd.random() < 0.2:
         strategy = rnd.choice(STRATEGIES)
-        negative_costs = weights_on(cfg, "resource_usage") and min(cfg["resources"]["usage"]) < 0
+        weighted = "resource_usage" in cfg.get("objective", {}).get("weights", {})
+        negative_costs = weighted and min(cfg["resources"]["usage"]) < 0
         if strategy != "CHRISTOFIDES" or not negative_costs:  # see RoutingConfig validation
             cfg["solver_options"]["first_solution_strategy"] = strategy
     return cfg
-
-
-def weights_on(cfg: dict[str, Any], name: str) -> bool:
-    return bool(((cfg.get("objective") or {}).get("weights") or {}).get(name))
 
 
 def _random_matrix(rnd: random.Random, n: int, zero_share: float = 0.0) -> list[list[int]]:
