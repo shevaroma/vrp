@@ -137,7 +137,7 @@ export default function BuilderPage() {
                 </div>
               </div>
               {preview.error ? (
-                <p className="text-sm text-red-600 text-right">
+                <p className="whitespace-pre-line text-right text-sm text-red-600">
                   Cannot build payload yet: {preview.error}
                 </p>
               ) : null}

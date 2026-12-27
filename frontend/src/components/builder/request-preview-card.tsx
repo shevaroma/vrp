@@ -54,7 +54,7 @@ export function RequestPreviewCard({
         </div>
         <div className="max-h-[420px] overflow-auto rounded-xl border bg-zinc-950/90 p-3 text-xs text-zinc-50">
           {error ? (
-            <p className="text-red-400">{error}</p>
+            <p className="whitespace-pre-line text-red-400">{error}</p>
           ) : (
             <pre className="whitespace-pre-wrap">{previewJson}</pre>
           )}

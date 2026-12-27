@@ -70,7 +70,7 @@ export function DataEditor({
         className="font-mono text-xs"
       />
       {error ? (
-        <p id={errorId} className="text-xs text-red-600">
+        <p id={errorId} className="whitespace-pre-line text-xs text-red-600">
           {error}
         </p>
       ) : null}

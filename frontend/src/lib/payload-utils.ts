@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { editorLabels } from "@/lib/builder-constants";
+import { lineAtPath } from "@/lib/json-line";
 
 import type { Objective, ObjectiveName } from "@/api/schemas";
 import type { BuilderFormValues, EditorKey } from "@/types/builder-models";
@@ -16,11 +17,26 @@ export class PayloadError extends Error {
   }
 }
 
-const describe = (error: unknown): string => {
-  if (error instanceof z.ZodError) {
-    return z.prettifyError(error);
+const MAX_LISTED_ISSUES = 5;
+
+/** What is wrong with `raw`: the parser's message, or one line per schema issue. */
+const describeJsonError = (error: unknown, raw: string): string => {
+  if (!(error instanceof z.ZodError)) {
+    return ` ${(error as Error).message}`;
   }
-  return (error as Error).message;
+  const lines = error.issues.slice(0, MAX_LISTED_ISSUES).map((issue) => {
+    const path =
+      issue.code === "unrecognized_keys"
+        ? [...issue.path, issue.keys[0]]
+        : issue.path;
+    const place = path.length > 0 ? `, ${z.core.toDotPath(path)}` : "";
+    return `Line ${lineAtPath(raw, path).toString()}${place}: ${issue.message}`;
+  });
+  const hidden = error.issues.length - lines.length;
+  if (hidden > 0) {
+    lines.push(`…and ${hidden.toString()} more`);
+  }
+  return `\n${lines.join("\n")}`;
 };
 
 const capitalize = (text: string) =>
@@ -38,7 +54,10 @@ export const parseEditorJSON = <S extends z.ZodType>(
     schema.parse(value);
     return value as z.input<S>;
   } catch (error) {
-    throw new PayloadError(editor, `Invalid ${label} JSON: ${describe(error)}`);
+    throw new PayloadError(
+      editor,
+      `Invalid ${label} JSON:${describeJsonError(error, raw)}`,
+    );
   }
 };
 
@@ -47,8 +66,7 @@ export const parseOptionalJSON = <S extends z.ZodType>(
   raw: string,
   schema: S,
 ): z.input<S> | null => {
-  const trimmed = raw.trim();
-  return trimmed ? parseEditorJSON(editor, trimmed, schema) : null;
+  return raw.trim() ? parseEditorJSON(editor, raw, schema) : null;
 };
 
 export const parseRequiredArray = <S extends z.ZodType>(
@@ -57,11 +75,10 @@ export const parseRequiredArray = <S extends z.ZodType>(
   schema: S,
 ): z.input<S>[] => {
   const label = capitalize(editorLabels[editor]);
-  const trimmed = raw.trim();
-  if (!trimmed) {
+  if (!raw.trim()) {
     throw new PayloadError(editor, `${label} cannot be empty`);
   }
-  return parseEditorJSON(editor, trimmed, schema.array(), label);
+  return parseEditorJSON(editor, raw, schema.array(), label);
 };
 
 interface ObjectiveContext {

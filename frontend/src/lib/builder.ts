@@ -48,8 +48,7 @@ export const buildPayload = (
 
   let distance_matrix: number[][] | null = null;
   if (values.distance_metric === "matrix") {
-    const trimmed = editors.distanceMatrix.trim();
-    if (!trimmed) {
+    if (!editors.distanceMatrix.trim()) {
       throw new PayloadError(
         "distanceMatrix",
         "distance matrix cannot be empty",
@@ -57,7 +56,7 @@ export const buildPayload = (
     }
     distance_matrix = parseEditorJSON(
       "distanceMatrix",
-      trimmed,
+      editors.distanceMatrix,
       zDistanceMatrix,
     );
   }

@@ -139,12 +139,33 @@ describe("parseRequiredArray", () => {
     );
     expect(caught).toBeInstanceOf(PayloadError);
     expect((caught as PayloadError).editor).toBe("vehicles");
-    expect((caught as PayloadError).message).toMatch(/at \[?0\]?\.id/);
+    expect((caught as PayloadError).message).toBe(
+      "Invalid Vehicles JSON:\nLine 1, [0].id: Invalid input: expected number, received string",
+    );
   });
 
-  it("rejects unknown keys", () => {
+  it("points to an unknown key's line, counting leading blank lines", () => {
     expect(() =>
-      parseRequiredArray("vehicles", '[{"id": 1, "colour": "red"}]', zVehicle),
-    ).toThrow(/Invalid Vehicles JSON/);
+      parseRequiredArray(
+        "vehicles",
+        '\n[\n{"id": 1,\n"colour": "red"}]',
+        zVehicle,
+      ),
+    ).toThrow(
+      'Invalid Vehicles JSON:\nLine 4, [0].colour: Unrecognized key: "colour"',
+    );
+  });
+
+  it("lists only the first few problems", () => {
+    const caught = catchError(() =>
+      parseRequiredArray(
+        "vehicles",
+        `[${Array(8).fill("{}").join()}]`,
+        zVehicle,
+      ),
+    );
+    const lines = (caught as PayloadError).message.split("\n");
+    expect(lines).toHaveLength(7);
+    expect(lines.at(-1)).toBe("…and 3 more");
   });
 });
