@@ -1,13 +1,7 @@
 # VRP Model Configurator
 
-Describe a vehicle routing problem in the browser, then download a ready-to-run [Google OR-Tools](https://developers.google.com/optimization/routing) solver, or solve it in the app and see the routes on a map.
+Set up a vehicle routing problem in the browser, see the routes on a map, and download a ready-to-run [Google OR-Tools](https://developers.google.com/optimization/routing) solver.
 
-![Demo: entering deliveries in the builder, solving them, and seeing the routes on a map](docs/demo.gif)
-
-- **Constraints:** capacity, time windows, pickup and delivery, multiple depots, skills, loading slots, a custom resource, route limits, optional stops
-- **Objectives:** any mix of distance, vehicles used, fixed costs, route time, lateness, resource usage and longest route
-- **Travel:** euclidean, haversine or matrix distances, with speeds or a time matrix
-
-## Docs
+![Solved routes on a map, next to the locations, constraints and objective weights behind them and the generated Python solver](docs/cover.png)
 
 [Backend](backend/README.md) (API, configuration format) · [Frontend](frontend/README.md) (builder UI) · [Development](docs/development.md) (schema generation, checks)
