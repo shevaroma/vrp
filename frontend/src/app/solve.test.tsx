@@ -103,6 +103,16 @@ describe("Solve", () => {
     });
   });
 
+  it("solves without a scenario name", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(SUCCESS));
+    const { user, solveButton } = await setup();
+    await user.clear(screen.getByLabelText("Scenario name"));
+
+    await user.click(solveButton);
+
+    expect(await screen.findByText("Solve result")).toBeInTheDocument();
+  });
+
   it("marks the result stale once the configuration changes", async () => {
     fetchMock.mockResolvedValue(jsonResponse(SUCCESS));
     const { user, solveButton } = await setup();

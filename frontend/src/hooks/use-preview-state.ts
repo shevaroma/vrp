@@ -13,7 +13,6 @@ import type {
   BuilderFormValues,
   ConstraintAvailability,
   EditorErrorMap,
-  SummaryMetric,
 } from "@/types/builder-models";
 
 const tryParse = <T>(fn: () => T): T | null => {
@@ -51,8 +50,10 @@ export const usePreviewState = (
   const values = useWatch({ control: form.control }) as BuilderFormValues;
   const preview = buildPreview(values, editors);
 
+  // An empty editor isn't a mistake yet, so it isn't flagged.
   const errors: EditorErrorMap =
-    preview.cause instanceof PayloadError
+    preview.cause instanceof PayloadError &&
+    editors[preview.cause.editor].trim()
       ? { [preview.cause.editor]: preview.cause.message }
       : {};
 
@@ -61,13 +62,14 @@ export const usePreviewState = (
     preview.payload?.locations ??
     tryParse(() =>
       parseRequiredArray("locations", editors.locations, zLocation),
-    );
+    ) ??
+    [];
   const vehicles =
     preview.payload?.vehicles ??
     tryParse(() => parseRequiredArray("vehicles", editors.vehicles, zVehicle));
 
   const availability: ConstraintAvailability = constraintAvailability(
-    locations ?? [],
+    locations,
     vehicles ?? [],
   );
 
@@ -86,18 +88,8 @@ export const usePreviewState = (
           ),
         ) != null;
 
-  const metrics: SummaryMetric[] = [
-    { label: "Locations", value: locations?.length ?? 0 },
-    { label: "Vehicles", value: vehicles?.length ?? 0 },
-    {
-      label: "Metric",
-      value: preview.payload?.distance_metric ?? values.distance_metric,
-    },
-  ];
-
   return {
     values,
-    payload: preview.payload,
     json: preview.json,
     error: preview.error,
     isValid: !preview.error,
@@ -105,6 +97,7 @@ export const usePreviewState = (
     availability,
     timeWindowsActive,
     resourcesProvided,
-    metrics,
+    locations,
+    vehicleCount: vehicles?.length ?? 0,
   };
 };

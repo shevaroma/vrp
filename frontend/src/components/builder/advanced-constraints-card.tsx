@@ -1,13 +1,7 @@
 import { useId, useState } from "react";
 
 import { DataEditor } from "@/components/builder/data-editor";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
 
@@ -62,10 +56,7 @@ export function AdvancedConstraintsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Advanced constraints</CardTitle>
-        <CardDescription>
-          Toggle pickups, penalties, resources, and travel times as needed.
-        </CardDescription>
+        <CardTitle>Advanced constraints</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {SECTIONS.map(({ key, title, example }) => (
@@ -115,14 +106,9 @@ function ConstraintToggleSection({
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-4">
-        <div>
-          <label htmlFor={id} className="block text-sm font-medium">
-            {title}
-          </label>
-          <p className="text-xs text-muted-foreground">
-            Turn on the switch to configure this constraint.
-          </p>
-        </div>
+        <label htmlFor={id} className="text-sm font-medium">
+          {title}
+        </label>
         <Switch id={id} checked={enabled} onCheckedChange={onToggle} />
       </div>
       {enabled ? children : null}

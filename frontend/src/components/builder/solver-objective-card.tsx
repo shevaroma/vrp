@@ -4,13 +4,7 @@ import { Controller, type UseFormReturn } from "react-hook-form";
 
 import { FieldError } from "@/components/builder/field-error";
 import { WeightSlider } from "@/components/builder/weight-slider";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -52,32 +46,28 @@ export function SolverObjectiveCard({
     {
       name: "objective_distance_weight",
       label: "Distance",
-      description:
-        "Cost per distance unit. Higher values prioritize shorter routes; 0 ignores distance.",
+      description: "per distance unit",
       max: 10,
       step: 0.1,
     },
     {
       name: "objective_vehicles_weight",
       label: "Vehicles used",
-      description:
-        "Higher values make the solver strongly avoid using extra vehicles.",
+      description: "per vehicle",
       max: 200,
       step: 1,
     },
     {
       name: "objective_fixed_costs_weight",
       label: "Fixed costs",
-      description:
-        "Higher values make the solver to prefer cheaper vehicles over expensive ones.",
+      description: "multiplies each vehicle's fixed_cost",
       max: 10,
       step: 0.1,
     },
     {
       name: "objective_total_time_weight",
       label: "Total route time",
-      description:
-        "Cost per time unit a route takes, including service and waiting time.",
+      description: "per time unit, with service and waiting",
       max: 100,
       step: 1,
     },
@@ -85,8 +75,8 @@ export function SolverObjectiveCard({
       name: "objective_tardiness_weight",
       label: "Late arrivals",
       description: timeWindowsActive
-        ? "Makes time window ends soft: cost per time unit a visit is late."
-        : "Requires active time windows.",
+        ? "per time unit late; allows late visits"
+        : "needs active time windows",
       max: 100,
       step: 1,
       disabled: !timeWindowsActive,
@@ -95,8 +85,8 @@ export function SolverObjectiveCard({
       name: "objective_resource_usage_weight",
       label: "Resource usage",
       description: resourcesProvided
-        ? "Cost per unit of the custom resource used."
-        : "Requires a resources block.",
+        ? "per unit used"
+        : "needs a resource constraint",
       max: 100,
       step: 1,
       disabled: !resourcesProvided,
@@ -104,8 +94,7 @@ export function SolverObjectiveCard({
     {
       name: "objective_max_route_weight",
       label: "Longest route",
-      description:
-        "Balances routes by penalizing the longest one (time if modeled, else distance).",
+      description: "evens out routes by time, else distance",
       max: 100,
       step: 1,
     },
@@ -114,8 +103,7 @@ export function SolverObjectiveCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Solver &amp; objective</CardTitle>
-        <CardDescription>Tune search limits and scoring.</CardDescription>
+        <CardTitle>Solver &amp; objective</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
@@ -123,7 +111,7 @@ export function SolverObjectiveCard({
             <Label htmlFor="strategy">
               First solution{" "}
               <a
-                className="text-violet-800 underline"
+                className="text-primary underline"
                 href="https://developers.google.com/optimization/routing/routing_options#first_solution_strategy"
                 target="_blank"
               >
@@ -143,7 +131,7 @@ export function SolverObjectiveCard({
                     }
                   }}
                 >
-                  <SelectTrigger id="strategy">
+                  <SelectTrigger id="strategy" className="w-full">
                     <SelectValue placeholder="Pick strategy" />
                   </SelectTrigger>
                   <SelectContent>
@@ -165,7 +153,7 @@ export function SolverObjectiveCard({
             <Label htmlFor="metaheuristic">
               Local search{" "}
               <a
-                className="text-violet-800 underline"
+                className="text-primary underline"
                 href="https://developers.google.com/optimization/routing/routing_options#local_search_options"
                 target="_blank"
               >
@@ -187,7 +175,7 @@ export function SolverObjectiveCard({
                     }
                   }}
                 >
-                  <SelectTrigger id="metaheuristic">
+                  <SelectTrigger id="metaheuristic" className="w-full">
                     <SelectValue placeholder="Pick metaheuristic" />
                   </SelectTrigger>
                   <SelectContent>
@@ -200,9 +188,8 @@ export function SolverObjectiveCard({
                 </Select>
               )}
             />
-            <p className="text-xs text-zinc-500">
-              AUTOMATIC and GREEDY_DESCENT stop at the first local optimum; the
-              others keep improving routes until the search time runs out.
+            <p className="text-xs text-muted-foreground">
+              AUTOMATIC and GREEDY_DESCENT can stop before the search time ends.
             </p>
           </div>
           <div className="space-y-2">
@@ -234,9 +221,9 @@ export function SolverObjectiveCard({
             />
           </div>
         </div>
-        <div className="space-y-3">
-          <p className="text-sm font-medium text-zinc-700">Objective weights</p>
-          <div className="space-y-3">
+        <div>
+          <p className="text-sm font-medium">Objective weights</p>
+          <div className="divide-y">
             {weights.map(({ name, ...weight }) => (
               <Controller
                 key={name}
@@ -253,12 +240,12 @@ export function SolverObjectiveCard({
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap gap-4">
+        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           <Controller
             control={form.control}
             name="solver_options.log_search"
             render={({ field }) => (
-              <label className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card/40 p-4 text-sm text-zinc-700 sm:w-auto">
+              <label className="flex items-center justify-between gap-4 text-sm font-medium">
                 <span>OR-Tools Logs</span>
                 <Switch
                   id="switch-log-search"
@@ -274,7 +261,7 @@ export function SolverObjectiveCard({
             control={form.control}
             name="allow_partial_solution"
             render={({ field }) => (
-              <label className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card/40 p-4 text-sm text-zinc-700 sm:w-auto">
+              <label className="flex items-center justify-between gap-4 text-sm font-medium">
                 <span>Allow partial solutions</span>
                 <Switch
                   id="switch-partial-solution"

@@ -1,13 +1,8 @@
-import { LoaderCircle, Route } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { RoutesPlot } from "@/components/builder/routes-plot";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { projectLocations, routeColors } from "@/lib/route-plot";
 
 import type { RoutingConfigPayload, SolveSuccess } from "@/api/schemas";
@@ -31,19 +26,31 @@ interface SolveResultCardProps {
 }
 
 export function SolveResultCard({ solve, stale }: SolveResultCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // On narrow screens the card is below the form, off screen.
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) {
+      return;
+    }
+    const { top } = card.getBoundingClientRect();
+    if (top < 0 || top > window.innerHeight / 2) {
+      card.scrollIntoView({ block: "start" });
+    }
+  }, [solve.status]);
+
   return (
-    <Card aria-live="polite">
+    <Card
+      ref={cardRef}
+      className="scroll-mt-4 border border-foreground bg-card px-5"
+    >
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Route className="h-4 w-4" /> Solve result
-        </CardTitle>
-        <CardDescription>
-          The generated script, run on the server with its time limit capped.
-        </CardDescription>
+        <CardTitle>Solve result</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4 text-sm">
+      <CardContent aria-live="polite" className="space-y-4 pb-5 text-sm">
         {solve.status === "loading" ? (
-          <p className="flex items-center gap-2 text-zinc-600">
+          <p className="flex items-center gap-2 text-muted-foreground">
             <LoaderCircle className="h-4 w-4 animate-spin" /> Solving…
           </p>
         ) : null}
@@ -81,7 +88,7 @@ export function SolveResultCard({ solve, stale }: SolveResultCardProps) {
           </>
         ) : null}
         {solve.status !== "loading" && solve.operationId ? (
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Operation ID: <code>{solve.operationId}</code>
           </p>
         ) : null}
@@ -115,33 +122,29 @@ function SolveSuccessView({
 
   return (
     <div className="space-y-4">
-      <dl className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
-        {metrics.map((item) => (
-          <div key={item.label} className="rounded-lg border bg-zinc-50 py-2">
-            <dt className="text-[11px] uppercase text-zinc-500">
-              {item.label}
-            </dt>
-            <dd className="text-lg font-semibold text-zinc-900">
-              {item.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
       {coordinates ? (
         <RoutesPlot coordinates={coordinates} result={result} colors={colors} />
       ) : (
-        <p className="text-zinc-600">
+        <p className="text-muted-foreground">
           A distance matrix has no coordinates, so there is no map; the routes
           are listed below.
         </p>
       )}
 
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {metrics.map((item) => (
+          <div key={item.label}>
+            <dt className="text-xs text-muted-foreground">{item.label}</dt>
+            <dd className="font-mono text-lg">{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+
       {used.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Routes per vehicle</caption>
-            <thead className="text-xs uppercase text-zinc-500">
+            <thead className="text-xs text-muted-foreground">
               <tr className="border-b">
                 <th scope="col" className="py-2 pr-3 font-medium">
                   Vehicle
@@ -174,12 +177,12 @@ function SolveSuccessView({
                       {route.nodes.join(" → ")}
                     </p>
                     {route.arrival_times ? (
-                      <p className="font-mono text-xs text-zinc-500">
+                      <p className="font-mono text-xs text-muted-foreground">
                         arrivals: {route.arrival_times.join(", ")}
                       </p>
                     ) : null}
                   </td>
-                  <td className="py-2 text-right tabular-nums">
+                  <td className="py-2 text-right font-mono">
                     {formatNumber(route.distance)}
                   </td>
                 </tr>
@@ -188,10 +191,10 @@ function SolveSuccessView({
           </table>
         </div>
       ) : (
-        <p className="text-zinc-600">No vehicle left its start node.</p>
+        <p className="text-muted-foreground">No vehicle left its start node.</p>
       )}
 
-      <div className="space-y-1 text-zinc-600">
+      <div className="space-y-1 text-muted-foreground">
         <p>
           Dropped locations:{" "}
           {result.dropped_nodes.length > 0
@@ -204,9 +207,8 @@ function SolveSuccessView({
             {unused.map((route) => route.vehicle_id).join(", ")}
           </p>
         ) : null}
-        <p className="text-xs text-zinc-500">
-          Distances are in solver units: euclidean and haversine distances
-          (meters) are multiplied by the distance scale and rounded.
+        <p className="text-xs text-muted-foreground">
+          Distances are scaled and rounded. Search time is capped on the server.
         </p>
       </div>
     </div>

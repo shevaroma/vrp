@@ -7,7 +7,7 @@ interface WeightSliderProps {
   value: number;
   max: number;
   step: number;
-  description?: string;
+  description: string;
   disabled?: boolean;
   onChange: (next: number) => void;
 }
@@ -25,13 +25,15 @@ export function WeightSlider({
 
   return (
     <div
-      className="space-y-2 rounded-xl border border-border bg-card/40 p-3 data-[disabled=true]:opacity-60"
+      className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-4 py-2 text-sm data-[disabled=true]:opacity-60"
       data-disabled={disabled}
     >
-      <div className="flex items-center justify-between text-sm font-medium">
-        <span id={labelId}>{label}</span>
-        <span className="font-mono text-xs text-muted-foreground">
-          {value.toFixed(step >= 1 ? 0 : 1)}
+      <div>
+        <span id={labelId} className="font-medium">
+          {label}
+        </span>
+        <span className="block text-xs text-muted-foreground">
+          {description}
         </span>
       </div>
       <Slider
@@ -44,11 +46,10 @@ export function WeightSlider({
           onChange(vals[0]);
         }}
         disabled={disabled}
-        className="w-full"
       />
-      {description ? (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      ) : null}
+      <span className="text-right font-mono text-xs">
+        {value.toFixed(step >= 1 ? 0 : 1)}
+      </span>
     </div>
   );
 }

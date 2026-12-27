@@ -10,6 +10,7 @@ import { ConstraintsCard } from "@/components/builder/constraints-card";
 import { DataBlocksCard } from "@/components/builder/data-blocks-card";
 import { DownloadToast } from "@/components/builder/download-toast";
 import { RequestPreviewCard } from "@/components/builder/request-preview-card";
+import { RouteMark } from "@/components/builder/route-mark";
 import { ScenarioBasicsCard } from "@/components/builder/scenario-basics-card";
 import { SolveResultCard } from "@/components/builder/solve-result-card";
 import { SolverObjectiveCard } from "@/components/builder/solver-objective-card";
@@ -20,6 +21,7 @@ import { useShareableUrl } from "@/hooks/use-shareable-url";
 import { useSolve } from "@/hooks/use-solve";
 import { useBuilderStore } from "@/lib/builder";
 import { cloneFormDefaults } from "@/lib/builder-defaults";
+import { cn } from "@/lib/utils";
 import { builderFormSchema } from "@/schemas/builder-form";
 
 import type { BuilderFormValues } from "@/types/builder-models";
@@ -46,113 +48,104 @@ export default function BuilderPage() {
   useShareableUrl(form, initialValues, preview.values, editors, setEditor);
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
-      <header className="space-y-2">
-        <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">
-          VRP Builder
-        </p>
-        <h1 className="text-3xl font-semibold text-zinc-900">
-          Configure, solve, and download your solver
-        </h1>
-        <p className="max-w-3xl text-sm text-zinc-600">
-          Enter scenario details, enable desired constraints, and generate a
-          ready-to-run OR-Tools script via FastAPI, or solve it on the server
-          and see the routes.
-        </p>
-      </header>
+    <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
+      <h1 className="flex items-center gap-3 text-lg font-semibold tracking-tight">
+        <RouteMark />
+        VRP Builder
+      </h1>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_348px]">
-        <div className="min-w-0 space-y-6">
-          <form // eslint-disable-next-line @typescript-eslint/no-misused-promises
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="space-y-6"
-          >
-            <ScenarioBasicsCard
-              form={form}
-              timeMatrixProvided={editors.timeMatrix.trim() !== ""}
-            />
-            <DataBlocksCard
-              editors={editors}
-              editorErrors={preview.errors}
-              distanceMetric={preview.values.distance_metric}
-              onEditorChange={setEditor}
-            />
-            <ConstraintsCard form={form} availability={preview.availability} />
+      <div className="grid gap-8 lg:grid-cols-2">
+        <form // eslint-disable-next-line @typescript-eslint/no-misused-promises
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="min-w-0"
+        >
+          <DataBlocksCard
+            editors={editors}
+            editorErrors={preview.errors}
+            distanceMetric={preview.values.distance_metric}
+            onEditorChange={setEditor}
+          />
+          <ScenarioBasicsCard
+            form={form}
+            timeMatrixProvided={editors.timeMatrix.trim() !== ""}
+          />
+          <ConstraintsCard form={form} availability={preview.availability} />
 
-            <AdvancedConstraintsCard
-              key={resetCount}
-              editors={editors}
-              editorErrors={preview.errors}
-              onEditorChange={setEditor}
-            />
+          <AdvancedConstraintsCard
+            key={resetCount}
+            editors={editors}
+            editorErrors={preview.errors}
+            onEditorChange={setEditor}
+          />
 
-            <SolverObjectiveCard
-              form={form}
-              timeWindowsActive={preview.timeWindowsActive}
-              resourcesProvided={preview.resourcesProvided}
-            />
+          <SolverObjectiveCard
+            form={form}
+            timeWindowsActive={preview.timeWindowsActive}
+            resourcesProvided={preview.resourcesProvided}
+          />
 
-            <div className="space-y-2">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-                  <Button
-                    type="submit"
-                    className="gap-2"
-                    disabled={isGenerating || !preview.isValid}
-                  >
-                    {isGenerating ? (
-                      <LoaderCircle className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Download className="h-4 w-4" />
-                    )}
-                    Download script
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="gap-2"
-                    disabled={isSolving || !preview.isValid}
-                    onClick={() => {
-                      void form.handleSubmit(onSolve)();
-                    }}
-                  >
-                    {isSolving ? (
-                      <LoaderCircle className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Play className="h-4 w-4" />
-                    )}
-                    Solve
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="gap-2"
-                    onClick={() => {
-                      handleResetForm();
-                      setResetCount((count) => count + 1);
-                    }}
-                  >
-                    <RefreshCcw className="h-4 w-4" /> Reset
-                  </Button>
-                </div>
-              </div>
-              {preview.error ? (
-                <p className="whitespace-pre-line text-right text-sm text-red-600">
-                  Cannot build payload yet: {preview.error}
-                </p>
-              ) : null}
+          <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-md">
+            <p
+              className={cn(
+                "min-w-0 flex-1 basis-44 truncate text-sm text-muted-foreground",
+                Object.keys(preview.errors).length > 0 && "text-red-600",
+              )}
+            >
+              {preview.error ??
+                `${preview.locations.length.toString()} locations, ${preview.vehicleCount.toString()} vehicles`}
+            </p>
+            <div className="ml-auto flex justify-end gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
+              <Button
+                type="button"
+                variant="ghost"
+                className="gap-2"
+                onClick={() => {
+                  handleResetForm();
+                  setResetCount((count) => count + 1);
+                }}
+              >
+                <RefreshCcw className="h-4 w-4" /> Reset
+              </Button>
+              <Button
+                type="submit"
+                variant="outline"
+                className="gap-2"
+                disabled={isGenerating || !preview.isValid}
+              >
+                {isGenerating ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                Download script
+              </Button>
+              <Button
+                type="button"
+                className="gap-2"
+                disabled={isSolving || !preview.isValid}
+                onClick={() => {
+                  void form.handleSubmit(onSolve)();
+                }}
+              >
+                {isSolving ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Play className="h-4 w-4" />
+                )}
+                Solve
+              </Button>
             </div>
-          </form>
+          </div>
+        </form>
+        {/* Sized to fit under the title, so its end shows before the page scrolls. */}
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-5 lg:max-h-[calc(100vh-5.5rem)] lg:self-start lg:overflow-y-auto lg:[scrollbar-width:none]">
           {solve.status !== "idle" ? (
             <SolveResultCard
               solve={solve}
               stale={solve.status === "done" && solve.json !== preview.json}
             />
           ) : null}
-        </div>
-        <aside className="space-y-6">
           <RequestPreviewCard
-            metrics={preview.metrics}
             previewJson={preview.json}
             error={preview.error}
             onDownloadJson={handleDownloadJson}

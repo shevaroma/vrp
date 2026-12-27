@@ -77,25 +77,6 @@ describe("BuilderPage", () => {
     }
   });
 
-  it("shows and clears a field's validation message", async () => {
-    const { user } = setup();
-    const name = screen.getByLabelText("Scenario name");
-
-    await user.click(name);
-    await user.tab();
-    expect(
-      await screen.findByText("A scenario name is required"),
-    ).toBeInTheDocument();
-
-    await user.type(name, "Morning run");
-    await user.tab();
-    await waitFor(() => {
-      expect(
-        screen.queryByText("A scenario name is required"),
-      ).not.toBeInTheDocument();
-    });
-  });
-
   it("asks for a number when a number field is left empty", async () => {
     const { user } = setup();
     const scale = screen.getByLabelText("Distance scale");
@@ -105,6 +86,22 @@ describe("BuilderPage", () => {
 
     expect(await screen.findByText("Enter a number")).toBeInTheDocument();
     expect(screen.queryByText(/received NaN/)).not.toBeInTheDocument();
+
+    await user.type(scale, "10");
+    await user.tab();
+    await waitFor(() => {
+      expect(screen.queryByText("Enter a number")).not.toBeInTheDocument();
+    });
+  });
+
+  it("flags an editor only once it has content", async () => {
+    const { user, editors } = setup();
+    expect(editors()[0]).not.toHaveAttribute("aria-invalid");
+
+    await user.click(editors()[0]);
+    await user.paste("[{");
+
+    expect(editors()[0]).toHaveAttribute("aria-invalid", "true");
   });
 
   it("updates the request preview as the editors change", async () => {

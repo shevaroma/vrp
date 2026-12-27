@@ -1,11 +1,5 @@
 import { DataEditor } from "@/components/builder/data-editor";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
 
 import type {
@@ -31,10 +25,7 @@ export function DataBlocksCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Data blocks</CardTitle>
-        <CardDescription>
-          Paste in structured JSON arrays for backend validation.
-        </CardDescription>
+        <CardTitle>Data</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         <DataEditor
@@ -53,7 +44,7 @@ export function DataBlocksCard({
           onChange={(value) => {
             onEditorChange("vehicles", value);
           }}
-          rows={10}
+          rows={7}
           error={editorErrors.vehicles}
           structureExample={DATA_PLACEHOLDERS.vehicles}
         />

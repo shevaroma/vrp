@@ -33,19 +33,10 @@ export function DataEditor({
   const errorId = `${id}-error`;
   return (
     <div className="space-y-1">
-      {hideLabel ? null : (
-        <div className="flex flex-col gap-1">
-          <Label
-            htmlFor={id}
-            className="text-xs uppercase tracking-wide font-semibold"
-          >
-            {label}
-          </Label>
-        </div>
-      )}
+      {hideLabel ? null : <Label htmlFor={id}>{label}</Label>}
       <Accordion type="single" collapsible>
         <AccordionItem value="structure">
-          <AccordionTrigger className="text-xs  uppercase tracking-wide text-zinc-600">
+          <AccordionTrigger className="py-2 text-xs text-muted-foreground">
             Structure
           </AccordionTrigger>
           <AccordionContent>

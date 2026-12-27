@@ -4,13 +4,7 @@ import { type ReactNode } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 
 import { FieldError } from "@/components/builder/field-error";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -47,26 +41,17 @@ function ConstraintSwitch({
   onChange,
   onBlur,
 }: ConstraintSwitchProps) {
-  let hint: ReactNode;
-  if (!available) {
-    hint = (
-      <>
-        Add {dataField} to {dataTarget} in JSON to enable.
-      </>
-    );
-  } else if (enabled) {
-    hint = <>{dataField} found – constraint is active</>;
-  } else {
-    hint = <>{dataField} found – constraint is turned off</>;
-  }
-
   return (
-    <div className="flex items-center justify-between rounded-xl border border-border bg-card/40 p-4">
+    <div className="flex items-center justify-between gap-4">
       <div>
         <label htmlFor={id} className="font-medium text-sm">
           {title}
         </label>
-        <p className="text-[11px] text-muted-foreground">{hint}</p>
+        {available ? null : (
+          <p className="text-xs text-muted-foreground">
+            Needs {dataField} in {dataTarget}
+          </p>
+        )}
       </div>
       <Switch
         id={id}
@@ -83,13 +68,10 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Constraints</CardTitle>
-        <CardDescription>
-          Toggle supported blocks and optional limits.
-        </CardDescription>
+        <CardTitle>Constraints</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           <Controller
             control={form.control}
             name="constraints.capacity"
@@ -123,7 +105,7 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
             )}
           />
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           <Controller
             control={form.control}
             name="constraints.max_route_distance"

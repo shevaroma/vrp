@@ -16,7 +16,7 @@ const intOrNull = number
   .nullable();
 
 export const builderFormSchema = z.object({
-  name: z.string().min(1, "A scenario name is required"),
+  name: z.string(),
   description: z.string().default(""),
   depot_index: number.int("Must be a whole number").min(0, "Must be 0 or more"),
   distance_metric: zDistanceMetric,

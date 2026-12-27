@@ -25,7 +25,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} scroll-pb-28 motion-safe:scroll-smooth`}
+    >
       <body className="min-h-screen antialiased">{children}</body>
     </html>
   );
