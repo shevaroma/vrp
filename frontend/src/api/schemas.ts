@@ -28,6 +28,7 @@ export {
   zPenaltyNode,
   zPickupDeliveryPair,
   zResourceConstraint,
+  zRoutingConfig,
   zVehicle,
 };
 

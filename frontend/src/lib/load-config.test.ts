@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+
+import { buildPayload } from "@/lib/builder";
+import { cloneFormDefaults } from "@/lib/builder-defaults";
+import { parseConfig } from "@/lib/load-config";
+
+import type { RoutingConfigPayload } from "@/api/schemas";
+
+const MINIMAL = {
+  locations: [{ id: 0, x: 0, y: 0 }],
+  vehicles: [{ id: 1 }],
+};
+
+const FULL: RoutingConfigPayload = {
+  name: "Morning run",
+  description: "notes",
+  locations: [
+    { id: 0, x: 0, y: 0, time_window: [0, 100] },
+    { id: 1, x: 3, y: 4, demand: 2, skills: ['a "b" [c', "d\ne"] },
+  ],
+  depot_index: 1,
+  vehicles: [{ id: 1, capacity: 5 }],
+  distance_metric: "matrix",
+  distance_matrix: [
+    [0, 5],
+    [5, 0],
+  ],
+  distance_scale: 2,
+  speed: null,
+  time_matrix: [
+    [0, 9],
+    [9, 0],
+  ],
+  constraints: {
+    capacity: false,
+    time_windows: true,
+    max_route_distance: 50.5,
+    max_route_time: 60,
+  },
+  objective: { weights: { vehicles_used: 200, tardiness: 3 } },
+  solver_options: {
+    first_solution_strategy: "SAVINGS",
+    local_search_metaheuristic: "TABU_SEARCH",
+    time_limit_seconds: 30,
+    log_search: true,
+  },
+  pickups_deliveries: [{ pickup: 0, delivery: 1 }],
+  penalties: [{ node: 1, penalty: 7 }],
+  resources: { name: "Fuel", usage: [0, -1], capacities: [4] },
+  allow_partial_solution: true,
+};
+
+const load = (config: unknown) => parseConfig(JSON.stringify(config));
+
+describe("parseConfig", () => {
+  it("restores exactly what Download JSON saved", () => {
+    const { values, editors } = load(FULL);
+    expect(buildPayload(values, editors)).toEqual(FULL);
+  });
+
+  it("uses the form's defaults for settings the file leaves out", () => {
+    expect(load(MINIMAL).values).toEqual(cloneFormDefaults());
+  });
+
+  it("follows the backend when the constraints block omits a rule", () => {
+    const vehicles = [{ id: 1, capacity: 5 }];
+    const { values } = load({ ...MINIMAL, vehicles, constraints: {} });
+    expect(values.constraints.capacity).toBe(false);
+  });
+
+  it("writes one entry per line", () => {
+    expect(load(FULL).editors.locations.split("\n")[1]).toBe(
+      '  {"id": 0, "x": 0, "y": 0, "time_window": [0, 100]},',
+    );
+  });
+
+  it.each([
+    ["{", /JSON/],
+    ["[]", /Line 1: .*expected object/],
+    ['{\n"locations": [{"id": 0}]}', /vehicles/],
+    [JSON.stringify({ ...MINIMAL, extra: 1 }), /extra/],
+    [
+      JSON.stringify({ ...MINIMAL, objective: { weights: { speed: 1 } } }),
+      /objective\.weights\.speed/,
+    ],
+    [
+      JSON.stringify({ ...MINIMAL, distance_metric: "matrix" }),
+      /needs a distance_matrix/,
+    ],
+  ])("explains what is wrong with %s", (text, message) => {
+    expect(() => parseConfig(text)).toThrow(message);
+  });
+});

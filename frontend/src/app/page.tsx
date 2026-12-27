@@ -16,11 +16,13 @@ import { SolveResultCard } from "@/components/builder/solve-result-card";
 import { SolverObjectiveCard } from "@/components/builder/solver-objective-card";
 import { Button } from "@/components/ui/button";
 import { useBuilderSubmission } from "@/hooks/use-builder-submission";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { usePreviewState } from "@/hooks/use-preview-state";
 import { useShareableUrl } from "@/hooks/use-shareable-url";
 import { useSolve } from "@/hooks/use-solve";
 import { useBuilderStore } from "@/lib/builder";
 import { cloneEditorDefaults, cloneFormDefaults } from "@/lib/builder-defaults";
+import { parseConfig } from "@/lib/load-config";
 import { formValuesToParams } from "@/lib/share-state";
 import { cn } from "@/lib/utils";
 import { builderFormSchema } from "@/schemas/builder-form";
@@ -53,6 +55,7 @@ export default function BuilderPage() {
   const setEditor = useBuilderStore((state) => state.setEditor);
   const [resetCount, setResetCount] = useState(0);
   const [undo, setUndo] = useState<Undo | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // One object for the page's lifetime: useShareableUrl's effects depend on it.
   const [initialValues] = useState(cloneFormDefaults);
@@ -78,6 +81,7 @@ export default function BuilderPage() {
     handleResetForm();
     form.reset(after.values);
     useBuilderStore.setState({ editors: after.editors });
+    setLoadError(null);
     setResetCount((count) => count + 1);
   };
 
@@ -99,6 +103,19 @@ export default function BuilderPage() {
     }
   };
 
+  const handleLoadFile = async (file: File) => {
+    try {
+      const loaded = parseConfig(await file.text());
+      replaceWithUndo(loaded, `Loaded ${file.name}.`);
+    } catch (error) {
+      setLoadError(`Couldn't load ${file.name}\n${(error as Error).message}`);
+    }
+  };
+
+  useFileDrop((file) => {
+    void handleLoadFile(file);
+  });
+
   const canUndo =
     undo !== null && isSame(undo.after, { values: preview.values, editors });
 
@@ -118,7 +135,14 @@ export default function BuilderPage() {
             editors={editors}
             editorErrors={preview.errors}
             distanceMetric={preview.values.distance_metric}
-            onEditorChange={setEditor}
+            onEditorChange={(key, value) => {
+              setLoadError(null);
+              setEditor(key, value);
+            }}
+            onLoadFile={(file) => {
+              void handleLoadFile(file);
+            }}
+            loadError={loadError}
           />
           <ScenarioBasicsCard
             form={form}

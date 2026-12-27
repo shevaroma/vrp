@@ -20,7 +20,7 @@ export class PayloadError extends Error {
 const MAX_LISTED_ISSUES = 5;
 
 /** What is wrong with `raw`: the parser's message, or one line per schema issue. */
-const describeJsonError = (error: unknown, raw: string): string => {
+export const describeJsonError = (error: unknown, raw: string): string => {
   if (!(error instanceof z.ZodError)) {
     return ` ${(error as Error).message}`;
   }

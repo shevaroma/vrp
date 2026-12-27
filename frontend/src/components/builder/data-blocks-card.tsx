@@ -1,4 +1,8 @@
+import { FolderOpen } from "lucide-react";
+import { useRef } from "react";
+
 import { DataEditor } from "@/components/builder/data-editor";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
 
@@ -14,6 +18,9 @@ interface DataBlocksCardProps {
   editorErrors: EditorErrorMap;
   distanceMetric: BuilderFormValues["distance_metric"];
   onEditorChange: (key: EditorKey, value: string) => void;
+  onLoadFile: (file: File) => void;
+  /** Why the last file could not be loaded. */
+  loadError: string | null;
 }
 
 export function DataBlocksCard({
@@ -21,13 +28,50 @@ export function DataBlocksCard({
   editorErrors,
   distanceMetric,
   onEditorChange,
+  onLoadFile,
+  loadError,
 }: DataBlocksCardProps) {
+  const fileInput = useRef<HTMLInputElement>(null);
+
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle>Data</CardTitle>
+        <div className="-my-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-2"
+            onClick={() => fileInput.current?.click()}
+          >
+            <FolderOpen className="h-4 w-4" /> Load JSON
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            aria-label="JSON file"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              // Cleared so the same file can be picked again after a fix.
+              event.target.value = "";
+              if (file) {
+                onLoadFile(file);
+              }
+            }}
+          />
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
+        {loadError ? (
+          <p
+            role="alert"
+            className="text-sm break-words whitespace-pre-line text-red-600"
+          >
+            {loadError}
+          </p>
+        ) : null}
         <DataEditor
           label="Locations"
           value={editors.locations}

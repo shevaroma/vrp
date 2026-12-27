@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -102,6 +108,65 @@ describe("BuilderPage", () => {
     await user.paste("[{");
 
     expect(editors()[0]).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("loads a request file and can undo it", async () => {
+    const { user, editors, preview, fillData } = setup();
+    await fillData();
+    const file = new File(
+      [
+        JSON.stringify({
+          name: "From file",
+          locations: [{ id: 7, x: 1, y: 2 }],
+          vehicles: [{ id: 3 }],
+          penalties: [{ node: 0, penalty: 9 }],
+          distance_scale: 10,
+        }),
+      ],
+      "plan.json",
+      { type: "application/json" },
+    );
+    await user.upload(screen.getByLabelText("JSON file"), file);
+
+    expect(await screen.findByText("Loaded plan.json.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Scenario name")).toHaveValue("From file");
+    expect(screen.getByLabelText("Distance scale")).toHaveValue(10);
+    expect(screen.getByRole("textbox", { name: "Penalties" })).toHaveValue(
+      '[\n  {"node": 0, "penalty": 9}\n]',
+    );
+    expect(preview()).toMatchObject({ locations: [{ id: 7, x: 1, y: 2 }] });
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(editors()[0]).toHaveValue(LOCATIONS);
+    expect(screen.getByLabelText("Scenario name")).toHaveValue("");
+    expect(editors()).toHaveLength(2);
+  });
+
+  it("loads a file dropped on the page", async () => {
+    setup();
+    const file = new File(
+      ['{"locations": [{"id": 0, "x": 0, "y": 0}], "vehicles": [{"id": 1}]}'],
+      "drop.json",
+    );
+    fireEvent.drop(document.body, {
+      dataTransfer: { files: [file], types: ["Files"] },
+    });
+
+    expect(await screen.findByText("Loaded drop.json.")).toBeInTheDocument();
+  });
+
+  it("keeps the current data when a file is invalid", async () => {
+    const { user, editors, fillData } = setup();
+    await fillData();
+    await user.upload(
+      screen.getByLabelText("JSON file"),
+      new File(['{\n"locations": [],\n"vehicles": 5}'], "bad.json"),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load bad.json");
+    expect(alert).toHaveTextContent("Line 3, vehicles:");
+    expect(editors()[0]).toHaveValue(LOCATIONS);
   });
 
   it("undoes a reset, even after a second one", async () => {
