@@ -1,14 +1,105 @@
-import { fitToView, type Point } from "@/lib/route-plot";
+import { fitToView, type PlotView, type Point } from "@/lib/route-plot";
 
 import type { SolveSuccess } from "@/api/schemas";
+import type { ReactNode } from "react";
 
-const DEPOT_COLOR = "#18181b";
+const DEPOT_COLOR = "var(--foreground)";
 const DROPPED_COLOR = "#dc2626";
-const UNSERVED_COLOR = "#a1a1aa";
+const UNSERVED_COLOR = "var(--muted-foreground)";
 const MAX_LABELED_POINTS = 60;
 
 const plural = (count: number, noun: string) =>
   `${count.toString()} ${noun}${count === 1 ? "" : "s"}`;
+
+function PlotFrame({
+  view,
+  label,
+  children,
+}: {
+  view: PlotView;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <svg
+      viewBox={`0 0 ${view.width.toString()} ${view.height.toFixed(0)}`}
+      role="img"
+      aria-label={label}
+      className="map-grid h-auto max-h-[52vh] w-full border"
+    >
+      {children}
+    </svg>
+  );
+}
+
+function DepotMark({ at: [x, y], label }: { at: Point; label: string }) {
+  return (
+    <rect
+      x={x - 6}
+      y={y - 6}
+      width={12}
+      height={12}
+      rx={2}
+      fill={DEPOT_COLOR}
+      stroke="var(--card)"
+      strokeWidth={1.5}
+    >
+      <title>{`${label} (depot)`}</title>
+    </rect>
+  );
+}
+
+/** Location indices, outlined so they stay readable over routes. */
+function PointLabels({ points }: { points: Point[] }) {
+  if (points.length > MAX_LABELED_POINTS) {
+    return null;
+  }
+  return points.map(([x, y], node) => (
+    <text
+      key={node}
+      x={x + 8}
+      y={y - 6}
+      fontSize={11}
+      fill="var(--foreground)"
+      stroke="var(--card)"
+      strokeWidth={3}
+      paintOrder="stroke"
+      className="font-mono"
+      aria-hidden="true"
+    >
+      {node}
+    </text>
+  ));
+}
+
+/** Locations before a solve; one path for all of them, as it redraws while typing. */
+export function StopsPlot({
+  coordinates,
+  depot,
+}: {
+  coordinates: Point[];
+  depot: number;
+}) {
+  const view = fitToView(coordinates);
+  const depotPoint = view.points.at(depot);
+  return (
+    <PlotFrame
+      view={view}
+      label={`Stop map: ${plural(view.points.length, "location")}`}
+    >
+      <path
+        d={view.points.map((point) => `M${point.join(" ")}h0`).join("")}
+        stroke="var(--primary)"
+        strokeWidth={view.points.length > 200 ? 5 : 8}
+        strokeLinecap="round"
+      />
+      {depotPoint ? (
+        <DepotMark at={depotPoint} label={`Location ${depot.toString()}`} />
+      ) : null}
+      <PointLabels points={view.points} />
+    </PlotFrame>
+  );
+}
 
 interface RoutesPlotProps {
   /** Plane coordinates per location, from `projectLocations`. */
@@ -35,15 +126,12 @@ export function RoutesPlot({ coordinates, result, colors }: RoutesPlotProps) {
   }
   const usedRoutes = result.routes.filter((route) => route.used);
   const radius = view.points.length > 200 ? 2.5 : 4;
-  const showLabels = view.points.length <= MAX_LABELED_POINTS;
 
   return (
     <figure className="space-y-2">
-      <svg
-        viewBox={`0 0 ${view.width.toString()} ${view.height.toFixed(0)}`}
-        role="img"
-        aria-label={`Route map: ${plural(usedRoutes.length, "route")} over ${plural(view.points.length, "location")}`}
-        className="h-auto w-full rounded-xl border bg-white"
+      <PlotFrame
+        view={view}
+        label={`Route map: ${plural(usedRoutes.length, "route")} over ${plural(view.points.length, "location")}`}
       >
         {usedRoutes.map((route) => (
           <polyline
@@ -61,25 +149,13 @@ export function RoutesPlot({ coordinates, result, colors }: RoutesPlotProps) {
         ))}
         {view.points.map(([x, y], node) => {
           const label = `Location ${node.toString()}`;
-          let mark;
           if (depots.has(node)) {
-            mark = (
-              <rect
-                x={x - 6}
-                y={y - 6}
-                width={12}
-                height={12}
-                rx={2}
-                fill={DEPOT_COLOR}
-                stroke="#fff"
-                strokeWidth={1.5}
-              >
-                <title>{`${label} (depot)`}</title>
-              </rect>
-            );
-          } else if (dropped.has(node)) {
-            mark = (
+            return <DepotMark key={node} at={[x, y]} label={label} />;
+          }
+          if (dropped.has(node)) {
+            return (
               <path
+                key={node}
                 d={`M${(x - 5).toString()} ${(y - 5).toString()}l10 10m0 -10l-10 10`}
                 stroke={DROPPED_COLOR}
                 strokeWidth={2.5}
@@ -88,39 +164,24 @@ export function RoutesPlot({ coordinates, result, colors }: RoutesPlotProps) {
                 <title>{`${label} (dropped)`}</title>
               </path>
             );
-          } else {
-            mark = (
-              <circle
-                cx={x}
-                cy={y}
-                r={radius}
-                fill={visitedBy.get(node) ?? UNSERVED_COLOR}
-                stroke="#fff"
-                strokeWidth={1.5}
-              >
-                <title>{label}</title>
-              </circle>
-            );
           }
           return (
-            <g key={node}>
-              {mark}
-              {showLabels ? (
-                <text
-                  x={x + 8}
-                  y={y - 6}
-                  fontSize={11}
-                  fill="#52525b"
-                  aria-hidden="true"
-                >
-                  {node}
-                </text>
-              ) : null}
-            </g>
+            <circle
+              key={node}
+              cx={x}
+              cy={y}
+              r={radius}
+              fill={visitedBy.get(node) ?? UNSERVED_COLOR}
+              stroke="var(--card)"
+              strokeWidth={1.5}
+            >
+              <title>{label}</title>
+            </circle>
           );
         })}
-      </svg>
-      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600">
+        <PointLabels points={view.points} />
+      </PlotFrame>
+      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span
             className="inline-block h-2.5 w-2.5 rounded-[2px]"

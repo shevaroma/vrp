@@ -63,7 +63,7 @@ const MAX_INNER_HEIGHT = 440;
 /** Scales points uniformly into a `width`-wide SVG box, flipping y so up is up. */
 export const fitToView = (
   points: Point[],
-  width = 640,
+  width = 480, // narrower than the panel, so labels stay readable once scaled
   padding = 24,
 ): PlotView => {
   const xs = points.map(([x]) => x);

@@ -26,6 +26,16 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --animate-draw-route: draw-route 1.6s ease-in-out infinite;
+  @keyframes draw-route {
+    from {
+      stroke-dasharray: 0 1;
+    }
+    70%,
+    to {
+      stroke-dasharray: 1 0;
+    }
+  }
 }
 
 :root {
@@ -58,4 +68,13 @@
   input[type="number"] {
     @apply font-mono;
   }
+}
+
+@utility map-grid {
+  background-color: var(--card);
+  background-image:
+    linear-gradient(var(--muted) 1px, transparent 1px),
+    linear-gradient(90deg, var(--muted) 1px, transparent 1px);
+  background-position: center;
+  background-size: 28px 28px;
 }

@@ -1,11 +1,16 @@
-import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { RoutesPlot } from "@/components/builder/routes-plot";
+import { RouteMark } from "@/components/builder/route-mark";
+import { RoutesPlot, StopsPlot } from "@/components/builder/routes-plot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { projectLocations, routeColors } from "@/lib/route-plot";
 
-import type { RoutingConfigPayload, SolveSuccess } from "@/api/schemas";
+import type {
+  DistanceMetric,
+  Location,
+  RoutingConfigPayload,
+  SolveSuccess,
+} from "@/api/schemas";
 import type { SolveState } from "@/types/builder-models";
 
 // OR-Tools RoutingSearchStatus values the solver reports with `no_solution`.
@@ -19,19 +24,43 @@ const ROUTING_STATUS: Record<number, string> = {
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
 
+interface StopsMapProps {
+  locations: Location[];
+  metric: DistanceMetric;
+  depot: number;
+}
+
+/** The entered locations; stands in for the route map until there are routes. */
+function StopsMap({ locations, metric, depot }: StopsMapProps) {
+  const coordinates = projectLocations(locations, metric);
+  return coordinates ? (
+    <StopsPlot coordinates={coordinates} depot={depot} />
+  ) : (
+    <div className="map-grid flex h-72 flex-col items-center justify-center gap-4 border text-muted-foreground">
+      <RouteMark className="h-12 stroke-1 opacity-60" />
+      <p>
+        {metric === "matrix"
+          ? "No map for a distance matrix"
+          : "Stops appear here"}
+      </p>
+    </div>
+  );
+}
+
 interface SolveResultCardProps {
-  solve: Exclude<SolveState, { status: "idle" }>;
+  solve: SolveState;
+  stops: StopsMapProps;
   /** True when the form no longer matches the request that was solved. */
   stale?: boolean;
 }
 
-export function SolveResultCard({ solve, stale }: SolveResultCardProps) {
+export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
 
   // On narrow screens the card is below the form, off screen.
   useEffect(() => {
     const card = cardRef.current;
-    if (!card) {
+    if (solve.status === "idle" || !card) {
       return;
     }
     const { top } = card.getBoundingClientRect();
@@ -46,12 +75,14 @@ export function SolveResultCard({ solve, stale }: SolveResultCardProps) {
       className="scroll-mt-4 border border-foreground bg-card px-5"
     >
       <CardHeader>
-        <CardTitle>Solve result</CardTitle>
+        <CardTitle>
+          {solve.status === "idle" ? "Map" : "Solve result"}
+        </CardTitle>
       </CardHeader>
       <CardContent aria-live="polite" className="space-y-4 pb-5 text-sm">
         {solve.status === "loading" ? (
           <p className="flex items-center gap-2 text-muted-foreground">
-            <LoaderCircle className="h-4 w-4 animate-spin" /> Solving…
+            <RouteMark drawing /> Solving…
           </p>
         ) : null}
         {solve.status === "error" ? (
@@ -87,7 +118,11 @@ export function SolveResultCard({ solve, stale }: SolveResultCardProps) {
             ) : null}
           </>
         ) : null}
-        {solve.status !== "loading" && solve.operationId ? (
+        {solve.status === "done" && solve.result.status === "success" ? null : (
+          <StopsMap {...stops} />
+        )}
+        {(solve.status === "done" || solve.status === "error") &&
+        solve.operationId ? (
           <p className="text-xs text-muted-foreground">
             Operation ID: <code>{solve.operationId}</code>
           </p>

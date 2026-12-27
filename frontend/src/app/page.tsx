@@ -139,12 +139,15 @@ export default function BuilderPage() {
         </form>
         {/* Sized to fit under the title, so its end shows before the page scrolls. */}
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-5 lg:max-h-[calc(100vh-5.5rem)] lg:self-start lg:overflow-y-auto lg:[scrollbar-width:none]">
-          {solve.status !== "idle" ? (
-            <SolveResultCard
-              solve={solve}
-              stale={solve.status === "done" && solve.json !== preview.json}
-            />
-          ) : null}
+          <SolveResultCard
+            solve={solve}
+            stops={{
+              locations: preview.locations,
+              metric: preview.values.distance_metric,
+              depot: preview.values.depot_index,
+            }}
+            stale={solve.status === "done" && solve.json !== preview.json}
+          />
           <RequestPreviewCard
             previewJson={preview.json}
             error={preview.error}

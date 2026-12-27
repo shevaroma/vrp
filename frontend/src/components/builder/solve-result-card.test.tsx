@@ -17,6 +17,12 @@ const LOCATIONS = [
   { id: 3, x: 0, y: 10 },
 ];
 
+const STOPS = {
+  locations: LOCATIONS,
+  metric: "euclidean",
+  depot: 0,
+} as const;
+
 const SUCCESS: SolveSuccess = {
   status: "success",
   objective: 12345,
@@ -63,6 +69,7 @@ const renderDone = (
         json: "",
         operationId: "op-1",
       }}
+      stops={STOPS}
       stale={stale}
     />,
   );
@@ -127,6 +134,25 @@ describe("SolveResultCard", () => {
     expect(screen.getByRole("table")).toHaveTextContent("0 → 1 → 2 → 0");
   });
 
+  it("maps the entered stops before a solve", () => {
+    render(<SolveResultCard solve={{ status: "idle" }} stops={STOPS} />);
+
+    expect(
+      screen.getByRole("img", { name: "Stop map: 4 locations" }),
+    ).toBeInTheDocument();
+    expect(svgTitles()).toEqual(["Location 0 (depot)"]);
+  });
+
+  it.each([
+    [{ ...STOPS, locations: [] }, "Stops appear here"],
+    [{ ...STOPS, metric: "matrix" as const }, "No map for a distance matrix"],
+  ])("shows a placeholder without coordinates", (stops, text) => {
+    render(<SolveResultCard solve={{ status: "idle" }} stops={stops} />);
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
   it("explains a missing solution", () => {
     renderDone({ status: "no_solution", solver_status: 4 });
 
@@ -168,6 +194,7 @@ describe("SolveResultCard", () => {
           message: "The solver did not finish within 70 s and was stopped.",
           operationId: "op-9",
         }}
+        stops={STOPS}
       />,
     );
 
