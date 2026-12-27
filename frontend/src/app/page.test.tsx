@@ -104,6 +104,33 @@ describe("BuilderPage", () => {
     expect(editors()[0]).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("undoes a reset, even after a second one", async () => {
+    const { user, editors, fillData } = setup();
+    const name = screen.getByLabelText("Scenario name");
+    const reset = screen.getByRole("button", { name: "Reset" });
+    await user.type(name, "Morning run");
+    await fillData();
+
+    await user.dblClick(reset);
+    expect(editors()[0]).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(name).toHaveValue("Morning run");
+    expect(editors()[0]).toHaveValue(LOCATIONS);
+    expect(editors()[1]).toHaveValue(VEHICLES);
+  });
+
+  it("offers no undo over newly entered data", async () => {
+    const { user, fillData } = setup();
+    await fillData();
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await fillData();
+
+    expect(
+      screen.queryByRole("button", { name: "Undo" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("updates the request preview as the editors change", async () => {
     const { preview, fillData } = setup();
     expect(preview()).toBeNull();

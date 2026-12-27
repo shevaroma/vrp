@@ -20,16 +20,39 @@ import { usePreviewState } from "@/hooks/use-preview-state";
 import { useShareableUrl } from "@/hooks/use-shareable-url";
 import { useSolve } from "@/hooks/use-solve";
 import { useBuilderStore } from "@/lib/builder";
-import { cloneFormDefaults } from "@/lib/builder-defaults";
+import { cloneEditorDefaults, cloneFormDefaults } from "@/lib/builder-defaults";
+import { formValuesToParams } from "@/lib/share-state";
 import { cn } from "@/lib/utils";
 import { builderFormSchema } from "@/schemas/builder-form";
 
-import type { BuilderFormValues } from "@/types/builder-models";
+import type {
+  BuilderEditors,
+  BuilderFormValues,
+  EditorKey,
+} from "@/types/builder-models";
+
+interface Snapshot {
+  values: BuilderFormValues;
+  editors: BuilderEditors;
+}
+
+/** A replaced configuration, offered back until the new one is edited. */
+interface Undo {
+  message: string;
+  before: Snapshot;
+  after: Snapshot;
+}
+
+const isSame = (a: Snapshot, b: Snapshot) =>
+  Object.entries(a.editors).every(
+    ([key, text]) => text === b.editors[key as EditorKey],
+  ) && JSON.stringify(a.values) === JSON.stringify(b.values);
 
 export default function BuilderPage() {
   const editors = useBuilderStore((state) => state.editors);
   const setEditor = useBuilderStore((state) => state.setEditor);
   const [resetCount, setResetCount] = useState(0);
+  const [undo, setUndo] = useState<Undo | null>(null);
 
   // One object for the page's lifetime: useShareableUrl's effects depend on it.
   const [initialValues] = useState(cloneFormDefaults);
@@ -46,6 +69,38 @@ export default function BuilderPage() {
   const { solve, isSolving, onSolve } = useSolve(editors);
 
   useShareableUrl(form, initialValues, preview.values, editors, setEditor);
+
+  const isBlank =
+    Object.values(editors).every((text: string) => !text.trim()) &&
+    formValuesToParams(preview.values, initialValues).size === 0;
+
+  const replaceWith = (after: Snapshot) => {
+    handleResetForm();
+    form.reset(after.values);
+    useBuilderStore.setState({ editors: after.editors });
+    setResetCount((count) => count + 1);
+  };
+
+  const replaceWithUndo = (after: Snapshot, message: string) => {
+    const before = { values: form.getValues(), editors };
+    setUndo({ message, before, after });
+    replaceWith(after);
+  };
+
+  const handleReset = () => {
+    const blank = {
+      values: cloneFormDefaults(),
+      editors: cloneEditorDefaults(),
+    };
+    if (isBlank) {
+      replaceWith(blank);
+    } else {
+      replaceWithUndo(blank, "Configuration cleared.");
+    }
+  };
+
+  const canUndo =
+    undo !== null && isSame(undo.after, { values: preview.values, editors });
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
@@ -85,24 +140,37 @@ export default function BuilderPage() {
           />
 
           <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-md">
-            <p
-              className={cn(
-                "min-w-0 flex-1 basis-44 truncate text-sm text-muted-foreground",
-                Object.keys(preview.errors).length > 0 && "text-red-600",
-              )}
-            >
-              {preview.error ??
-                `${preview.locations.length.toString()} locations, ${preview.vehicleCount.toString()} vehicles`}
-            </p>
+            {canUndo ? (
+              <p className="min-w-0 flex-1 basis-44 text-sm break-words text-muted-foreground">
+                {undo.message}{" "}
+                <button
+                  type="button"
+                  className="font-medium text-foreground underline"
+                  onClick={() => {
+                    replaceWith(undo.before);
+                    setUndo(null);
+                  }}
+                >
+                  Undo
+                </button>
+              </p>
+            ) : (
+              <p
+                className={cn(
+                  "min-w-0 flex-1 basis-44 truncate text-sm text-muted-foreground",
+                  Object.keys(preview.errors).length > 0 && "text-red-600",
+                )}
+              >
+                {preview.error ??
+                  `${preview.locations.length.toString()} locations, ${preview.vehicleCount.toString()} vehicles`}
+              </p>
+            )}
             <div className="ml-auto flex justify-end gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
               <Button
                 type="button"
                 variant="ghost"
                 className="gap-2"
-                onClick={() => {
-                  handleResetForm();
-                  setResetCount((count) => count + 1);
-                }}
+                onClick={handleReset}
               >
                 <RefreshCcw className="h-4 w-4" /> Reset
               </Button>
