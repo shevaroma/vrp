@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { SolveResultCard } from "@/components/builder/solve-result-card";
@@ -107,6 +108,28 @@ describe("SolveResultCard", () => {
     );
     const polyline = document.querySelector("polyline");
     expect(polyline?.getAttribute("points")?.split(" ")).toHaveLength(4);
+  });
+
+  it("brings a vehicle's route forward on hover and keeps it on click", async () => {
+    const user = userEvent.setup();
+    renderDone(SUCCESS);
+    const lines = () => document.querySelectorAll("polyline");
+    const button = screen.getByRole("button", { name: "Highlight vehicle 7" });
+    expect(lines()).toHaveLength(1);
+
+    await user.hover(button);
+    expect(lines()).toHaveLength(2);
+    await user.unhover(button);
+    expect(lines()).toHaveLength(1);
+
+    await user.click(button);
+    await user.unhover(button);
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(lines()).toHaveLength(2);
+
+    await user.click(button);
+    await user.unhover(button);
+    expect(lines()).toHaveLength(1);
   });
 
   it("projects haversine coordinates onto a map", () => {

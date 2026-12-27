@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { RouteMark } from "@/components/builder/route-mark";
 import { RoutesPlot, StopsPlot } from "@/components/builder/routes-plot";
@@ -139,6 +139,8 @@ function SolveSuccessView({
   result: SolveSuccess;
   payload: RoutingConfigPayload;
 }) {
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(null);
   const metric = payload.distance_metric ?? "euclidean";
   const coordinates = projectLocations(payload.locations, metric);
   const colors = routeColors(result.routes);
@@ -158,7 +160,12 @@ function SolveSuccessView({
   return (
     <div className="space-y-4">
       {coordinates ? (
-        <RoutesPlot coordinates={coordinates} result={result} colors={colors} />
+        <RoutesPlot
+          coordinates={coordinates}
+          result={result}
+          colors={colors}
+          highlighted={hovered ?? pinned}
+        />
       ) : (
         <p className="text-muted-foreground">
           A distance matrix has no coordinates, so there is no map; the routes
@@ -194,9 +201,30 @@ function SolveSuccessView({
             </thead>
             <tbody>
               {used.map((route) => (
-                <tr key={route.vehicle_index} className="border-b align-top">
+                <tr
+                  key={route.vehicle_index}
+                  className="border-b align-top hover:bg-muted/60"
+                  onMouseEnter={() => {
+                    setHovered(route.vehicle_index);
+                  }}
+                  onMouseLeave={() => {
+                    setHovered(null);
+                  }}
+                >
                   <th scope="row" className="py-2 pr-3 font-medium">
-                    <span className="flex items-center gap-2 whitespace-nowrap">
+                    <button
+                      type="button"
+                      aria-label={`Highlight vehicle ${route.vehicle_id.toString()}`}
+                      aria-pressed={pinned === route.vehicle_index}
+                      className="flex cursor-pointer items-center gap-2 whitespace-nowrap aria-pressed:underline"
+                      onClick={() => {
+                        setPinned(
+                          pinned === route.vehicle_index
+                            ? null
+                            : route.vehicle_index,
+                        );
+                      }}
+                    >
                       <span
                         aria-hidden="true"
                         className="inline-block h-2.5 w-2.5 rounded-full"
@@ -205,7 +233,7 @@ function SolveSuccessView({
                         }}
                       />
                       {route.vehicle_id}
-                    </span>
+                    </button>
                   </th>
                   <td className="py-2 pr-3">
                     <p className="font-mono text-xs">
