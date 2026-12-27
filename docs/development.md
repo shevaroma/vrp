@@ -19,5 +19,3 @@ CI (`.github/workflows/ci.yml`) runs on every push to `main` and on pull request
 
 - backend: `ruff check`, `ruff format --check`, `pytest`
 - frontend: generated schema check, `npm run lint`, `npm run typecheck`, `npm test` (unit and component tests, compiled with the React Compiler), `npm run build`
-
-Dependabot (`.github/dependabot.yml`) opens weekly grouped PRs for pip, npm and GitHub Actions updates; CI checks each one.
