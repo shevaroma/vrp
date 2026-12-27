@@ -125,7 +125,7 @@ export default function BuilderPage() {
                   </Button>
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="ghost"
                     className="gap-2"
                     onClick={() => {
                       handleResetForm();
