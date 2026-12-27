@@ -6,9 +6,9 @@ import { useState } from "react";
 import { useForm, type Resolver, type UseFormReturn } from "react-hook-form";
 
 import { AdvancedConstraintsCard } from "@/components/builder/advanced-constraints-card";
-import { BackendConnectionCard } from "@/components/builder/backend-connection-card";
 import { ConstraintsCard } from "@/components/builder/constraints-card";
 import { DataBlocksCard } from "@/components/builder/data-blocks-card";
+import { DownloadToast } from "@/components/builder/download-toast";
 import { RequestPreviewCard } from "@/components/builder/request-preview-card";
 import { ScenarioBasicsCard } from "@/components/builder/scenario-basics-card";
 import { SolveResultCard } from "@/components/builder/solve-result-card";
@@ -39,13 +39,8 @@ export default function BuilderPage() {
   }) as UseFormReturn<BuilderFormValues>;
 
   const preview = usePreviewState(form, editors);
-  const {
-    submission,
-    isGenerating,
-    handleDownloadJson,
-    handleResetForm,
-    onSubmit,
-  } = useBuilderSubmission(form, editors);
+  const { isGenerating, handleDownloadJson, handleResetForm, onSubmit } =
+    useBuilderSubmission(form, editors);
   const { solve, isSolving, onSolve } = useSolve(editors);
 
   useShareableUrl(form, initialValues, preview.values, editors, setEditor);
@@ -105,7 +100,12 @@ export default function BuilderPage() {
                     className="gap-2"
                     disabled={isGenerating || !preview.isValid}
                   >
-                    <Download className="h-4 w-4" /> Download script
+                    {isGenerating ? (
+                      <LoaderCircle className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                    Download script
                   </Button>
                   <Button
                     type="button"
@@ -158,9 +158,9 @@ export default function BuilderPage() {
             onDownloadJson={handleDownloadJson}
             disableDownload={!preview.isValid}
           />
-          <BackendConnectionCard submission={submission} />
         </aside>
       </div>
+      <DownloadToast />
     </div>
   );
 }

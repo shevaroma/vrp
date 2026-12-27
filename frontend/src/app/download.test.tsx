@@ -65,7 +65,6 @@ describe("Download script", () => {
       new Response("print('routes')\n", {
         headers: {
           "Content-Disposition": 'attachment; filename="Morning_run.py"',
-          "X-Operation-ID": "op-9",
         },
       }),
     );
@@ -77,7 +76,6 @@ describe("Download script", () => {
     expect(
       await screen.findByText("Downloaded Morning_run.py"),
     ).toBeInTheDocument();
-    expect(screen.getByText("op-9")).toBeInTheDocument();
     expect(await downloaded(click)).toEqual({
       name: "Morning_run.py",
       text: "print('routes')\n",
@@ -117,7 +115,7 @@ describe("Download script", () => {
         "vehicles.0.capacity: Input should be greater than or equal to 0",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("error")).toBeInTheDocument();
+    expect(screen.getByText("Script download failed")).toBeInTheDocument();
     expect(screen.getByText("op-4")).toBeInTheDocument();
     expect(createObjectURL).not.toHaveBeenCalled();
   });

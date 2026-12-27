@@ -16,12 +16,15 @@ export interface BuilderEditors {
 
 export type EditorKey = keyof BuilderEditors;
 
-export interface SubmissionState {
-  status: "idle" | "loading" | "success" | "error";
-  message?: string;
-  filename?: string;
-  operationId?: string;
-}
+export type FinishedSubmission =
+  | { status: "success"; message: string }
+  | { status: "error"; message: string; operationId?: string };
+
+/** The last script download. */
+export type SubmissionState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | FinishedSubmission;
 
 /** The last in-app solve; `payload` and `json` are the request that was solved. */
 export type SolveState =

@@ -3,15 +3,10 @@ import { cloneFormDefaults } from "@/lib/builder-defaults";
 import { downloadBlob, extractFilename } from "@/lib/download";
 import { API_BASE_URL } from "@/lib/utils";
 
-import type {
-  BuilderEditors,
-  BuilderFormValues,
-  SubmissionState,
-} from "@/types/builder-models";
+import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 import type { UseFormReturn } from "react-hook-form";
 
 interface SubmissionHandlers {
-  submission: SubmissionState;
   isGenerating: boolean;
   handleDownloadJson: () => void;
   handleResetForm: () => void;
@@ -39,7 +34,7 @@ export const useBuilderSubmission = (
   const onSubmit = async (values: BuilderFormValues) => {
     try {
       const payload = buildPayload(values, editors);
-      setSubmission({ status: "loading", message: "Requesting solver..." });
+      setSubmission({ status: "loading" });
 
       const response = await fetch(`${API_BASE_URL}/model/generate`, {
         method: "POST",
@@ -71,8 +66,6 @@ export const useBuilderSubmission = (
       setSubmission({
         status: "success",
         message: `Downloaded ${filename}`,
-        filename,
-        operationId,
       });
     } catch (error) {
       setSubmission({
@@ -90,7 +83,6 @@ export const useBuilderSubmission = (
   };
 
   return {
-    submission,
     isGenerating: submission.status === "loading",
     handleDownloadJson,
     handleResetForm,
