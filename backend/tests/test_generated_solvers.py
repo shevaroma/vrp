@@ -346,6 +346,22 @@ def test_minimize_max_route_balances_routes(line5: list[dict[str, Any]]) -> None
     assert all(r["used"] for r in result["routes"])
 
 
+def test_minimize_max_route_ignores_when_routes_start() -> None:
+    locations = line_locations([0, 10, 11])
+    locations[1]["time_window"] = [0, 20]
+    locations[2]["time_window"] = [1000, 1020]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}, {"id": 2}],
+        "constraints": {"time_windows": True},
+        "objective": {"weights": {"distance": 1, "minimize_max_route": 100}},
+    }
+    result = solve(cfg)
+
+    assert all(r["used"] for r in result["routes"])
+    assert result["objective"] == 42 + 100 * 22
+
+
 def test_resource_usage_objective_runs() -> None:
     cfg = {
         "locations": line_locations([0, 10, 20]),

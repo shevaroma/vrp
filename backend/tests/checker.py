@@ -288,12 +288,20 @@ class _Check:
             if missing or (allowed and vehicle["id"] not in allowed):
                 self.fail(f"skills: vehicle {vehicle['id']} may not serve node {node}")
 
+    def route_length(self, route: Data) -> int:
+        """Duration when times are modeled, else distance."""
+        if not route["used"]:
+            return 0
+        times = route.get("arrival_times")
+        return times[-1] - times[0] if times else route["distance"]
+
     def check_objective(self) -> None:
-        """Recompute objectives made only of arc, vehicle and drop costs."""
+        """Recompute objectives made only of arc, vehicle, longest route and drop costs."""
         if {name for name, weight in self.weights.items() if weight} - {
             "distance",
             "vehicles_used",
             "fixed_costs",
+            "minimize_max_route",
         }:
             return
         if self.cfg["allow_partial_solution"] and self.dropped - set(self.penalties):
@@ -308,5 +316,6 @@ class _Check:
                     round(self.dist[a][b] * per_distance) for a, b in pairwise(route["nodes"])
                 )
                 cost += round(per_vehicle + per_fixed_cost * (self.vehicles[k]["fixed_cost"] or 0))
+        cost += self.weights.get("minimize_max_route", 0) * max(map(self.route_length, self.routes))
         if self.result["objective"] != cost:
             self.fail(f"objective: {self.result['objective']} reported, costs add up to {cost}")

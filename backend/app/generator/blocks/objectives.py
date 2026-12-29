@@ -30,9 +30,21 @@ routing.GetDimensionOrDie(resource_dim_name).SetSpanCostCoefficientForAllVehicle
 
 _MINIMIZE_MAX_ROUTE = """
 # Objective: longest route (time if modeled, else distance)
-span_dimension = (
-    routing.GetDimensionOrDie("Time") if has_dimension("Time") else ensure_distance_dimension()
-)
+if has_dimension("Time"):
+    # Routes can start late, so each one is timed from its own start.
+    time_dimension = ensure_time_dimension()
+    routing.AddDimensionWithVehicleTransits(
+        time_transits, horizon, horizon, True, "Route duration"
+    )
+    span_dimension = routing.GetDimensionOrDie("Route duration")
+    for vehicle_id in range(num_vehicles):
+        duration = span_dimension.CumulVar(routing.End(vehicle_id))
+        start_var = time_dimension.CumulVar(routing.Start(vehicle_id))
+        end_var = time_dimension.CumulVar(routing.End(vehicle_id))
+        routing.solver().Add(duration == end_var - start_var)
+        routing.AddWeightedVariableMinimizedByFinalizer(duration, 1)
+else:
+    span_dimension = ensure_distance_dimension()
 span_dimension.SetGlobalSpanCostCoefficient(
     round(float(objective_weights["minimize_max_route"]))
 )

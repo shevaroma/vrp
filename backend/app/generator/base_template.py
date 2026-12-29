@@ -192,19 +192,17 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     def has_dimension(name: str) -> bool:
         return name in routing.GetAllDimensionNames()
 
+    time_transits: list[int] = []  # one per vehicle, once the Time dimension exists
+
     def ensure_time_dimension() -> Any:
         if has_dimension("Time"):
             return routing.GetDimensionOrDie("Time")
         # One transit callback per distinct speed; a time matrix is shared by all.
         speeds = [1.0] * num_vehicles if time_matrix is not None else vehicle_speeds
         callback_index = {speed: register_transit(time_transit(speed)) for speed in set(speeds)}
+        time_transits.extend(callback_index[speed] for speed in speeds)
         # Slack == horizon lets vehicles wait for a time window to open.
-        if len(callback_index) == 1:
-            routing.AddDimension(callback_index[speeds[0]], horizon, horizon, False, "Time")
-        else:
-            routing.AddDimensionWithVehicleTransits(
-                [callback_index[speed] for speed in speeds], horizon, horizon, False, "Time"
-            )
+        routing.AddDimensionWithVehicleTransits(time_transits, horizon, horizon, False, "Time")
         dimension = routing.GetDimensionOrDie("Time")
         for vehicle_id in range(num_vehicles):
             routing.AddVariableMinimizedByFinalizer(dimension.CumulVar(routing.Start(vehicle_id)))

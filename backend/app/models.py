@@ -32,7 +32,7 @@ _INTEGER_WEIGHTS = {
     "resource_usage",
     "minimize_max_route",
 }
-_RESERVED_DIMENSIONS = {"Time", "Distance", "Capacity", "Load"}
+_RESERVED_DIMENSIONS = {"Time", "Distance", "Capacity", "Load", "Route duration"}
 
 
 # EVALUATOR_STRATEGY and SWEEP are left out: they need extra setup.
