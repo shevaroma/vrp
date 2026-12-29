@@ -95,6 +95,8 @@ def random_config(seed: int) -> dict[str, Any]:
         constraints["capacity"] = True
         for node in stops:
             locations[node]["demand"] = rnd.randint(0, 4)
+        for depot in depots:
+            locations[depot]["demand"] = 5  # must not count
         for vehicle in vehicles:
             if rnd.random() < 0.85:
                 vehicle["capacity"] = rnd.randint(4, 14)

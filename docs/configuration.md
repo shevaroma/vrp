@@ -23,7 +23,7 @@ The JSON accepted by the API and by **Load JSON** in the builder.
 | `resources` | Custom limit: `usage` per location, `capacities` per vehicle, optional `name` |
 | `solver_options` | `first_solution_strategy`, `local_search_metaheuristic`, `time_limit_seconds` (default 10), `log_search` |
 
-Fields ending in `_index`, pickup and delivery pairs, and penalty nodes are positions in `locations`; `allowed_vehicle_ids` are vehicle `id` values. A `tardiness` weight (needs `time_windows`) makes window ends soft. Metaheuristics other than `AUTOMATIC` and `GREEDY_DESCENT` run until the time limit, so it must be above 0.
+Fields ending in `_index`, pickup and delivery pairs, and penalty nodes are positions in `locations`; `allowed_vehicle_ids` are vehicle `id` values. `demand` on a vehicle's start or end node is ignored. A `tardiness` weight (needs `time_windows`) makes window ends soft. Metaheuristics other than `AUTOMATIC` and `GREEDY_DESCENT` run until the time limit, so it must be above 0.
 
 ## VRP vs PDP
 

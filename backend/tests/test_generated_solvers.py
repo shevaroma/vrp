@@ -50,6 +50,19 @@ def test_capacity_too_small_has_no_solution(line5: list[dict[str, Any]]) -> None
     assert solve(cfg)["status"] == "no_solution"
 
 
+@pytest.mark.parametrize("pairs", [None, [{"pickup": 1, "delivery": 2}]])
+def test_depot_demand_does_not_use_capacity(pairs: list[dict[str, int]] | None) -> None:
+    locations = line_locations([0, 10, 20], demand=5)
+    locations[0]["demand"] = 5
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1, "capacity": 10}],
+        "constraints": {"capacity": True},
+        "pickups_deliveries": pairs,
+    }
+    assert solve(cfg)["status"] == "success"
+
+
 def test_capacity_flag_off_ignores_vehicle_capacity(line5: list[dict[str, Any]]) -> None:
     cfg = {
         "locations": line5,

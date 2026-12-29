@@ -154,7 +154,12 @@ class _Check:
         if self.limits["capacity"]:
             pairs = self.cfg["pickups_deliveries"]
             change = (
-                self.pair_loads(pairs) if pairs else [loc["demand"] or 0 for loc in self.locations]
+                self.pair_loads(pairs)
+                if pairs
+                else [
+                    0 if node in self.depots else loc["demand"] or 0
+                    for node, loc in enumerate(self.locations)
+                ]
             )
             unlimited = sum(c for c in change if c > 0)
             capacities = [
