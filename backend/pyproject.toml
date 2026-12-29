@@ -28,6 +28,7 @@ select = [
     "PIE",      # flake8-pie
     "RUF",      # Ruff-specific rules
     "ARG",      # flake8-unused-arguments
+    "INP",      # flake8-no-pep420: every package has an __init__.py
 ]
 
 ignore = [
