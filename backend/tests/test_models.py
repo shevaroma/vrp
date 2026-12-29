@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import pytest
@@ -246,8 +247,6 @@ def test_time_limit_is_bounded(seconds: int) -> None:
 
 
 def test_precision_check_scales_to_many_locations() -> None:
-    import time
-
     # 100 x 100 grid, 10 units apart: nothing rounds to 0, so every point is checked
     locations = [{"id": i, "x": (i % 100) * 10, "y": (i // 100) * 10} for i in range(10_000)]
     started = time.perf_counter()
@@ -258,6 +257,25 @@ def test_precision_check_scales_to_many_locations() -> None:
 def test_precision_check_finds_close_points_across_grid_cells() -> None:
     locations = [{"id": 0, "x": 0.49, "y": 0}, {"id": 1, "x": 0.51, "y": 0}]
     assert_invalid(base_cfg(locations=locations), "distance_scale")
+
+
+@pytest.mark.parametrize(
+    ("lon", "lat"), [(30.5, 50.4), (139.7, 35.7), (151.2, -33.9), (179.9999, 0)]
+)
+def test_haversine_precision_check_works_anywhere(lon: float, lat: float) -> None:
+    for k in range(50):
+        y = lat + k * 0.00073
+        for x_near, y_near in ((lon, y + 0.0036), ((lon + 0.0036 + 180) % 360 - 180, y)):
+            locations = [{"id": 0, "x": lon, "y": y}, {"id": 1, "x": x_near, "y": y_near}]
+            cfg = base_cfg(locations=locations, distance_metric="haversine", distance_scale=0.001)
+            assert_invalid(cfg, "distance_scale")
+
+
+def test_precision_check_scales_to_many_locations_at_one_point() -> None:
+    locations = [{"id": i, "x": 30.5, "y": 50.4} for i in range(10_000)]
+    started = time.perf_counter()
+    RoutingConfig.model_validate(base_cfg(locations=locations, distance_metric="haversine"))
+    assert time.perf_counter() - started < 2
 
 
 def test_time_matrix_and_speed_are_exclusive() -> None:

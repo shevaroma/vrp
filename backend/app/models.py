@@ -1,3 +1,4 @@
+import itertools
 import math
 from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
@@ -105,6 +106,13 @@ def haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
     dlat, dlon = lat2 - lat1, math.radians(b[0] - a[0])
     h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
     return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(h)))
+
+
+def _on_sphere(lon: float, lat: float) -> tuple[float, ...]:
+    """3D position in meters; straight lines are never longer than great circles."""
+    lam, phi = math.radians(lon), math.radians(lat)
+    unit = (math.cos(phi) * math.cos(lam), math.cos(phi) * math.sin(lam), math.sin(phi))
+    return tuple(EARTH_RADIUS_M * value for value in unit)
 
 
 class Location(_Model):
@@ -458,32 +466,29 @@ class RoutingConfig(_Model):
         coords = [(loc.x or 0.0, loc.y or 0.0) for loc in self.locations]
         if self.distance_metric == DistanceMetric.HAVERSINE:
             measure = haversine_m
-            points = [
-                (
-                    EARTH_RADIUS_M * math.radians(lon) * math.cos(math.radians(lat)),
-                    EARTH_RADIUS_M * math.radians(lat),
-                )
-                for lon, lat in coords
-            ]
+            points = [_on_sphere(lon, lat) for lon, lat in coords]
         else:
             measure = math.dist
             points = coords
 
         cell = 0.5 / self.distance_scale
-        grid: dict[tuple[int, int], list[int]] = {}
-        for j, (bx, by) in enumerate(points):
-            cx, cy = math.floor(bx / cell), math.floor(by / cell)
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    for i in grid.get((cx + dx, cy + dy), ()):
-                        distance = measure(coords[i], coords[j])
-                        if distance > 0 and round(distance * self.distance_scale) == 0:
-                            raise ValueError(
-                                f"locations {i} and {j} are {distance:.4g} apart, which rounds "
-                                f"to 0 with distance_scale={self.distance_scale:g}; increase "
-                                "distance_scale (e.g. 1000) so distances keep their precision"
-                            )
-            grid.setdefault((cx, cy), []).append(j)
+        grid: dict[tuple[int, ...], list[int]] = {}
+        seen: set[tuple[float, float]] = set()
+        for j, point in enumerate(points):
+            if coords[j] in seen:
+                continue
+            seen.add(coords[j])
+            bucket = tuple(math.floor(value / cell) for value in point)
+            for near in itertools.product(*((c - 1, c, c + 1) for c in bucket)):
+                for i in grid.get(near, ()):
+                    distance = measure(coords[i], coords[j])
+                    if distance > 0 and round(distance * self.distance_scale) == 0:
+                        raise ValueError(
+                            f"locations {i} and {j} are {distance:.4g} apart, which rounds "
+                            f"to 0 with distance_scale={self.distance_scale:g}; increase "
+                            "distance_scale (e.g. 1000) so distances keep their precision"
+                        )
+            grid.setdefault(bucket, []).append(j)
 
 
 # --- Solve results (what the generated script prints) ------------------------
