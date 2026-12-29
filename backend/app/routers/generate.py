@@ -13,7 +13,6 @@ router = APIRouter()
 
 @router.post(
     "/generate",
-    tags=["generator"],
     response_class=Response,
     responses={
         200: {

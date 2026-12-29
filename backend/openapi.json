@@ -8,7 +8,6 @@
     "/model/generate": {
       "post": {
         "tags": [
-          "generator",
           "generator"
         ],
         "summary": "Generate Template",
