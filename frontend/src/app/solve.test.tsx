@@ -57,8 +57,7 @@ const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
-  useBuilderStore.getState().resetEditors();
-  useBuilderStore.getState().setSolve({ status: "idle" });
+  useBuilderStore.setState(useBuilderStore.getInitialState());
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });

@@ -295,7 +295,7 @@ describe("DATA_PLACEHOLDERS", () => {
 
 describe("useBuilderStore", () => {
   beforeEach(() => {
-    useBuilderStore.getState().resetEditors();
+    useBuilderStore.setState(useBuilderStore.getInitialState());
   });
 
   it("updates one editor without touching the others", () => {
@@ -304,13 +304,5 @@ describe("useBuilderStore", () => {
     const state = useBuilderStore.getState().editors;
     expect(state.vehicles).toBe(VEHICLES);
     expect(state.locations).toBe("");
-  });
-
-  it("resets editors to fresh defaults", () => {
-    useBuilderStore.getState().setEditor("locations", LOCATIONS);
-    useBuilderStore.getState().resetEditors();
-
-    expect(useBuilderStore.getState().editors).toEqual(cloneEditorDefaults());
-    expect(useBuilderStore.getState().editors.locations).toBe("");
   });
 });

@@ -131,9 +131,6 @@ export const useBuilderStore = create<BuilderStore>((set) => ({
   setEditor: (key, value) => {
     set((state) => ({ editors: { ...state.editors, [key]: value } }));
   },
-  resetEditors: () => {
-    set({ editors: cloneEditorDefaults() });
-  },
   setSubmission: (submission) => {
     set({ submission });
   },
@@ -141,3 +138,14 @@ export const useBuilderStore = create<BuilderStore>((set) => ({
     set({ solve });
   },
 }));
+
+/** A signal that aborts once `isCurrent` turns false, e.g. after a Reset. */
+export const abortWhenReplaced = (isCurrent: () => boolean) => {
+  const controller = new AbortController();
+  const unsubscribe = useBuilderStore.subscribe(() => {
+    if (!isCurrent()) {
+      controller.abort();
+    }
+  });
+  return { signal: controller.signal, unsubscribe };
+};

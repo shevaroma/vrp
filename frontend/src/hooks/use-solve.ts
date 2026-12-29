@@ -1,6 +1,10 @@
 import { zSolveResult } from "@/api/schemas";
 import { extractErrorDetail } from "@/hooks/use-builder-submission";
-import { buildPayload, useBuilderStore } from "@/lib/builder";
+import {
+  abortWhenReplaced,
+  buildPayload,
+  useBuilderStore,
+} from "@/lib/builder";
 import { API_BASE_URL } from "@/lib/utils";
 
 import type {
@@ -27,12 +31,7 @@ export const useSolve = (editors: BuilderEditors) => {
     setSolve(pending);
     // A Reset (or a newer solve) replaces `pending`; cancel this request then.
     const isCurrent = () => useBuilderStore.getState().solve === pending;
-    const controller = new AbortController();
-    const unsubscribe = useBuilderStore.subscribe(() => {
-      if (!isCurrent()) {
-        controller.abort();
-      }
-    });
+    const { signal, unsubscribe } = abortWhenReplaced(isCurrent);
 
     let response: Response;
     let body: unknown;
@@ -41,7 +40,7 @@ export const useSolve = (editors: BuilderEditors) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-        signal: controller.signal,
+        signal,
       });
       body = await response.json().catch(() => null);
     } catch (error) {

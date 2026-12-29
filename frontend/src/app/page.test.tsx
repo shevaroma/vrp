@@ -46,8 +46,7 @@ const setup = () => {
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
-  useBuilderStore.getState().resetEditors();
-  useBuilderStore.getState().setSubmission({ status: "idle" });
+  useBuilderStore.setState(useBuilderStore.getInitialState());
 });
 
 describe("BuilderPage", () => {

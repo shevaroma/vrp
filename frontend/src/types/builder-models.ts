@@ -44,7 +44,6 @@ export interface BuilderStore {
   submission: SubmissionState;
   solve: SolveState;
   setEditor: (key: EditorKey, value: string) => void;
-  resetEditors: () => void;
   setSubmission: (submission: SubmissionState) => void;
   setSolve: (solve: SolveState) => void;
 }

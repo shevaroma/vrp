@@ -1,15 +1,21 @@
-import { buildPayload, useBuilderStore } from "@/lib/builder";
-import { cloneFormDefaults } from "@/lib/builder-defaults";
+import {
+  abortWhenReplaced,
+  buildPayload,
+  useBuilderStore,
+} from "@/lib/builder";
 import { downloadBlob, extractFilename } from "@/lib/download";
 import { API_BASE_URL } from "@/lib/utils";
 
-import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
+import type {
+  BuilderEditors,
+  BuilderFormValues,
+  SubmissionState,
+} from "@/types/builder-models";
 import type { UseFormReturn } from "react-hook-form";
 
 interface SubmissionHandlers {
   isGenerating: boolean;
   handleDownloadJson: () => void;
-  handleResetForm: () => void;
   onSubmit: (values: BuilderFormValues) => Promise<void>;
 }
 
@@ -19,8 +25,6 @@ export const useBuilderSubmission = (
 ): SubmissionHandlers => {
   const submission = useBuilderStore((state) => state.submission);
   const setSubmission = useBuilderStore((state) => state.setSubmission);
-  const resetEditors = useBuilderStore((state) => state.resetEditors);
-  const setSolve = useBuilderStore((state) => state.setSolve);
 
   // The button is disabled while the payload doesn't build.
   const handleDownloadJson = () => {
@@ -32,20 +36,28 @@ export const useBuilderSubmission = (
   };
 
   const onSubmit = async (values: BuilderFormValues) => {
+    const pending: SubmissionState = { status: "loading" };
+    setSubmission(pending);
+    // A Reset replaces `pending`; cancel this download then.
+    const isCurrent = () => useBuilderStore.getState().submission === pending;
+    const { signal, unsubscribe } = abortWhenReplaced(isCurrent);
     try {
       const payload = buildPayload(values, editors);
-      setSubmission({ status: "loading" });
 
       const response = await fetch(`${API_BASE_URL}/model/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal,
       });
 
       const operationId = response.headers.get("X-Operation-ID") ?? undefined;
 
       if (!response.ok) {
         const details = (await response.json().catch(() => null)) as unknown;
+        if (!isCurrent()) {
+          return;
+        }
         setSubmission({
           status: "error",
           message:
@@ -57,6 +69,9 @@ export const useBuilderSubmission = (
       }
 
       const blob = await response.blob();
+      if (!isCurrent()) {
+        return;
+      }
       const filename = extractFilename(
         response.headers.get("Content-Disposition"),
         `${sanitizeFilenameBase(payload.name)}.py`,
@@ -68,24 +83,20 @@ export const useBuilderSubmission = (
         message: `Downloaded ${filename}`,
       });
     } catch (error) {
-      setSubmission({
-        status: "error",
-        message: (error as Error).message,
-      });
+      if (isCurrent()) {
+        setSubmission({
+          status: "error",
+          message: (error as Error).message,
+        });
+      }
+    } finally {
+      unsubscribe();
     }
-  };
-
-  const handleResetForm = () => {
-    form.reset(cloneFormDefaults());
-    resetEditors();
-    setSubmission({ status: "idle" });
-    setSolve({ status: "idle" });
   };
 
   return {
     isGenerating: submission.status === "loading",
     handleDownloadJson,
-    handleResetForm,
     onSubmit,
   };
 };

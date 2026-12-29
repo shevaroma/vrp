@@ -45,8 +45,7 @@ const spyOnLinkClicks = () =>
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
-  useBuilderStore.getState().resetEditors();
-  useBuilderStore.getState().setSubmission({ status: "idle" });
+  useBuilderStore.setState(useBuilderStore.getInitialState());
   fetchMock.mockReset();
   createObjectURL.mockClear();
   vi.stubGlobal("fetch", fetchMock);
@@ -129,6 +128,35 @@ describe("Download script", () => {
     expect(
       await screen.findByText("Request failed with status 502"),
     ).toBeInTheDocument();
+  });
+
+  it("cancels the download on Reset", async () => {
+    let respond: (response: Response) => void = () => undefined;
+    fetchMock.mockReturnValue(
+      new Promise((resolve) => {
+        respond = resolve;
+      }),
+    );
+    const click = spyOnLinkClicks();
+    const { user, button } = await setup();
+    await user.click(button);
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    // The mock ignores the signal, like a response that had already arrived.
+    const response = new Response("late");
+    const read = vi.spyOn(response, "blob");
+    respond(response);
+    await waitFor(() => {
+      expect(read).toHaveBeenCalled();
+    });
+    await read.mock.results[0]?.value;
+
+    expect(click).not.toHaveBeenCalled();
+    expect(useBuilderStore.getState().submission.status).toBe("idle");
   });
 
   it("reports an unreachable backend", async () => {

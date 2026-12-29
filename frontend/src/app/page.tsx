@@ -67,8 +67,10 @@ export default function BuilderPage() {
   }) as UseFormReturn<BuilderFormValues>;
 
   const preview = usePreviewState(form, editors);
-  const { isGenerating, handleDownloadJson, handleResetForm, onSubmit } =
-    useBuilderSubmission(form, editors);
+  const { isGenerating, handleDownloadJson, onSubmit } = useBuilderSubmission(
+    form,
+    editors,
+  );
   const { solve, isSolving, onSolve } = useSolve(editors);
 
   useShareableUrl(form, initialValues, preview.values, editors, setEditor);
@@ -78,9 +80,12 @@ export default function BuilderPage() {
     formValuesToParams(preview.values, initialValues).size === 0;
 
   const replaceWith = (after: Snapshot) => {
-    handleResetForm();
     form.reset(after.values);
-    useBuilderStore.setState({ editors: after.editors });
+    useBuilderStore.setState({
+      editors: after.editors,
+      submission: { status: "idle" },
+      solve: { status: "idle" },
+    });
     setLoadError(null);
     setResetCount((count) => count + 1);
   };
