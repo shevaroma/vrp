@@ -28,22 +28,28 @@ def violations(cfg: Data, result: Data) -> list[str]:
 
 
 def distance_matrix(cfg: Data) -> tuple[list[list[int]], float]:
+    if cfg.get("distance_metric") == "matrix":
+        return cfg["distance_matrix"], 1.0
+    length, scale = _length(cfg), cfg.get("distance_scale", 1.0)
+    nodes = range(len(cfg["locations"]))
+    return [[round(length(a, b) * scale) for b in nodes] for a in nodes], scale
+
+
+def _length(cfg: Data) -> Callable[[int, int], float]:
+    """Exact distance between two nodes, before scaling and rounding."""
     metric = cfg.get("distance_metric", "euclidean")
     if metric == "matrix":
-        return cfg["distance_matrix"], 1.0
-    measure = _haversine if metric == "haversine" else _euclidean
-    scale = cfg.get("distance_scale", 1.0)
-    points = cfg["locations"]
-    return [[round(measure(a, b) * scale) for b in points] for a in points], scale
+        return lambda a, b: cfg["distance_matrix"][a][b]
+    measure, points = _haversine if metric == "haversine" else _euclidean, cfg["locations"]
+    return lambda a, b: measure(points[a], points[b])
 
 
-def travel_time(
-    cfg: Data, dist: list[list[int]], scale: float, vehicle: Data
-) -> Callable[[int, int], int]:
+def travel_time(cfg: Data, vehicle: Data) -> Callable[[int, int], int]:
     if matrix := cfg.get("time_matrix"):
         return lambda a, b: matrix[a][b]
     speed = vehicle.get("speed") or cfg.get("speed") or 1.0
-    return lambda a, b: round(dist[a][b] / scale / speed)
+    length = _length(cfg)
+    return lambda a, b: round(length(a, b) / speed)
 
 
 def _euclidean(a: Data, b: Data) -> float:
@@ -220,7 +226,7 @@ class _Check:
                 self.fail(f"arrival times: vehicle {k} has {len(times)} for {len(nodes)} nodes")
                 complete = False
                 continue
-            travel = travel_time(self.cfg, self.dist, self.scale, self.vehicles[k])
+            travel = travel_time(self.cfg, self.vehicles[k])
             for (a, at_a), (b, at_b) in pairwise(zip(nodes, times, strict=True)):
                 earliest = at_a + service[a] + travel(a, b) + unloading[b]
                 if at_b < earliest:

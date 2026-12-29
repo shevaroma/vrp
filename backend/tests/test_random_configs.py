@@ -79,12 +79,7 @@ def random_config(seed: int) -> dict[str, Any]:
     dist, scale = distance_matrix(cfg)
     trip = max(
         1,
-        *(
-            travel_time(cfg, dist, scale, v)(a, b)
-            for v in vehicles
-            for a in range(n)
-            for b in range(n)
-        ),
+        *(travel_time(cfg, v)(a, b) for v in vehicles for a in range(n) for b in range(n)),
     )
     longest_arc = max(1, *map(max, dist)) / scale
     if rnd.random() < 0.3:
