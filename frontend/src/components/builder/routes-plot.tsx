@@ -89,7 +89,7 @@ export function StopsPlot({
   depot: number;
 }) {
   const view = fitToView(coordinates);
-  const depotPoint = view.points.at(depot);
+  const depotPoint = view.points.find((_, node) => node === depot);
   return (
     <PlotFrame
       view={view}

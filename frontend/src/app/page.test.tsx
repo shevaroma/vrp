@@ -195,6 +195,24 @@ describe("BuilderPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("marks a depot on the map only for a valid index", async () => {
+    const { fillData } = setup();
+    await fillData();
+    const depotMarks = () =>
+      Array.from(
+        document.querySelectorAll("svg rect title"),
+        (el) => el.textContent,
+      );
+    expect(depotMarks()).toEqual(["Location 0 (depot)"]);
+
+    for (const value of ["-1", "", "2"]) {
+      fireEvent.change(screen.getByLabelText("Depot index"), {
+        target: { value },
+      });
+      expect(depotMarks()).toEqual([]);
+    }
+  });
+
   it("updates the request preview as the editors change", async () => {
     const { preview, fillData } = setup();
     expect(preview()).toBeNull();
