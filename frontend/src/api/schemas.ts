@@ -8,6 +8,7 @@ import {
   zPickupDeliveryPair,
   zResourceConstraint,
   zRoutingConfig,
+  zSolverOptions,
   zSolveModelSolvePostResponse,
   zVehicle,
 } from "@/api/generated/zod.gen";
@@ -29,6 +30,7 @@ export {
   zPickupDeliveryPair,
   zResourceConstraint,
   zRoutingConfig,
+  zSolverOptions,
   zVehicle,
 };
 

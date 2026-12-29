@@ -68,6 +68,21 @@ describe("parseConfig", () => {
     expect(values.constraints.capacity).toBe(false);
   });
 
+  it("accepts search options in any case, like the backend", () => {
+    const { values } = load({
+      ...MINIMAL,
+      solver_options: {
+        first_solution_strategy: " savings ",
+        local_search_metaheuristic: "Tabu_Search",
+      },
+    });
+    expect(values.solver_options).toMatchObject({
+      first_solution_strategy: "SAVINGS",
+      local_search_metaheuristic: "TABU_SEARCH",
+      time_limit_seconds: 10,
+    });
+  });
+
   it("writes one entry per line", () => {
     expect(load(FULL).editors.locations.split("\n")[1]).toBe(
       '  {"id": 0, "x": 0, "y": 0, "time_window": [0, 100]},',

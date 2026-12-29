@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { zRoutingConfig } from "@/api/schemas";
+import { zRoutingConfig, zSolverOptions } from "@/api/schemas";
 import { constraintAvailability } from "@/lib/builder";
 import { cloneFormDefaults } from "@/lib/builder-defaults";
 import { describeJsonError } from "@/lib/payload-utils";
@@ -10,6 +10,13 @@ import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 
 const weight = z.number().nonnegative();
 const wholeWeight = z.int().nonnegative();
+
+/** Search option names in any case, as the backend accepts them. */
+const anyCase = <S extends z.ZodType>(option: S) =>
+  z.preprocess(
+    (value) => (typeof value === "string" ? value.trim().toUpperCase() : value),
+    option,
+  );
 
 /** A request file: the backend's schema plus the rules the form relies on. */
 const zConfigFile = zRoutingConfig
@@ -30,6 +37,16 @@ const zConfigFile = zRoutingConfig
           .nullish(),
       })
       .optional(),
+    solver_options: zSolverOptions
+      .extend({
+        first_solution_strategy: anyCase(
+          zSolverOptions.shape.first_solution_strategy,
+        ),
+        local_search_metaheuristic: anyCase(
+          zSolverOptions.shape.local_search_metaheuristic,
+        ),
+      })
+      .prefault({}),
   })
   .refine(
     (config) =>
