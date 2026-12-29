@@ -89,6 +89,13 @@ def test_nul_in_description_returns_422() -> None:
     assert response.status_code == 422
 
 
+def test_description_may_contain_template_placeholders() -> None:
+    description = "__BLOCKS__ __HEADER__ __ENTRY_FILENAME__"
+    response = client.post("/model/generate", json=payload(description=description))
+    assert response.status_code == 200
+    assert f"# {description}\n" in response.text
+
+
 def test_unexpected_error_returns_500_with_operation_id(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

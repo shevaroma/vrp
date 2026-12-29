@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import textwrap
 from typing import TYPE_CHECKING
 
@@ -53,11 +54,12 @@ def _header(cfg: RoutingConfig, filename: str) -> str:
 def build_script(cfg: RoutingConfig, filename: str = "generated_vrp.py") -> str:
     blocks = [textwrap.dedent(block).strip("\n") for fn in BLOCK_GENERATORS if (block := fn(cfg))]
     body = textwrap.indent("\n\n".join(blocks), "    ")
-    script = (
-        BASE_TEMPLATE
-        .replace("__HEADER__", _header(cfg, filename))
-        .replace("__ENTRY_FILENAME__", filename)
-        .replace("__BLOCKS__", body)
-    )
+    parts = {
+        "__HEADER__": _header(cfg, filename),
+        "__ENTRY_FILENAME__": filename,
+        "__BLOCKS__": body,
+    }
+    # A single pass, so placeholders inside the description stay as text.
+    script = re.sub("|".join(parts), lambda match: parts[match[0]], BASE_TEMPLATE)
     compile(script, filename, "exec")  # a failure here is a generator bug -> 500
     return script
