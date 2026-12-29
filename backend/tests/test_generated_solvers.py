@@ -523,6 +523,57 @@ def test_stop_no_vehicle_may_serve_is_an_error() -> None:
     assert result["message"] == "No vehicles meet skill/allow-list constraints for node 1"
 
 
+@pytest.mark.parametrize(
+    "optional",
+    [{"allow_partial_solution": True}, {"penalties": [{"node": 1, "penalty": 5}]}],
+)
+def test_optional_stop_no_vehicle_may_serve_is_dropped(optional: dict[str, Any]) -> None:
+    locations = line_locations([0, 10, 20])
+    locations[1]["skills"] = ["crane"]
+    result = solve({"locations": locations, "vehicles": [{"id": 1}], **optional})
+
+    assert result["status"] == "success"
+    assert result["dropped_nodes"] == [1]
+    assert served(result) == [2]
+
+
+def test_penalty_on_another_stop_keeps_the_error() -> None:
+    locations = line_locations([0, 10, 20])
+    locations[1]["skills"] = ["crane"]
+    penalties = [{"node": 2, "penalty": 5}]
+    result = solve({"locations": locations, "vehicles": [{"id": 1}], "penalties": penalties})
+
+    assert result["message"] == "No vehicles meet skill/allow-list constraints for node 1"
+
+
+def test_pair_is_dropped_when_no_vehicle_may_serve_one_half() -> None:
+    locations = line_locations([0, 10, 20, 30])
+    locations[2]["skills"] = ["crane"]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "pickups_deliveries": [{"pickup": 2, "delivery": 3}],
+        "allow_partial_solution": True,
+    }
+    result = solve(cfg)
+
+    assert result["dropped_nodes"] == [2, 3]
+    assert served(result) == [1]
+
+
+def test_every_stop_is_dropped_when_none_can_be_served() -> None:
+    locations = line_locations([0, 10, 20])
+    for location in locations[1:]:
+        location["allowed_vehicle_ids"] = [1]
+        location["skills"] = ["crane"]
+    cfg = {"locations": locations, "vehicles": [{"id": 1}], "allow_partial_solution": True}
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert result["dropped_nodes"] == [1, 2]
+    assert not result["routes"][0]["used"]
+
+
 def test_skills_and_allowed_vehicle_ids_use_real_ids() -> None:
     locations = line_locations([0, 10, 20, 30])
     locations[1]["skills"] = ["cold"]

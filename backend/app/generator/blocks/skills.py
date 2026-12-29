@@ -9,6 +9,7 @@ def generate_skills_block(cfg: RoutingConfig) -> str:
 
     return """
 # Skills and allowed vehicles (allowed_vehicle_ids are vehicle "id" values)
+penalty_nodes = {_coerce_int(entry.get("node")) for entry in data.get("penalties") or []}
 for loc_idx, loc in enumerate(locations):
     required_skills = set(loc.get("skills") or [])
     allowed_ids = set(loc.get("allowed_vehicle_ids") or [])
@@ -23,7 +24,9 @@ for loc_idx, loc in enumerate(locations):
             continue
         permitted.add(v_idx)
 
-    if not permitted:
+    # An optional stop that no vehicle may serve is dropped instead.
+    optional = data.get("allow_partial_solution") or loc_idx in penalty_nodes
+    if not permitted and not optional:
         raise ValueError(f"No vehicles meet skill/allow-list constraints for node {loc_idx}")
     var = routing.VehicleVar(manager.NodeToIndex(loc_idx))
     for v_idx in range(num_vehicles):
