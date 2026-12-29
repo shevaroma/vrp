@@ -15,7 +15,7 @@ interface DataEditorProps {
   hideLabel?: boolean;
   value: string;
   onChange: (value: string) => void;
-  rows?: number;
+  rows: number;
   error?: string;
   structureExample: string;
 }
@@ -25,7 +25,7 @@ export function DataEditor({
   hideLabel = false,
   value,
   onChange,
-  rows = 11,
+  rows,
   error,
   structureExample,
 }: DataEditorProps) {

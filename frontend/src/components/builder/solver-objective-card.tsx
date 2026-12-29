@@ -144,10 +144,6 @@ export function SolverObjectiveCard({
                 </Select>
               )}
             />
-            <FieldError
-              control={form.control}
-              name="solver_options.first_solution_strategy"
-            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="metaheuristic">

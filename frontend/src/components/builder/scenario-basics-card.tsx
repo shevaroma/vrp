@@ -177,7 +177,6 @@ export function ScenarioBasicsCard({
               />
             )}
           />
-          <FieldError control={form.control} name="description" />
         </div>
       </CardContent>
     </Card>
