@@ -949,6 +949,32 @@ def test_metaheuristic_without_time_limit_in_raw_config_is_an_error(
     assert "time_limit_seconds" in result["message"]
 
 
+# --- longest route ----------------------------------------------------------
+
+
+def test_longest_route_counts_when_a_van_fits_one_stop() -> None:
+    result = solve({
+        "locations": line_locations([0, 34], demand=3),
+        "vehicles": [{"id": 1, "capacity": 5}],
+        "constraints": {"capacity": True},
+        "penalties": [{"location_id": 1, "penalty": 187}],
+        "objective": {"weights": {"distance": 1, "minimize_max_route": 19}},
+    })
+    assert result["dropped_location_ids"] == [1]  # driving there costs 68 + 19 * 68
+    assert result["objective"] == 187
+
+
+def test_longest_route_uses_time_when_there_is_time_data() -> None:
+    cfg = {
+        "locations": line_locations([0, 10, 20]),
+        "vehicles": [{"id": 1}, {"id": 2}],
+        "time_matrix": [[0, 1, 90], [1, 0, 90], [90, 90, 0]],
+        "objective": {"weights": {"minimize_max_route": 1}},
+    }
+    assert solve(cfg)["objective"] == 180
+    assert solve({**cfg, "time_matrix": None})["objective"] == 40
+
+
 # --- costs ------------------------------------------------------------------
 
 

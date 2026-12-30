@@ -16,7 +16,7 @@ for node, loc in enumerate(locations):
         )
     demands.append(0 if node in depot_nodes else demand_value)
 
-demand_callback_index = routing.RegisterUnaryTransitVector(demands)
+demand_callback_index = register_node_transit(demands)
 
 total_demand = sum(demands)
 vehicle_capacities: list[int] = []

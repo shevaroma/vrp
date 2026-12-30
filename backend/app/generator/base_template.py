@@ -232,6 +232,14 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         else register_transit(lambda a, b: round(dist_matrix[a][b] * cost_per_distance))
     )
 
+    # A quantity that depends only on the location a vehicle leaves.
+    def register_node_transit(values: list[int]) -> int:
+        if weight("minimize_max_route") > 0:
+            # For vans that fit one stop, OR-Tools has a shortcut for such quantities
+            # that ignores the longest route; a two-location transit avoids it.
+            return register_transit(lambda a, b: values[a])
+        return routing.RegisterUnaryTransitVector(values)
+
     def time_transit(speed: float) -> Any:
         def value(from_node: int, to_node: int) -> int:
             return (

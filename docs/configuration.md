@@ -16,7 +16,7 @@ The JSON accepted by the API and by **Load JSON** in the builder.
 | `distance_scale` | Multiplies euclidean and haversine distances, and every cost, before rounding to integers (default 1). It only adds precision: 10 keeps one decimal |
 | `speed`, `time_matrix` | Travel time is distance / speed (default 1), or comes from the matrix; use one |
 | `constraints` | `capacity`, `time_windows` (booleans); `max_route_distance`, `max_route_time` (0 or null = no limit) |
-| `objective.weights` | `distance` (default 1), `vehicles_used`, `fixed_costs`, `total_time`, `tardiness`, `resource_usage`, `minimize_max_route`. All but `distance` and `fixed_costs` must be whole numbers. Without any weight above 0, distance counts. `minimize_max_route` uses each route's duration when times are modeled, else its distance |
+| `objective.weights` | `distance` (default 1), `vehicles_used`, `fixed_costs`, `total_time`, `tardiness`, `resource_usage`, `minimize_max_route`. All but `distance` and `fixed_costs` must be whole numbers. Without any weight above 0, distance counts. `minimize_max_route` uses each route's duration when there is any time data (a speed, a time matrix, service or loading times), else its distance |
 | `pickups_deliveries` | `{pickup_id, delivery_id}` pairs served in order by one vehicle; with `capacity`, every location with demand must be in a pair |
 | `penalties` | `{location_id, penalty}`: the visit may be skipped at that cost. A penalty on either half of a pickup and delivery pair covers the whole pair; penalties on both halves add up |
 | `allow_partial_solution` | Allows dropping any stop, but only as a last resort. The internal penalty for this isn't part of the reported `objective` |

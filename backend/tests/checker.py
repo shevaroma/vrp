@@ -205,8 +205,18 @@ class _Check:
                     break
 
     def has_time_dimension(self) -> bool:
+        has_time_data = (
+            self.cfg["time_matrix"]
+            or any(item["speed"] for item in (self.cfg, *self.vehicles))
+            or any(
+                loc["service_time"]
+                or (node in self.depots and (loc["loading_time"] or loc["unloading_time"]))
+                for node, loc in enumerate(self.locations)
+            )
+        )
         return bool(
-            self.limits["time_windows"]
+            (self.weights.get("minimize_max_route") and has_time_data)
+            or self.limits["time_windows"]
             or self.limits["max_route_time"]
             or any(v["max_route_time"] for v in self.vehicles)
             or self.weights.get("total_time")

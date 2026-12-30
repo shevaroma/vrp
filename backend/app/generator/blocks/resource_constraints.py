@@ -27,7 +27,7 @@ if len(resource_capacities) != num_vehicles:
 if min(resource_capacities) < 0:
     raise ValueError("Resource capacities cannot be negative.")
 
-resource_index = routing.RegisterUnaryTransitVector(resource_usage)
+resource_index = register_node_transit(resource_usage)
 routing.AddDimensionWithVehicleCapacity(
     resource_index,
     0,

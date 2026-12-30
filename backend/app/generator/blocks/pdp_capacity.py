@@ -26,7 +26,7 @@ for node, loc in enumerate(locations):
     if _coerce_int(loc.get("demand"), default=0) > 0:
         raise ValueError(f"{_label(node)} has demand but is not in a pickup/delivery pair.")
 
-load_callback_index = routing.RegisterUnaryTransitVector(pdp_demands)
+load_callback_index = register_node_transit(pdp_demands)
 
 total_load = sum(d for d in pdp_demands if d > 0)
 vehicle_caps: list[int] = []

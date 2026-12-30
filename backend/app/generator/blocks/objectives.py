@@ -13,8 +13,14 @@ ensure_time_dimension().SetSpanCostCoefficientForAllVehicles(cost(weight("total_
 """
 
 _MINIMIZE_MAX_ROUTE = """
-# Objective: longest route (time if modeled, else distance)
-if has_dimension("Time"):
+# Objective: longest route (its time if there is any time data, else its distance)
+has_time_data = (
+    time_matrix is not None
+    or any(service_times)
+    or any(unloading_times)
+    or any(item.get("speed") for item in (data, *vehicles))
+)
+if has_time_data or has_dimension("Time"):
     # Routes can start late, so each one is timed from its own start.
     time_dimension = ensure_time_dimension()
     routing.AddDimensionWithVehicleTransits(
