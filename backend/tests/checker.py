@@ -82,6 +82,8 @@ class _Check:
         self.starts = [node_of.get(v["start_id"], depot) for v in self.vehicles]
         self.ends = [node_of.get(v["end_id"], depot) for v in self.vehicles]
         self.depots = set(self.starts) | set(self.ends)
+        # A depot that no vehicle uses is left out.
+        self.left_out = set() if cfg["depot_id"] is None else {depot} - self.depots
         self.dist, self.scale = distance_matrix(cfg)
         self.limits = cfg["constraints"]
         self.weights = cfg["objective"]["weights"] or {}
@@ -140,7 +142,10 @@ class _Check:
             )
 
     def check_visits(self) -> None:
-        for node in range(len(self.locations)):
+        for node in self.left_out:
+            if self.visits[node] or node in self.dropped:
+                self.fail(f"unused depot: node {node} is served or dropped")
+        for node in set(range(len(self.locations))) - self.left_out:
             visits, dropped = self.visits[node], node in self.dropped
             if node in self.depots:
                 if dropped:
@@ -214,6 +219,7 @@ class _Check:
                 loc["service_time"]
                 or (node in self.depots and (loc["loading_time"] or loc["unloading_time"]))
                 for node, loc in enumerate(self.locations)
+                if node not in self.left_out
             )
         )
         return bool(
@@ -224,7 +230,7 @@ class _Check:
             or self.weights.get("total_time")
             or any(
                 loc["loading_slots"] is not None and (loc["loading_time"] or loc["unloading_time"])
-                for loc in self.locations
+                for loc in (self.locations[node] for node in self.depots)
             )
         )
 

@@ -11,7 +11,6 @@ def generate_depot_loading_block(cfg: RoutingConfig) -> str:
 
     return """
 # Depot loading slots
-time_dimension = ensure_time_dimension()
 solver = routing.solver()
 for node, loc in enumerate(locations):
     if loc.get("loading_slots") is None or node not in depot_nodes:
@@ -19,7 +18,10 @@ for node, loc in enumerate(locations):
     slots = _coerce_int(loc.get("loading_slots"))
     loading = _coerce_int(loc.get("loading_time"), default=0)
     unloading = _coerce_int(loc.get("unloading_time"), default=0)
+    if not loading and not unloading:
+        continue
 
+    time_dimension = ensure_time_dimension()
     intervals = []
     for vehicle_id in range(num_vehicles):
         active = routing.ActiveVehicleVar(vehicle_id)

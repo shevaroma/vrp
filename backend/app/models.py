@@ -284,11 +284,15 @@ class RoutingConfig(_Model):
             raise ValueError("description cannot contain lone surrogate characters") from None
         return value
 
-    def depot_ids(self) -> set[int]:
-        """Locations used as a vehicle start or end."""
+    def end_ids(self) -> set[int]:
+        """Locations where a vehicle starts or ends."""
         depot = self.locations[0].id if self.depot_id is None else self.depot_id
         ends = {end for vehicle in self.vehicles for end in (vehicle.start_id, vehicle.end_id)}
         return {depot if end is None else end for end in ends}
+
+    def depot_ids(self) -> set[int]:
+        """Locations used as a vehicle start or end, and the chosen depot."""
+        return self.end_ids() | (set() if self.depot_id is None else {self.depot_id})
 
     @model_validator(mode="after")
     def validate_consistency(self) -> Self:
@@ -359,7 +363,7 @@ class RoutingConfig(_Model):
             check_location(field, location_id)
             label = by_id[location_id].label()
             if location_id in depot_ids:
-                raise ValueError(f"{field}: a vehicle starts or ends at {label}")
+                raise ValueError(f"{field}: {label} is a depot, not a stop")
             if location_id in seen:
                 raise ValueError(f"{label} {repeated}")
             seen.add(location_id)

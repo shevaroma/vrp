@@ -1130,6 +1130,25 @@ def test_unpriced_stop_is_skipped_only_as_a_last_resort() -> None:
     assert result["objective"] == 1_000_000 + 40
 
 
+# --- unused depot -----------------------------------------------------------
+
+
+def test_chosen_depot_that_no_vehicle_uses_is_left_out() -> None:
+    cfg = {
+        "locations": line_locations([0, 10, 20]),
+        "vehicles": [{"id": 1, "start_id": 1, "end_id": 1}],
+        "distance_metric": "matrix",
+        "distance_matrix": [[0, 1, 2], [3, 0, 4], [5, 6, 0]],
+        "resources": {"usage": [9, 0, 1], "capacities": [1]},
+        "depot_id": 0,
+    }
+    result = solve(cfg)
+
+    assert route_of(result, 0) == [1, 2, 1]
+    assert result["total_distance"] == 10
+    assert result["dropped_location_ids"] == []
+
+
 # --- defaults -------------------------------------------------------------
 
 

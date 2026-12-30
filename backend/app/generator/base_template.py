@@ -33,7 +33,33 @@ def _coerce_int(value: Any, *, default: int = 0) -> int:
     raise ValueError(f"Expected an integer, got {value!r}")
 
 
+# Leave out a `depot_id` location that no vehicle uses, so it isn't visited as a stop.
+def _without_unused_depot(data: dict[str, Any]) -> dict[str, Any]:
+    locations, vehicles = data.get("locations") or [], data.get("vehicles") or []
+    ends = [v.get(key) for v in vehicles for key in ("start_id", "end_id")]
+    if data.get("depot_id") is None or None in ends:
+        return data
+    depot_id = _coerce_int(data["depot_id"])
+    if depot_id in {_coerce_int(end) for end in ends}:
+        return data
+    ids = [None if loc.get("id") is None else _coerce_int(loc["id"]) for loc in locations]
+    keep = [node for node, location_id in enumerate(ids) if location_id != depot_id]
+    if len(keep) != len(locations) - 1:
+        return data  # an unknown or repeated id, reported later
+
+    result = {**data, "depot_id": None, "locations": [locations[i] for i in keep]}
+    for name in ("distance_matrix", "time_matrix"):
+        matrix = data.get(name)
+        if matrix and len(matrix) == len(locations) and all(len(r) == len(matrix) for r in matrix):
+            result[name] = [[matrix[a][b] for b in keep] for a in keep]
+    resources = data.get("resources")
+    if resources and len(resources.get("usage") or []) == len(locations):
+        result["resources"] = {**resources, "usage": [resources["usage"][i] for i in keep]}
+    return result
+
+
 def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
+    data = _without_unused_depot(data)
     locations = data.get("locations") or []
     vehicles = data.get("vehicles") or []
     if not locations:

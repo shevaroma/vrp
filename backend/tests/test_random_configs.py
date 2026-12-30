@@ -79,7 +79,8 @@ def random_config(seed: int) -> dict[str, Any]:
         cfg["depot_id"] = ids[seed % n]
     depot = cfg.get("depot_id", ids[0])
     depots = {ids.index(v.get(key, depot)) for v in vehicles for key in ("start_id", "end_id")}
-    stops = [node for node in range(n) if node not in depots]
+    unused_depot = {ids.index(cfg["depot_id"])} - depots if "depot_id" in cfg else set()
+    stops = [node for node in range(n) if node not in depots | unused_depot]
 
     # Time windows and route limits are scaled to the instance's longest trip.
     dist, scale = distance_matrix(cfg)

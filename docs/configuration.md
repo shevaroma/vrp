@@ -25,7 +25,7 @@ The JSON accepted by the API and by **Load JSON** in the builder.
 
 Locations are referenced by their `id`, and `allowed_vehicle_ids` are vehicle `id` values. Matrix rows and columns follow the order of `locations`. `demand` on a vehicle's start or end location is ignored. A stop that no vehicle may serve (`skills`, `allowed_vehicle_ids`) is dropped if it is optional, by `penalties` or `allow_partial_solution`; otherwise the solver returns an error naming it. A `tardiness` weight (needs `time_windows`) makes window ends soft. Metaheuristics other than `AUTOMATIC` and `GREEDY_DESCENT` run until the time limit, so it must be above 0.
 
-Limits only apply to vehicles that are used.
+A `depot_id` that no vehicle starts or ends at is left out of the plan. Limits only apply to vehicles that are used.
 
 ## Older files
 

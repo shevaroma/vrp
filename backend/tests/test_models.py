@@ -134,14 +134,21 @@ def test_description_may_be_null() -> None:
 
 def test_penalty_on_the_depot_is_rejected() -> None:
     assert_invalid(
-        base_cfg(penalties=[{"location_id": 0, "penalty": 5}]), "starts or ends at location 0"
+        base_cfg(penalties=[{"location_id": 0, "penalty": 5}]), "location 0 is a depot, not a stop"
     )
 
 
 def test_pickup_where_a_vehicle_ends_is_rejected() -> None:
     cfg = base_cfg(pickups_deliveries=[{"pickup_id": 3, "delivery_id": 1}])
     cfg["vehicles"][0]["end_id"] = 3
-    assert_invalid(cfg, "starts or ends at location 3")
+    assert_invalid(cfg, "location 3 is a depot, not a stop")
+
+
+def test_an_unused_depot_is_not_a_stop() -> None:
+    cfg = base_cfg(depot_id=0, vehicles=[{"id": 1, "start_id": 1, "end_id": 1}])
+    cfg["locations"][0]["loading_time"] = 5
+    RoutingConfig.model_validate(cfg)
+    assert_invalid({**cfg, "penalties": [{"location_id": 0, "penalty": 5}]}, "is a depot")
 
 
 def test_location_in_two_pairs_is_rejected() -> None:
