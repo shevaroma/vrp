@@ -28,8 +28,14 @@ if min(resource_capacities) < 0:
     raise ValueError("Resource capacities cannot be negative.")
 
 resource_index = register_node_transit(resource_usage)
-routing.AddDimensionWithVehicleCapacity(
-    resource_index,
+resource_indices = [resource_index] * num_vehicles
+for vehicle_id, start in enumerate(starts):
+    # Usage at the start that doesn't fit only rules out using the vehicle.
+    if not 0 <= resource_usage[start] <= resource_capacities[vehicle_id]:
+        routing.NextVar(routing.Start(vehicle_id)).SetValue(routing.End(vehicle_id))
+        resource_indices[vehicle_id] = routing.RegisterUnaryTransitVector([0] * num_locations)
+routing.AddDimensionWithVehicleTransitAndCapacity(
+    resource_indices,
     0,
     resource_capacities,
     True,

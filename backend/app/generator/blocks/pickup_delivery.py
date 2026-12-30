@@ -21,7 +21,8 @@ for pd in data.get("pickups_deliveries") or []:
         distance_dimension.CumulVar(pickup_index) <= distance_dimension.CumulVar(delivery_index)
     )
     if pd_time_dimension is not None:
-        solver.Add(
-            pd_time_dimension.CumulVar(pickup_index) <= pd_time_dimension.CumulVar(delivery_index)
-        )
+        # Skipped stops keep their time windows, so the order binds only a served pair.
+        served = routing.ActiveVar(pickup_index)
+        pickup_time = pd_time_dimension.CumulVar(pickup_index)
+        solver.Add(pickup_time * served <= pd_time_dimension.CumulVar(delivery_index))
 """

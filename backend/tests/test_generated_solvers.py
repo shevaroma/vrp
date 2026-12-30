@@ -949,6 +949,81 @@ def test_metaheuristic_without_time_limit_in_raw_config_is_an_error(
     assert "time_limit_seconds" in result["message"]
 
 
+# --- idle vehicles ----------------------------------------------------------
+
+
+def _idle_van_configs() -> list[Any]:
+    """The second van can't be used, which must not affect the first one."""
+    dock = [{"id": 0, "x": 0, "y": 0, "loading_time": 20, "unloading_time": 20}]
+    near, far = {"id": 1, "x": 5, "y": 0}, {"id": 2, "x": 100, "y": 0}
+    home = {"id": 0, "x": 0, "y": 0}
+    return [
+        pytest.param(
+            {"locations": [*dock, near], "vehicles": [{"id": 1}, {"id": 2, "max_route_time": 30}]},
+            id="max_route_time below loading time",
+        ),
+        pytest.param(
+            {
+                "locations": [home, near],
+                "vehicles": [{"id": 1}, {"id": 2}],
+                "resources": {"usage": [5, 1], "capacities": [9, 3]},
+            },
+            id="depot usage above its resource capacity",
+        ),
+        pytest.param(
+            {
+                "locations": [home, near, far],
+                "vehicles": [{"id": 1}, {"id": 2, "end_id": 2, "max_route_distance": 50}],
+            },
+            id="max_route_distance below the way to its end",
+        ),
+        pytest.param(
+            {
+                "locations": [home, near, {**far, "time_window": [0, 50]}],
+                "vehicles": [{"id": 1}, {"id": 2, "end_id": 2}],
+                "constraints": {"time_windows": True},
+            },
+            id="its end closes before it could arrive",
+        ),
+    ]
+
+
+@pytest.mark.parametrize("cfg", _idle_van_configs())
+def test_a_van_that_cannot_drive_stays_idle(cfg: dict[str, Any]) -> None:
+    result = solve(cfg)
+
+    assert result["status"] == "success"
+    assert route_of(result, 0) == [0, 1, 0]
+    assert not result["routes"][1]["used"]
+
+
+def test_vans_load_one_after_another_when_that_takes_longest() -> None:
+    locations = line_locations(list(range(6)), demand=1)
+    locations[0].update(loading_slots=1, loading_time=10)
+    result = solve({
+        "locations": locations,
+        "vehicles": [{"id": i, "capacity": 1} for i in range(5)],
+        "constraints": {"capacity": True},
+        "objective": {"weights": {"distance": 1, "total_time": 1}},
+    })
+    assert result["status"] == "success"
+    assert sorted(route["arrival_times"][0] for route in result["routes"]) == [0, 10, 20, 30, 40]
+
+
+def test_skipped_pair_may_have_windows_in_the_wrong_order() -> None:
+    locations = line_locations([0, 5, 10, 15])
+    locations[1]["time_window"], locations[2]["time_window"] = [100, 120], [0, 50]
+    result = solve({
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "pickups_deliveries": [{"pickup_id": 1, "delivery_id": 2}],
+        "constraints": {"time_windows": True},
+        "allow_partial_solution": True,
+    })
+    assert result["status"] == "success"
+    assert sorted(result["dropped_location_ids"]) == [1, 2]
+
+
 # --- longest route ----------------------------------------------------------
 
 

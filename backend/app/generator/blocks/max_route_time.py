@@ -15,5 +15,5 @@ for vehicle_id, vehicle in enumerate(vehicles):
     limit = global_route_time if raw_limit is None else raw_limit
     if limit is not None and _coerce_int(limit) > 0:
         # Span = end - start, so the limit is a duration even when routes start late.
-        time_dimension.SetSpanUpperBoundForVehicle(_coerce_int(limit), vehicle_id)
+        limit_span(time_dimension, vehicle_id, _coerce_int(limit), idle_time(vehicle_id))
 """

@@ -18,5 +18,6 @@ for vehicle_id, vehicle in enumerate(vehicles):
     if limit is not None and float(limit) > 0:
         # No route is longer than the horizon, so a limit past it changes nothing.
         longest = math.floor(min(float(limit) * distance_scale, distance_horizon) + 1e-6)
-        distance_dimension.SetSpanUpperBoundForVehicle(longest, vehicle_id)
+        idle_span = dist_matrix[starts[vehicle_id]][ends[vehicle_id]]
+        limit_span(distance_dimension, vehicle_id, longest, idle_span)
 """

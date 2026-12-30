@@ -438,10 +438,9 @@ class RoutingConfig(_Model):
         times = (
             slowest * arcs
             + max((loc.time_window[1] for loc in self.locations if loc.time_window), default=0)
-            + sum(
-                (loc.service_time or 0) + (loc.loading_time or 0) + (loc.unloading_time or 0)
-                for loc in self.locations
-            )
+            + sum(loc.service_time or 0 for loc in self.locations)
+            + sum((loc.loading_time or 0) + (loc.unloading_time or 0) for loc in self.locations)
+            * len(self.vehicles)
         )
         costs = (
             distances * weights.get("distance", 1.0)

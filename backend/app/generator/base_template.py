@@ -149,8 +149,10 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     horizon = max(
         1,
         max(window_ends, default=0)
-        + sum(service_times)
-        + sum(unloading_times)
+        + sum(service_times[node] for node in range(num_locations) if node not in depot_nodes)
+        # Vehicles may load and unload one after another.
+        + sum(service_times[node] for node in starts)
+        + sum(unloading_times[node] for node in ends)
         + max_travel * (num_locations + num_vehicles),
     )
     distance_horizon = max(1, max_arc * (num_locations + num_vehicles))
@@ -277,6 +279,21 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         if not has_dimension("Distance"):
             routing.AddDimension(distance_callback_index, 0, distance_horizon, True, "Distance")
         return routing.GetDimensionOrDie("Distance")
+
+    # Time from a vehicle's start straight to its end.
+    def idle_time(vehicle_id: int) -> int:
+        a, b = starts[vehicle_id], ends[vehicle_id]
+        return time_transit(vehicle_speeds[vehicle_id])(a, b)
+
+    # Limit a route's length; a vehicle that stays at its start has none.
+    def limit_span(dimension: Any, vehicle_id: int, limit: int, idle_span: int) -> None:
+        start_var = dimension.CumulVar(routing.Start(vehicle_id))
+        end_var = dimension.CumulVar(routing.End(vehicle_id))
+        if max(idle_span, end_var.Min() - start_var.Max()) <= limit:
+            dimension.SetSpanUpperBoundForVehicle(limit, vehicle_id)
+        else:
+            used = routing.ActiveVehicleVar(vehicle_id)
+            routing.solver().Add((end_var - start_var) * used <= limit)
 
     # A stop with this penalty is skipped only as a last resort.
     def last_resort_penalty() -> int:

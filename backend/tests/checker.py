@@ -195,6 +195,8 @@ class _Check:
     def check_running_total(self, name: str, change: list[int], limits: list[int]) -> None:
         """A stop's change counts once the vehicle leaves it, so the end node's never does."""
         for k, route in enumerate(self.routes):
+            if not route["used"]:
+                continue  # an idle vehicle meets every limit
             held = 0
             for node in route["nodes"][:-1]:
                 held += change[node]
@@ -253,6 +255,8 @@ class _Check:
                     self.fail(
                         f"travel time: vehicle {k} reaches node {b} at {at_b}, {earliest} at the earliest"
                     )
+            if not route["used"]:
+                continue
             if self.limits["time_windows"]:
                 for node, at in zip(nodes, times, strict=True):
                     window = self.locations[node]["time_window"]
