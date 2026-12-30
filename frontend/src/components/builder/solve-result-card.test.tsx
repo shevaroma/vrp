@@ -155,6 +155,27 @@ describe("SolveResultCard", () => {
     expect(screen.getByRole("img", { name: /Route map/ })).toBeInTheDocument();
   });
 
+  it.each([
+    [1, 17505, "17.5 km"],
+    [10, 175050, "17.5 km"], // the scale only adds precision
+    [1, 1234, "1.23 km"],
+  ])(
+    "shows real distances in km (scale %i, distance %i)",
+    (distance_scale, distance, text) => {
+      const routes = SUCCESS.routes.map((route) =>
+        route.used ? { ...route, distance } : route,
+      );
+      renderDone(
+        { ...SUCCESS, total_distance: distance, routes },
+        { distance_metric: "haversine", distance_scale },
+      );
+
+      // The total, and the route's row in the table.
+      expect(screen.getAllByText(text)).toHaveLength(2);
+      expect(within(screen.getByRole("table")).getByText(text)).toBeVisible();
+    },
+  );
+
   it("lists the routes without a map for a distance matrix", () => {
     renderDone(SUCCESS, {
       distance_metric: "matrix",

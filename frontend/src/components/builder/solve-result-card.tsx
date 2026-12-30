@@ -20,6 +20,12 @@ const TIMED_OUT = 4;
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
 
+const formatKm = (meters: number) => {
+  const km = meters / 1000;
+  const maximumFractionDigits = km < 10 ? 2 : 1;
+  return `${km.toLocaleString("en-US", { maximumFractionDigits })} km`;
+};
+
 interface StopsMapProps {
   locations: Location[];
   metric: DistanceMetric;
@@ -188,9 +194,16 @@ function SolveSuccessView({
   const used = result.routes.filter((route) => route.used);
   const unused = result.routes.filter((route) => !route.used);
 
+  // Only real coordinates have a known unit: meters, times the scale.
+  const inKm = metric === "haversine";
+  const formatDistance = (distance: number) =>
+    inKm
+      ? formatKm(distance / (payload.distance_scale ?? 1))
+      : formatNumber(distance);
+
   const metrics = [
     { label: "Objective", value: formatNumber(result.objective) },
-    { label: "Total distance", value: formatNumber(result.total_distance) },
+    { label: "Total distance", value: formatDistance(result.total_distance) },
     {
       label: "Vehicles used",
       value: `${used.length.toString()} / ${result.routes.length.toString()}`,
@@ -280,8 +293,8 @@ function SolveSuccessView({
                   <td className="py-2 pr-3">
                     <RouteStops route={route} label={label} />
                   </td>
-                  <td className="py-2 text-right font-mono">
-                    {formatNumber(route.distance)}
+                  <td className="py-2 text-right font-mono whitespace-nowrap">
+                    {formatDistance(route.distance)}
                   </td>
                 </tr>
               ))}
@@ -312,7 +325,10 @@ function SolveSuccessView({
           </p>
         ) : null}
         <p className="text-xs text-muted-foreground">
-          Distances are scaled and rounded. Search time is capped on the server.
+          {inKm
+            ? "Distances are straight lines, so roads are longer."
+            : "Distances are scaled and rounded."}{" "}
+          Search time is capped on the server.
         </p>
       </div>
     </div>

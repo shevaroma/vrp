@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { Controller, type UseFormReturn } from "react-hook-form";
+import { Controller, useWatch, type UseFormReturn } from "react-hook-form";
 
 import { FieldError } from "@/components/builder/field-error";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,6 +65,8 @@ function ConstraintSwitch({
 }
 
 export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
+  const metric = useWatch({ control: form.control, name: "distance_metric" });
+
   return (
     <Card>
       <CardHeader>
@@ -129,6 +131,11 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
                     );
                   }}
                 />
+                {metric === "haversine" ? (
+                  <p className="text-xs text-muted-foreground">
+                    In meters: 20000 is 20 km.
+                  </p>
+                ) : null}
                 <FieldError
                   control={form.control}
                   name="constraints.max_route_distance"
