@@ -12,16 +12,16 @@ import type {
 } from "@/api/schemas";
 
 const LOCATIONS = [
-  { id: 0, x: 0, y: 0 },
-  { id: 1, x: 10, y: 0 },
-  { id: 2, x: 10, y: 10 },
-  { id: 3, x: 0, y: 10 },
+  { id: 100, name: "Warehouse", x: 0, y: 0 },
+  { id: 0, name: "Anna", x: 10, y: 0 },
+  { id: 1, x: 10, y: 10 },
+  { id: 2, name: "The customer with a long name", x: 0, y: 10 },
 ];
 
 const STOPS = {
   locations: LOCATIONS,
   metric: "euclidean",
-  depot: 0,
+  depotId: 100,
 } as const;
 
 const SUCCESS: SolveSuccess = {
@@ -33,7 +33,7 @@ const SUCCESS: SolveSuccess = {
       vehicle_id: 7,
       vehicle_index: 0,
       used: true,
-      nodes: [0, 1, 2, 0],
+      location_ids: [100, 0, 1, 100],
       distance: 34,
       arrival_times: [0, 10, 20, 34],
     },
@@ -41,11 +41,11 @@ const SUCCESS: SolveSuccess = {
       vehicle_id: 8,
       vehicle_index: 1,
       used: false,
-      nodes: [0, 0],
+      location_ids: [100, 100],
       distance: 0,
     },
   ],
-  dropped_nodes: [3],
+  dropped_location_ids: [2],
 };
 
 /** Tooltips of the map's marks (`<title>` children of SVG shapes). */
@@ -81,7 +81,9 @@ describe("SolveResultCard", () => {
 
     expect(screen.getByText("12,345")).toBeInTheDocument();
     expect(screen.getByText("1 / 2")).toBeInTheDocument();
-    expect(screen.getByText("Dropped locations: 3")).toBeInTheDocument();
+    expect(
+      screen.getByText("Dropped locations: The customer with a long name"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Unused vehicles: 8")).toBeInTheDocument();
     expect(screen.getByText("op-1")).toBeInTheDocument();
 
@@ -89,8 +91,10 @@ describe("SolveResultCard", () => {
     expect(rows).toHaveLength(2);
     const row = within(rows[1] ?? document.body);
     expect(row.getByRole("rowheader")).toHaveTextContent("7");
-    expect(row.getByText("0 → 1 → 2 → 0")).toBeInTheDocument();
-    expect(row.getByText("arrivals: 0, 10, 20, 34")).toBeInTheDocument();
+    expect(
+      row.getAllByRole("listitem").map((stop) => stop.textContent),
+    ).toEqual(["Warehouse0", "→Anna10", "→120", "→Warehouse34"]);
+    expect(screen.getByText(/after any wait/)).toBeInTheDocument();
 
     expect(
       screen.getByRole("img", {
@@ -100,12 +104,16 @@ describe("SolveResultCard", () => {
     const titles = svgTitles();
     expect(titles).toEqual(
       expect.arrayContaining([
-        "Vehicle 7: 0 → 1 → 2 → 0",
-        "Location 0 (depot)",
+        "Vehicle 7: Warehouse → Anna → 1 → Warehouse",
+        "Warehouse, id 100 (depot)",
+        "Anna, id 0",
         "Location 1",
-        "Location 3 (dropped)",
+        "The customer with a long name, id 2 (dropped)",
       ]),
     );
+    expect(
+      Array.from(document.querySelectorAll("svg text"), (el) => el.textContent),
+    ).toEqual(["Warehouse", "Anna", "1", "The customer wi…"]);
     const polyline = document.querySelector("polyline");
     expect(polyline?.getAttribute("points")?.split(" ")).toHaveLength(4);
   });
@@ -136,10 +144,10 @@ describe("SolveResultCard", () => {
     renderDone(SUCCESS, {
       distance_metric: "haversine",
       locations: [
-        { id: 0, x: 24.0, y: 49.8 },
-        { id: 1, x: 24.1, y: 49.8 },
-        { id: 2, x: 24.1, y: 49.9 },
-        { id: 3, x: 24.0, y: 49.9 },
+        { id: 100, x: 24.0, y: 49.8 },
+        { id: 0, x: 24.1, y: 49.8 },
+        { id: 1, x: 24.1, y: 49.9 },
+        { id: 2, x: 24.0, y: 49.9 },
       ],
     });
 
@@ -154,7 +162,7 @@ describe("SolveResultCard", () => {
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText(/so there is no map/)).toBeInTheDocument();
-    expect(screen.getByRole("table")).toHaveTextContent("0 → 1 → 2 → 0");
+    expect(screen.getByRole("table")).toHaveTextContent("1000→010→120→10034");
   });
 
   it("maps the entered stops before a solve", () => {
@@ -163,7 +171,7 @@ describe("SolveResultCard", () => {
     expect(
       screen.getByRole("img", { name: "Stop map: 4 locations" }),
     ).toBeInTheDocument();
-    expect(svgTitles()).toEqual(["Location 0 (depot)"]);
+    expect(svgTitles()).toEqual(["Warehouse, id 100 (depot)"]);
   });
 
   it.each([

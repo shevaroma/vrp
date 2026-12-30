@@ -25,7 +25,7 @@ for loc_idx, loc in enumerate(locations):
 
     # An optional stop that no vehicle may serve is dropped instead.
     if not permitted and loc_idx not in drop_penalties:
-        raise ValueError(f"No vehicles meet skill/allow-list constraints for node {loc_idx}")
+        raise ValueError(f"No vehicles meet skill/allow-list constraints for {_label(loc_idx)}")
     var = routing.VehicleVar(manager.NodeToIndex(loc_idx))
     for v_idx in range(num_vehicles):
         if v_idx not in permitted:

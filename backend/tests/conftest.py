@@ -36,7 +36,7 @@ def line_locations(xs: list[float], demand: int = 0) -> list[dict[str, Any]]:
 
 
 def route_of(result: dict[str, Any], vehicle_index: int) -> list[int]:
-    return result["routes"][vehicle_index]["nodes"]
+    return result["routes"][vehicle_index]["location_ids"]
 
 
 @pytest.fixture

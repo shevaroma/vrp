@@ -46,6 +46,11 @@ export const buildPayload = (
   );
   const vehicles = parseRequiredArray("vehicles", editors.vehicles, zVehicle);
 
+  const { depot_id } = values;
+  if (depot_id !== null && !locations.some(({ id }) => id === depot_id)) {
+    throw new Error(`Depot: no location has id ${depot_id.toString()}`);
+  }
+
   let distance_matrix: number[][] | null = null;
   if (values.distance_metric === "matrix") {
     if (!editors.distanceMatrix.trim()) {
@@ -97,7 +102,7 @@ export const buildPayload = (
     name: values.name,
     description: values.description || null,
     locations,
-    depot_index: values.depot_index,
+    depot_id,
     vehicles,
     distance_metric: values.distance_metric,
     distance_matrix,

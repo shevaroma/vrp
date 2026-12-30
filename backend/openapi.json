@@ -268,6 +268,18 @@
             "type": "integer",
             "title": "Id"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Shown instead of the `id`."
+          },
           "x": {
             "anyOf": [
               {
@@ -466,10 +478,9 @@
       },
       "PenaltyNode": {
         "properties": {
-          "node": {
+          "location_id": {
             "type": "integer",
-            "minimum": 0.0,
-            "title": "Node"
+            "title": "Location Id"
           },
           "penalty": {
             "type": "integer",
@@ -481,29 +492,27 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "node",
+          "location_id",
           "penalty"
         ],
         "title": "PenaltyNode"
       },
       "PickupDeliveryPair": {
         "properties": {
-          "pickup": {
+          "pickup_id": {
             "type": "integer",
-            "minimum": 0.0,
-            "title": "Pickup"
+            "title": "Pickup Id"
           },
-          "delivery": {
+          "delivery_id": {
             "type": "integer",
-            "minimum": 0.0,
-            "title": "Delivery"
+            "title": "Delivery Id"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "pickup",
-          "delivery"
+          "pickup_id",
+          "delivery_id"
         ],
         "title": "PickupDeliveryPair"
       },
@@ -565,15 +574,15 @@
           "used": {
             "type": "boolean",
             "title": "Used",
-            "description": "False when the vehicle stays at its start node."
+            "description": "False when the vehicle stays at its start."
           },
-          "nodes": {
+          "location_ids": {
             "items": {
               "type": "integer"
             },
             "type": "array",
-            "title": "Nodes",
-            "description": "Location indices visited, start and end node included."
+            "title": "Location Ids",
+            "description": "Locations visited, start and end included."
           },
           "distance": {
             "type": "integer",
@@ -593,7 +602,7 @@
               }
             ],
             "title": "Arrival Times",
-            "description": "Arrival time at each node; present when a Time dimension exists."
+            "description": "When the vehicle starts at each location, after any wait; present when times are modeled."
           }
         },
         "type": "object",
@@ -601,7 +610,7 @@
           "vehicle_id",
           "vehicle_index",
           "used",
-          "nodes",
+          "location_ids",
           "distance"
         ],
         "title": "Route"
@@ -635,11 +644,17 @@
             "minItems": 1,
             "title": "Locations"
           },
-          "depot_index": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Depot Index",
-            "default": 0
+          "depot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depot Id",
+            "description": "Location where vehicles start and end by default; null = the first location."
           },
           "vehicles": {
             "items": {
@@ -779,7 +794,7 @@
           "allow_partial_solution": {
             "type": "boolean",
             "title": "Allow Partial Solution",
-            "description": "Allow dropping non-depot nodes (at a large penalty) when not all can be served.",
+            "description": "Allow skipping stops (at a large penalty) when not all can be served.",
             "default": false
           }
         },
@@ -858,13 +873,13 @@
             "title": "Routes",
             "description": "One route per vehicle, in `vehicles` order."
           },
-          "dropped_nodes": {
+          "dropped_location_ids": {
             "items": {
               "type": "integer"
             },
             "type": "array",
-            "title": "Dropped Nodes",
-            "description": "Location indices left unvisited."
+            "title": "Dropped Location Ids",
+            "description": "Locations left unvisited."
           }
         },
         "type": "object",
@@ -873,7 +888,7 @@
           "objective",
           "total_distance",
           "routes",
-          "dropped_nodes"
+          "dropped_location_ids"
         ],
         "title": "SolveSuccess"
       },
@@ -925,29 +940,29 @@
             ],
             "title": "Capacity"
           },
-          "start_index": {
+          "start_id": {
             "anyOf": [
               {
-                "type": "integer",
-                "minimum": 0.0
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Start Index"
+            "title": "Start Id",
+            "description": "Start location; null = the depot."
           },
-          "end_index": {
+          "end_id": {
             "anyOf": [
               {
-                "type": "integer",
-                "minimum": 0.0
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "End Index"
+            "title": "End Id",
+            "description": "End location; null = the depot."
           },
           "fixed_cost": {
             "anyOf": [

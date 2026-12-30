@@ -6,17 +6,17 @@ def generate_penalties_block(cfg: RoutingConfig) -> str:
         return ""
 
     return """
-# Optional visits (allow_partial_solution makes every non-depot node optional)
+# Optional visits (allow_partial_solution makes every stop optional)
 for entry in data.get("penalties") or []:
-    node = _node(entry.get("node"), "penalty node")
+    node = _node(entry.get("location_id"), "penalty location_id")
     penalty_value = _coerce_int(entry.get("penalty"))
     if penalty_value <= 0:
-        raise ValueError(f"Penalty for node {node} must be positive.")
+        raise ValueError(f"Penalty for {_label(node)} must be positive.")
     drop_penalties[node] = penalty_value
 
 # Halves of a pair are dropped together, so a penalty on either makes both optional.
 for pd in data.get("pickups_deliveries") or []:
-    pair = [_node(pd.get("pickup"), "pickup"), _node(pd.get("delivery"), "delivery")]
+    pair = [_node(pd.get(key), key) for key in ("pickup_id", "delivery_id")]
     if any(node in drop_penalties for node in pair):
         for node in pair:
             drop_penalties.setdefault(node, 0)
@@ -45,5 +45,5 @@ if data.get("allow_partial_solution"):
             drop_penalties.setdefault(node, default_drop_penalty)
 
 for node, penalty_value in drop_penalties.items():
-    routing.AddDisjunction([visit_index(node, "penalty node")], penalty_value)
+    routing.AddDisjunction([visit_index(node, "penalty location_id")], penalty_value)
 """

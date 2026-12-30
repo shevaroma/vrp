@@ -13,7 +13,7 @@ const DEFAULT_EDITORS: BuilderEditors = {
 const DEFAULT_FORM_VALUES: BuilderFormValues = {
   name: "",
   description: "",
-  depot_index: 0,
+  depot_id: null,
   distance_metric: "euclidean",
   distance_scale: 1,
   speed: null,

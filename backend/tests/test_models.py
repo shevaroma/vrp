@@ -110,7 +110,13 @@ def test_numeric_string_demand_is_coerced() -> None:
         ),
         ({"distance_metric": "matrix"}, "requires distance_matrix"),
         ({"locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1}]}, "missing x/y coordinates"),
-        ({"pickups_deliveries": [{"pickup": 1, "delivery": 1}]}, "must be different nodes"),
+        ({"depot_id": 9}, "depot_id 9 is not the id of any location"),
+        ({"vehicles": [{"id": 1, "end_id": 9}]}, "vehicle 1 end_id 9 is not the id"),
+        ({"penalties": [{"location_id": 9, "penalty": 5}]}, "location_id 9 is not the id"),
+        (
+            {"pickups_deliveries": [{"pickup_id": 1, "delivery_id": 1}]},
+            "must be different locations",
+        ),
         ({"resources": {"usage": [0, 1], "capacities": [5]}}, "resource usage length 2"),
         (
             {"resources": {"usage": [0, 1, 1, 1], "capacities": [5, 5]}},
@@ -126,23 +132,31 @@ def test_description_may_be_null() -> None:
     assert RoutingConfig.model_validate(base_cfg(description=None)).description is None
 
 
-def test_penalty_on_depot_is_rejected() -> None:
-    assert_invalid(base_cfg(penalties=[{"node": 0, "penalty": 5}]), "start/end")
+def test_penalty_on_the_depot_is_rejected() -> None:
+    assert_invalid(
+        base_cfg(penalties=[{"location_id": 0, "penalty": 5}]), "starts or ends at location 0"
+    )
 
 
-def test_pickup_on_vehicle_end_node_is_rejected() -> None:
-    cfg = base_cfg(pickups_deliveries=[{"pickup": 3, "delivery": 1}])
-    cfg["vehicles"][0]["end_index"] = 3
-    assert_invalid(cfg, "start/end")
+def test_pickup_where_a_vehicle_ends_is_rejected() -> None:
+    cfg = base_cfg(pickups_deliveries=[{"pickup_id": 3, "delivery_id": 1}])
+    cfg["vehicles"][0]["end_id"] = 3
+    assert_invalid(cfg, "starts or ends at location 3")
 
 
-def test_node_in_two_pairs_is_rejected() -> None:
-    pairs = [{"pickup": 1, "delivery": 2}, {"pickup": 3, "delivery": 2}]
+def test_location_in_two_pairs_is_rejected() -> None:
+    pairs = [{"pickup_id": 1, "delivery_id": 2}, {"pickup_id": 3, "delivery_id": 2}]
     assert_invalid(base_cfg(pickups_deliveries=pairs), "more than one")
 
 
+def test_errors_include_the_location_name() -> None:
+    cfg = base_cfg()
+    cfg["locations"][2].update(name="Anna", loading_slots=2)
+    assert_invalid(cfg, r"location 2 \(Anna\) has loading_slots")
+
+
 def test_unpaired_demand_is_rejected_when_capacity_counts_pair_loads() -> None:
-    pairs = [{"pickup": 1, "delivery": 2}]  # leaves location 3 with demand 1
+    pairs = [{"pickup_id": 1, "delivery_id": 2}]  # leaves location 3 with demand 1
     cfg = base_cfg(pickups_deliveries=pairs, constraints={"capacity": True})
     assert_invalid(cfg, "location 3 has demand but is not in a pickup/delivery pair")
 
@@ -156,7 +170,7 @@ def test_unpaired_demand_is_rejected_when_capacity_counts_pair_loads() -> None:
 def test_loading_metadata_on_customer_is_rejected() -> None:
     cfg = base_cfg()
     cfg["locations"][2]["loading_slots"] = 2
-    assert_invalid(cfg, "not a vehicle start/end node")
+    assert_invalid(cfg, "no vehicle starts or ends there")
 
 
 def test_allowed_vehicle_ids_must_exist() -> None:
@@ -325,7 +339,7 @@ def test_negative_resource_capacity_is_rejected() -> None:
         {"distance_scale": 1e300},
         {"distance_metric": "matrix", "distance_matrix": [[MAX_NUMBER + 1] * 4] * 4},
         {"objective": {"weights": {"vehicles_used": 1e30}}},
-        {"penalties": [{"node": 1, "penalty": MAX_NUMBER + 1}]},
+        {"penalties": [{"location_id": 1, "penalty": MAX_NUMBER + 1}]},
         {"resources": {"usage": [0, 1, 1, 1], "capacities": [MAX_NUMBER + 1]}},
         {"resources": {"usage": [0, 1, 1, MAX_NUMBER + 1], "capacities": [5]}},
         {"time_matrix": [[MAX_NUMBER + 1] * 4] * 4},

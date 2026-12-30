@@ -92,8 +92,12 @@ describe("parseOptionalJSON", () => {
 
   it("parses valid JSON against the schema", () => {
     expect(
-      parseOptionalJSON("penalties", '[{"node": 2, "penalty": 50}]', schema),
-    ).toEqual([{ node: 2, penalty: 50 }]);
+      parseOptionalJSON(
+        "penalties",
+        '[{"location_id": 2, "penalty": 50}]',
+        schema,
+      ),
+    ).toEqual([{ location_id: 2, penalty: 50 }]);
   });
 
   it("tags errors with the editor key, not just the label", () => {
@@ -115,7 +119,11 @@ describe("parseOptionalJSON", () => {
 
   it("rejects values the schema does not allow", () => {
     expect(() =>
-      parseOptionalJSON("penalties", '[{"node": 2, "penalty": 0}]', schema),
+      parseOptionalJSON(
+        "penalties",
+        '[{"location_id": 2, "penalty": 0}]',
+        schema,
+      ),
     ).toThrow(/Invalid penalties JSON/);
   });
 });

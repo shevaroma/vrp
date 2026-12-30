@@ -20,6 +20,7 @@ describe("form values in the query string", () => {
     values.name = "Kyiv depots";
     values.distance_metric = "matrix";
     values.distance_scale = 1000;
+    values.depot_id = 100;
     values.speed = 2.5;
     values.constraints.capacity = false;
     values.constraints.max_route_time = 480;
@@ -36,7 +37,7 @@ describe("form values in the query string", () => {
   it("keeps defaults for invalid or unknown params", () => {
     const defaults = cloneFormDefaults();
     const params = new URLSearchParams(
-      "distance_scale=abc&depot_index=&constraints.capacity=maybe&distance_metric=bogus&solver_options.first_solution_strategy=BOGUS&unknown=1",
+      "distance_scale=abc&depot_id=&constraints.capacity=maybe&distance_metric=bogus&solver_options.first_solution_strategy=BOGUS&unknown=1",
     );
     expect(paramsToFormValues(params, defaults)).toEqual(defaults);
   });

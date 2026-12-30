@@ -7,7 +7,6 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    NonNegativeInt,
     PositiveFloat,
     PositiveInt,
     field_validator,
@@ -117,6 +116,7 @@ def _on_sphere(lon: float, lat: float) -> tuple[float, ...]:
 
 class Location(_Model):
     id: int
+    name: str | None = Field(default=None, description="Shown instead of the `id`.")
     x: Coordinate | None = None
     y: Coordinate | None = None
     demand: Quantity | None = 0
@@ -145,6 +145,9 @@ class Location(_Model):
             raise ValueError("time_window start must be <= end")
         return value
 
+    def label(self) -> str:
+        return f"location {self.id} ({self.name})" if self.name else f"location {self.id}"
+
 
 class Objective(_Model):
     weights: dict[ObjectiveName, Annotated[float, Field(ge=0, le=MAX_NUMBER)]] | None = Field(
@@ -160,13 +163,13 @@ class Objective(_Model):
 
 
 class PenaltyNode(_Model):
-    node: NonNegativeInt
+    location_id: int
     penalty: PositiveInt = Field(le=MAX_NUMBER)
 
 
 class PickupDeliveryPair(_Model):
-    pickup: NonNegativeInt
-    delivery: NonNegativeInt
+    pickup_id: int
+    delivery_id: int
 
 
 class ResourceConstraint(_Model):
@@ -215,8 +218,8 @@ class SolverOptions(_Model):
 class Vehicle(_Model):
     id: int
     capacity: Quantity | None = None
-    start_index: NonNegativeInt | None = None
-    end_index: NonNegativeInt | None = None
+    start_id: int | None = Field(default=None, description="Start location; null = the depot.")
+    end_id: int | None = Field(default=None, description="End location; null = the depot.")
     fixed_cost: float | None = Field(default=0.0, ge=0, le=MAX_NUMBER)
     max_route_distance: float | None = Field(default=None, ge=0, description="0 or null = no limit")
     max_route_time: Quantity | None = Field(default=None, description="0 or null = no limit")
@@ -233,7 +236,10 @@ class RoutingConfig(_Model):
     )
 
     locations: list[Location] = Field(min_length=1, max_length=MAX_LOCATIONS)
-    depot_index: NonNegativeInt = 0
+    depot_id: int | None = Field(
+        default=None,
+        description="Location where vehicles start and end by default; null = the first location.",
+    )
     vehicles: list[Vehicle] = Field(min_length=1, max_length=MAX_VEHICLES)
 
     distance_metric: DistanceMetric = DistanceMetric.EUCLIDEAN
@@ -262,7 +268,7 @@ class RoutingConfig(_Model):
 
     allow_partial_solution: bool = Field(
         default=False,
-        description="Allow dropping non-depot nodes (at a large penalty) when not all can be served.",
+        description="Allow skipping stops (at a large penalty) when not all can be served.",
     )
 
     @field_validator("description")
@@ -278,33 +284,28 @@ class RoutingConfig(_Model):
             raise ValueError("description cannot contain lone surrogate characters") from None
         return value
 
-    def depot_nodes(self) -> set[int]:
-        """Nodes used as a vehicle start or end; depot_index is the default for both."""
-        nodes: set[int] = set()
-        for vehicle in self.vehicles:
-            nodes.add(self.depot_index if vehicle.start_index is None else vehicle.start_index)
-            nodes.add(self.depot_index if vehicle.end_index is None else vehicle.end_index)
-        return nodes
+    def depot_ids(self) -> set[int]:
+        """Locations used as a vehicle start or end."""
+        depot = self.locations[0].id if self.depot_id is None else self.depot_id
+        ends = {end for vehicle in self.vehicles for end in (vehicle.start_id, vehicle.end_id)}
+        return {depot if end is None else end for end in ends}
 
     @model_validator(mode="after")
     def validate_consistency(self) -> Self:
         num_locations = len(self.locations)
-
-        def check_node(label: str, node: int) -> None:
-            if node >= num_locations:
-                raise ValueError(f"{label} {node} out of range (num locations {num_locations})")
-
-        check_node("depot_index", self.depot_index)
-        for vehicle in self.vehicles:
-            for label, node in (
-                ("start_index", vehicle.start_index),
-                ("end_index", vehicle.end_index),
-            ):
-                if node is not None:
-                    check_node(f"vehicle {vehicle.id} {label}", node)
-
-        if len({loc.id for loc in self.locations}) != num_locations:
+        by_id = {loc.id: loc for loc in self.locations}
+        if len(by_id) != num_locations:
             raise ValueError("location ids must be unique")
+
+        def check_location(field: str, location_id: int | None) -> None:
+            if location_id is not None and location_id not in by_id:
+                raise ValueError(f"{field} {location_id} is not the id of any location")
+
+        check_location("depot_id", self.depot_id)
+        for vehicle in self.vehicles:
+            check_location(f"vehicle {vehicle.id} start_id", vehicle.start_id)
+            check_location(f"vehicle {vehicle.id} end_id", vehicle.end_id)
+
         vehicle_ids = {v.id for v in self.vehicles}
         if len(vehicle_ids) != len(self.vehicles):
             raise ValueError("vehicle ids must be unique")
@@ -318,16 +319,16 @@ class RoutingConfig(_Model):
                 raise ValueError("distance_metric='matrix' requires distance_matrix data")
             check_square("distance_matrix", self.distance_matrix)
         else:
-            for idx, loc in enumerate(self.locations):
+            for loc in self.locations:
                 if loc.x is None or loc.y is None:
                     raise ValueError(
-                        f"location at index {idx} (id={loc.id}) missing x/y coordinates required for {self.distance_metric} distance metric"
+                        f"{loc.label()} is missing x/y coordinates required for {self.distance_metric} distance metric"
                     )
                 if self.distance_metric == DistanceMetric.HAVERSINE and not (
                     -180 <= loc.x <= 180 and -90 <= loc.y <= 90
                 ):
                     raise ValueError(
-                        f"location at index {idx} (id={loc.id}) needs x = longitude in [-180, 180] and y = latitude in [-90, 90] for the haversine metric"
+                        f"{loc.label()} needs x = longitude in [-180, 180] and y = latitude in [-90, 90] for the haversine metric"
                     )
             self._check_distance_precision()
 
@@ -336,58 +337,52 @@ class RoutingConfig(_Model):
             if self.speed is not None or any(v.speed is not None for v in self.vehicles):
                 raise ValueError("use either time_matrix or speed, not both")
 
-        depot_nodes = self.depot_nodes()
+        depot_ids = self.depot_ids()
 
-        for idx, loc in enumerate(self.locations):
+        for loc in self.locations:
             has_loading = (
                 loc.loading_slots is not None
                 or loc.loading_time is not None
                 or loc.unloading_time is not None
             )
-            if has_loading and idx not in depot_nodes:
+            if has_loading and loc.id not in depot_ids:
                 raise ValueError(
-                    f"location {idx} has loading_slots/loading_time/unloading_time but is not a vehicle start/end node"
+                    f"{loc.label()} has loading_slots/loading_time/unloading_time but no vehicle starts or ends there"
                 )
             unknown = set(loc.allowed_vehicle_ids or []) - vehicle_ids
             if unknown:
                 raise ValueError(
-                    f"location {idx} allowed_vehicle_ids reference unknown vehicle ids {sorted(unknown)}"
+                    f"{loc.label()} allowed_vehicle_ids reference unknown vehicle ids {sorted(unknown)}"
                 )
 
-        def check_visit(label: str, node: int, seen: set[int], repeated: str) -> None:
-            check_node(label, node)
-            if node in depot_nodes:
-                raise ValueError(f"{label} {node} is a vehicle start/end node")
-            if node in seen:
-                raise ValueError(repeated)
-            seen.add(node)
+        def check_visit(field: str, location_id: int, seen: set[int], repeated: str) -> None:
+            check_location(field, location_id)
+            label = by_id[location_id].label()
+            if location_id in depot_ids:
+                raise ValueError(f"{field}: a vehicle starts or ends at {label}")
+            if location_id in seen:
+                raise ValueError(f"{label} {repeated}")
+            seen.add(location_id)
 
         paired: set[int] = set()
         for pair in self.pickups_deliveries or []:
-            if pair.pickup == pair.delivery:
-                raise ValueError("pickup and delivery must be different nodes")
-            for label, node in (("pickup index", pair.pickup), ("delivery index", pair.delivery)):
-                check_visit(
-                    label,
-                    node,
-                    paired,
-                    f"node {node} appears in more than one pickup/delivery pair",
-                )
+            if pair.pickup_id == pair.delivery_id:
+                raise ValueError("pickup_id and delivery_id must be different locations")
+            repeated = "is in more than one pickup/delivery pair"
+            check_visit("pickup_id", pair.pickup_id, paired, repeated)
+            check_visit("delivery_id", pair.delivery_id, paired, repeated)
         if paired and self.constraints.capacity:
-            for idx, loc in enumerate(self.locations):
-                if loc.demand and idx not in paired and idx not in depot_nodes:
+            for loc in self.locations:
+                if loc.demand and loc.id not in paired and loc.id not in depot_ids:
                     raise ValueError(
-                        f"location {idx} has demand but is not in a pickup/delivery pair; "
+                        f"{loc.label()} has demand but is not in a pickup/delivery pair; "
                         "capacity counts pair loads only when pickups_deliveries is set"
                     )
 
         penalized: set[int] = set()
         for entry in self.penalties or []:
             check_visit(
-                "penalty node",
-                entry.node,
-                penalized,
-                f"penalty node {entry.node} listed more than once",
+                "penalty location_id", entry.location_id, penalized, "has more than one penalty"
             )
 
         if self.resources:
@@ -484,7 +479,8 @@ class RoutingConfig(_Model):
                     distance = measure(coords[i], coords[j])
                     if distance > 0 and round(distance * self.distance_scale) == 0:
                         raise ValueError(
-                            f"locations {i} and {j} are {distance:.4g} apart, which rounds "
+                            f"{self.locations[i].label()} and {self.locations[j].label()} "
+                            f"are {distance:.4g} apart, which rounds "
                             f"to 0 with distance_scale={self.distance_scale:g}; increase "
                             "distance_scale (e.g. 1000) so distances keep their precision"
                         )
@@ -497,11 +493,12 @@ class RoutingConfig(_Model):
 class Route(BaseModel):
     vehicle_id: int = Field(description="The vehicle's `id`.")
     vehicle_index: int = Field(description="The vehicle's position in `vehicles`.")
-    used: bool = Field(description="False when the vehicle stays at its start node.")
-    nodes: list[int] = Field(description="Location indices visited, start and end node included.")
+    used: bool = Field(description="False when the vehicle stays at its start.")
+    location_ids: list[int] = Field(description="Locations visited, start and end included.")
     distance: int = Field(description="Route distance in solver units (after `distance_scale`).")
     arrival_times: list[int] | None = Field(
-        default=None, description="Arrival time at each node; present when a Time dimension exists."
+        default=None,
+        description="When the vehicle starts at each location, after any wait; present when times are modeled.",
     )
 
 
@@ -510,7 +507,7 @@ class SolveSuccess(BaseModel):
     objective: int
     total_distance: int
     routes: list[Route] = Field(description="One route per vehicle, in `vehicles` order.")
-    dropped_nodes: list[int] = Field(description="Location indices left unvisited.")
+    dropped_location_ids: list[int] = Field(description="Locations left unvisited.")
 
 
 class SolveNoSolution(BaseModel):

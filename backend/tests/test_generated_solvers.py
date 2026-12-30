@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 
 def served(result: dict[str, Any]) -> list[int]:
-    return sorted(n for r in result["routes"] for n in r["nodes"][1:-1])
+    return sorted(n for r in result["routes"] for n in r["location_ids"][1:-1])
 
 
 # --- capacity -------------------------------------------------------------
@@ -50,7 +50,7 @@ def test_capacity_too_small_has_no_solution(line5: list[dict[str, Any]]) -> None
     assert solve(cfg)["status"] == "no_solution"
 
 
-@pytest.mark.parametrize("pairs", [None, [{"pickup": 1, "delivery": 2}]])
+@pytest.mark.parametrize("pairs", [None, [{"pickup_id": 1, "delivery_id": 2}]])
 def test_depot_demand_does_not_use_capacity(pairs: list[dict[str, int]] | None) -> None:
     locations = line_locations([0, 10, 20], demand=5)
     locations[0]["demand"] = 5
@@ -93,8 +93,8 @@ def test_vehicle_starts_and_ends_at_its_own_depot(line5: list[dict[str, Any]]) -
     cfg = {
         "locations": line5,
         "vehicles": [
-            {"id": 1, "start_index": 0, "end_index": 0},
-            {"id": 2, "start_index": 4, "end_index": 4},
+            {"id": 1, "start_id": 0, "end_id": 0},
+            {"id": 2, "start_id": 4, "end_id": 4},
         ],
     }
     result = solve(cfg)
@@ -179,7 +179,7 @@ def test_vehicle_can_wait_for_a_time_window() -> None:
 
     assert result["status"] == "success"
     route = result["routes"][0]
-    arrival = dict(zip(route["nodes"][1:-1], route["arrival_times"][1:-1], strict=True))
+    arrival = dict(zip(route["location_ids"][1:-1], route["arrival_times"][1:-1], strict=True))
     assert arrival[1] <= 15
     assert 100 <= arrival[2] <= 110
 
@@ -190,7 +190,7 @@ def test_service_time_delays_the_next_stop() -> None:
     cfg = {"locations": locations, "vehicles": [{"id": 1}], "constraints": {"time_windows": True}}
     result = solve(cfg)
 
-    assert result["routes"][0]["nodes"] == [0, 1, 2, 0]
+    assert result["routes"][0]["location_ids"] == [0, 1, 2, 0]
     assert result["routes"][0]["arrival_times"] == [0, 10, 25, 45]
 
 
@@ -396,7 +396,7 @@ def test_largest_allowed_limits_still_solve(line5: list[dict[str, Any]]) -> None
         "vehicles": [{"id": 1, "capacity": MAX_NUMBER, "max_route_time": MAX_NUMBER}],
         "constraints": {"capacity": True, "time_windows": True, "max_route_distance": 1e300},
         "resources": {"usage": [0, 1, 1, 1, 1], "capacities": [MAX_NUMBER]},
-        "penalties": [{"node": 1, "penalty": MAX_NUMBER}],
+        "penalties": [{"location_id": 1, "penalty": MAX_NUMBER}],
     }
     result = solve(cfg)
 
@@ -420,7 +420,7 @@ def test_allow_partial_solution_drops_only_what_does_not_fit(
     result = solve(cfg)
 
     assert result["status"] == "success"
-    assert len(result["dropped_nodes"]) == 2
+    assert len(result["dropped_location_ids"]) == 2
     assert len(served(result)) == 2
 
 
@@ -438,7 +438,7 @@ def test_partial_solution_serves_every_node_when_feasible_despite_costly_objecti
     result = solve(cfg)
 
     assert result["status"] == "success"
-    assert result["dropped_nodes"] == []
+    assert result["dropped_location_ids"] == []
 
 
 def test_partial_solution_drops_only_infeasible_nodes() -> None:
@@ -453,7 +453,7 @@ def test_partial_solution_drops_only_infeasible_nodes() -> None:
     }
     result = solve(cfg)
 
-    assert result["dropped_nodes"] == [2]
+    assert result["dropped_location_ids"] == [2]
     assert route_of(result, 0) == [0, 1, 0]
 
 
@@ -461,11 +461,11 @@ def test_penalty_node_is_dropped_when_cheaper() -> None:
     cfg = {
         "locations": line_locations([0, 10, 1000]),
         "vehicles": [{"id": 1}],
-        "penalties": [{"node": 2, "penalty": 5}],
+        "penalties": [{"location_id": 2, "penalty": 5}],
     }
     result = solve(cfg)
 
-    assert result["dropped_nodes"] == [2]
+    assert result["dropped_location_ids"] == [2]
     assert route_of(result, 0) == [0, 1, 0]
 
 
@@ -476,7 +476,7 @@ def test_pickup_is_visited_before_delivery(line5: list[dict[str, Any]]) -> None:
     cfg = {
         "locations": line5,
         "vehicles": [{"id": 1}],
-        "pickups_deliveries": [{"pickup": 4, "delivery": 1}],
+        "pickups_deliveries": [{"pickup_id": 4, "delivery_id": 1}],
     }
     result = solve(cfg)
 
@@ -492,13 +492,13 @@ def test_pickup_and_delivery_respect_time_windows(line5: list[dict[str, Any]]) -
         "locations": line5,
         "vehicles": [{"id": 1}],
         "constraints": {"time_windows": True},
-        "pickups_deliveries": [{"pickup": 4, "delivery": 1}],
+        "pickups_deliveries": [{"pickup_id": 4, "delivery_id": 1}],
     }
     result = solve(cfg)
 
     assert result["status"] == "success"
     route = result["routes"][0]
-    arrival = dict(zip(route["nodes"][1:-1], route["arrival_times"][1:-1], strict=True))
+    arrival = dict(zip(route["location_ids"][1:-1], route["arrival_times"][1:-1], strict=True))
     assert arrival[4] < arrival[1]
     assert arrival[1] >= 100
 
@@ -508,7 +508,10 @@ def test_pdp_capacity_tracks_onboard_load(line5: list[dict[str, Any]]) -> None:
         "locations": line5,
         "vehicles": [{"id": 1, "capacity": 5}],
         "constraints": {"capacity": True},
-        "pickups_deliveries": [{"pickup": 1, "delivery": 3}, {"pickup": 2, "delivery": 4}],
+        "pickups_deliveries": [
+            {"pickup_id": 1, "delivery_id": 3},
+            {"pickup_id": 2, "delivery_id": 4},
+        ],
     }
     assert solve(cfg)["status"] == "success"  # the checker tracks the onboard load
 
@@ -518,13 +521,16 @@ def test_unpaired_demand_in_raw_config_is_an_error(line5: list[dict[str, Any]]) 
         "locations": line5,
         "vehicles": [{"id": 1, "capacity": 5}],
         "constraints": {"capacity": True},
-        "pickups_deliveries": [{"pickup": 1, "delivery": 3}, {"pickup": 2, "delivery": 4}],
+        "pickups_deliveries": [
+            {"pickup_id": 1, "delivery_id": 3},
+            {"pickup_id": 2, "delivery_id": 4},
+        ],
     }
     raw = {**cfg, "pickups_deliveries": cfg["pickups_deliveries"][:1]}
     result = solve(cfg, raw_cfg=raw)
 
     assert result["status"] == "error"
-    assert "Location 2 has demand" in result["message"]
+    assert "location 2 has demand" in result["message"]
 
 
 # --- skills ---------------------------------------------------------------
@@ -536,12 +542,12 @@ def test_stop_no_vehicle_may_serve_is_an_error() -> None:
     result = solve({"locations": locations, "vehicles": [{"id": 1, "skills": ["cold"]}]})
 
     assert result["status"] == "error"
-    assert result["message"] == "No vehicles meet skill/allow-list constraints for node 1"
+    assert result["message"] == "No vehicles meet skill/allow-list constraints for location 1"
 
 
 @pytest.mark.parametrize(
     "optional",
-    [{"allow_partial_solution": True}, {"penalties": [{"node": 1, "penalty": 5}]}],
+    [{"allow_partial_solution": True}, {"penalties": [{"location_id": 1, "penalty": 5}]}],
 )
 def test_optional_stop_no_vehicle_may_serve_is_dropped(optional: dict[str, Any]) -> None:
     locations = line_locations([0, 10, 20])
@@ -549,17 +555,17 @@ def test_optional_stop_no_vehicle_may_serve_is_dropped(optional: dict[str, Any])
     result = solve({"locations": locations, "vehicles": [{"id": 1}], **optional})
 
     assert result["status"] == "success"
-    assert result["dropped_nodes"] == [1]
+    assert result["dropped_location_ids"] == [1]
     assert served(result) == [2]
 
 
 def test_penalty_on_another_stop_keeps_the_error() -> None:
     locations = line_locations([0, 10, 20])
     locations[1]["skills"] = ["crane"]
-    penalties = [{"node": 2, "penalty": 5}]
+    penalties = [{"location_id": 2, "penalty": 5}]
     result = solve({"locations": locations, "vehicles": [{"id": 1}], "penalties": penalties})
 
-    assert result["message"] == "No vehicles meet skill/allow-list constraints for node 1"
+    assert result["message"] == "No vehicles meet skill/allow-list constraints for location 1"
 
 
 def test_pair_is_dropped_when_no_vehicle_may_serve_one_half() -> None:
@@ -568,12 +574,12 @@ def test_pair_is_dropped_when_no_vehicle_may_serve_one_half() -> None:
     cfg = {
         "locations": locations,
         "vehicles": [{"id": 1}],
-        "pickups_deliveries": [{"pickup": 2, "delivery": 3}],
+        "pickups_deliveries": [{"pickup_id": 2, "delivery_id": 3}],
         "allow_partial_solution": True,
     }
     result = solve(cfg)
 
-    assert result["dropped_nodes"] == [2, 3]
+    assert result["dropped_location_ids"] == [2, 3]
     assert served(result) == [1]
 
 
@@ -589,13 +595,13 @@ def test_penalty_on_either_half_covers_the_pair(
     cfg = {
         "locations": locations,
         "vehicles": [{"id": 1}],
-        "pickups_deliveries": [{"pickup": 2, "delivery": 3}],
-        "penalties": [{"node": node, "penalty": 5} for node in penalized],
+        "pickups_deliveries": [{"pickup_id": 2, "delivery_id": 3}],
+        "penalties": [{"location_id": node, "penalty": 5} for node in penalized],
         "allow_partial_solution": partial,
     }
     result = solve(cfg)
 
-    assert result["dropped_nodes"] == [2, 3]
+    assert result["dropped_location_ids"] == [2, 3]
     assert result["objective"] == 20 + 5 * len(penalized)
 
 
@@ -603,10 +609,10 @@ def test_pair_is_served_when_its_penalty_costs_more() -> None:
     cfg = {
         "locations": line_locations([0, 10, 20, 30]),
         "vehicles": [{"id": 1}],
-        "pickups_deliveries": [{"pickup": 2, "delivery": 3}],
-        "penalties": [{"node": 3, "penalty": 1000}],
+        "pickups_deliveries": [{"pickup_id": 2, "delivery_id": 3}],
+        "penalties": [{"location_id": 3, "penalty": 1000}],
     }
-    assert solve(cfg)["dropped_nodes"] == []
+    assert solve(cfg)["dropped_location_ids"] == []
 
 
 def test_every_stop_is_dropped_when_none_can_be_served() -> None:
@@ -618,7 +624,7 @@ def test_every_stop_is_dropped_when_none_can_be_served() -> None:
     result = solve(cfg)
 
     assert result["status"] == "success"
-    assert result["dropped_nodes"] == [1, 2]
+    assert result["dropped_location_ids"] == [1, 2]
     assert not result["routes"][0]["used"]
 
 
@@ -638,13 +644,43 @@ def test_skills_and_allowed_vehicle_ids_use_real_ids() -> None:
     assert 3 in route_of(result, 0)
 
 
+# --- location ids ---------------------------------------------------------
+
+
+def test_locations_are_referenced_by_id() -> None:
+    locations = line_locations([0, 10, 20, 30, 40])
+    for location, location_id in zip(locations, [3, 0, 100, 1, 2], strict=True):
+        location["id"] = location_id
+    cfg = {
+        "locations": locations,
+        "depot_id": 2,  # x = 40
+        "vehicles": [{"id": 1, "end_id": 3}],  # x = 0
+        "pickups_deliveries": [{"pickup_id": 0, "delivery_id": 1}],  # x = 10, then x = 30
+        "penalties": [{"location_id": 100, "penalty": 1000}],
+    }
+    result = solve(cfg)
+
+    assert result["dropped_location_ids"] == []
+    route = result["routes"][0]["location_ids"]
+    assert (route[0], route[-1]) == (2, 3)
+    assert route.index(0) < route.index(1)
+
+
+def test_errors_name_the_location() -> None:
+    locations = line_locations([0, 10])
+    locations[1].update(id=7, name="Anna", skills=["crane"])
+    result = solve({"locations": locations, "vehicles": [{"id": 1}]})
+
+    assert result["message"].endswith("for location 7 (Anna)")
+
+
 # --- hand-edited configs ---------------------------------------------------
 
 HAND_EDITED_BASE: dict[str, Any] = {
     "locations": line_locations([0, 10, 20, 30], demand=1),
     "vehicles": [{"id": 1, "capacity": 10}],
     "constraints": {"capacity": True},
-    "penalties": [{"node": 3, "penalty": 100}],
+    "penalties": [{"location_id": 3, "penalty": 100}],
     "resources": {"usage": [0, 1, 1, 1], "capacities": [10]},
 }
 HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
@@ -666,12 +702,20 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
     ("list demand", lambda c: c["locations"][1].update(demand=[1]), "Expected an integer, got [1]"),
     ("no locations", lambda c: c.update(locations=[]), "at least one location"),
     ("no vehicles", lambda c: c.update(vehicles=[]), "at least one vehicle"),
-    ("text depot", lambda c: c.update(depot_index="0"), "depot_index must be an integer"),
-    ("depot out of range", lambda c: c.update(depot_index=9), "depot_index out of range"),
+    ("location without id", lambda c: c["locations"][1].pop("id"), "Every location needs an id"),
+    ("repeated id", lambda c: c["locations"][1].update(id=0), "Location ids must be unique"),
+    ("unknown depot", lambda c: c.update(depot_id=9), "depot_id 9 is not the id"),
+    ("unknown start", lambda c: c["vehicles"][0].update(start_id=9), "start_id 9 is not the id"),
+    ("old depot field", lambda c: c.update(depot_index=0), "use depot_id with a location id"),
     (
-        "start out of range",
-        lambda c: c["vehicles"][0].update(start_index=9),
-        "start_index 9 out of range",
+        "old start field",
+        lambda c: c["vehicles"][0].update(start_index=0),
+        "use start_id with a location id",
+    ),
+    (
+        "old penalty field",
+        lambda c: c.update(penalties=[{"node": 3, "penalty": 5}]),
+        "penalty location_id None is not the id",
     ),
     ("missing matrix", lambda c: c.update(distance_metric="matrix"), "distance_matrix is required"),
     (
@@ -688,12 +732,12 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
     (
         "zero penalty",
         lambda c: c["penalties"][0].update(penalty=0),
-        "Penalty for node 3 must be positive",
+        "Penalty for location 3 must be positive",
     ),
     (
         "penalty on the depot",
-        lambda c: c["penalties"][0].update(node=0),
-        "penalty node 0 is a vehicle start/end node",
+        lambda c: c["penalties"][0].update(location_id=0),
+        "a vehicle starts or ends at location 0",
     ),
     ("short resource usage", lambda c: c["resources"].update(usage=[0]), "Resource usage length 1"),
     (

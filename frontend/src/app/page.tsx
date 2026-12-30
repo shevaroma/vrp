@@ -151,6 +151,7 @@ export default function BuilderPage() {
           />
           <ScenarioBasicsCard
             form={form}
+            locations={preview.locations}
             timeMatrixProvided={editors.timeMatrix.trim() !== ""}
           />
           <ConstraintsCard form={form} availability={preview.availability} />
@@ -241,7 +242,7 @@ export default function BuilderPage() {
             stops={{
               locations: preview.locations,
               metric: preview.values.distance_metric,
-              depot: preview.values.depot_index,
+              depotId: preview.values.depot_id,
             }}
             stale={solve.status === "done" && solve.json !== preview.json}
           />

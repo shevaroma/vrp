@@ -1,12 +1,14 @@
+import { labelsById, locationLabel, locationTitle } from "@/lib/locations";
 import { fitToView, type PlotView, type Point } from "@/lib/route-plot";
 
-import type { SolveRoute, SolveSuccess } from "@/api/schemas";
+import type { Location, SolveRoute, SolveSuccess } from "@/api/schemas";
 import type { ReactNode } from "react";
 
 const DEPOT_COLOR = "var(--foreground)";
 const DROPPED_COLOR = "#dc2626";
 const UNSERVED_COLOR = "var(--muted-foreground)";
 const MAX_LABELED_POINTS = 60;
+const MAX_LABEL_LENGTH = 16;
 
 const plural = (count: number, noun: string) =>
   `${count.toString()} ${noun}${count === 1 ? "" : "s"}`;
@@ -49,23 +51,34 @@ function DepotMark({ at: [x, y], label }: { at: Point; label: string }) {
   );
 }
 
-/** Location indices, outlined so they stay readable over routes. */
+const shorten = (label: string) =>
+  label.length > MAX_LABEL_LENGTH
+    ? `${label.slice(0, MAX_LABEL_LENGTH - 1).trimEnd()}…`
+    : label;
+
+/** Location names or ids, outlined so they stay readable over routes. */
 function PointLabels({
-  points,
+  view: { points, width },
+  locations,
   only,
 }: {
-  points: Point[];
+  view: PlotView;
+  locations: Location[];
+  /** Location ids to label; all by default. */
   only?: ReadonlySet<number>;
 }) {
   if (points.length > MAX_LABELED_POINTS) {
     return null;
   }
-  return points.map(([x, y], node) =>
-    only && !only.has(node) ? null : (
+  return locations.map((location, node) => {
+    const [x, y] = points[node] ?? [0, 0];
+    const isNearRightEdge = x > width * 0.75;
+    return only && !only.has(location.id) ? null : (
       <text
         key={node}
-        x={x + 8}
+        x={isNearRightEdge ? x - 8 : x + 8}
         y={y - 6}
+        textAnchor={isNearRightEdge ? "end" : "start"}
         fontSize={11}
         fill="var(--foreground)"
         stroke="var(--card)"
@@ -74,22 +87,25 @@ function PointLabels({
         className="font-mono"
         aria-hidden="true"
       >
-        {node}
+        {shorten(locationLabel(location))}
       </text>
-    ),
-  );
+    );
+  });
 }
 
 /** Locations before a solve; one path for all of them, as it redraws while typing. */
 export function StopsPlot({
+  locations,
   coordinates,
-  depot,
+  depotId,
 }: {
+  locations: Location[];
   coordinates: Point[];
-  depot: number;
+  /** Null for the first location. */
+  depotId: number | null;
 }) {
   const view = fitToView(coordinates);
-  const depotPoint = view.points.find((_, node) => node === depot);
+  const depot = locations.find(({ id }) => depotId === null || id === depotId);
   return (
     <PlotFrame
       view={view}
@@ -101,15 +117,19 @@ export function StopsPlot({
         strokeWidth={view.points.length > 200 ? 5 : 8}
         strokeLinecap="round"
       />
-      {depotPoint ? (
-        <DepotMark at={depotPoint} label={`Location ${depot.toString()}`} />
+      {depot ? (
+        <DepotMark
+          at={view.points[locations.indexOf(depot)] ?? [0, 0]}
+          label={locationTitle(depot)}
+        />
       ) : null}
-      <PointLabels points={view.points} />
+      <PointLabels view={view} locations={locations} />
     </PlotFrame>
   );
 }
 
 interface RoutesPlotProps {
+  locations: Location[];
   /** Plane coordinates per location, from `projectLocations`. */
   coordinates: Point[];
   result: SolveSuccess;
@@ -120,29 +140,35 @@ interface RoutesPlotProps {
 
 /** Locations as points and one polyline per used vehicle; depots are squares, dropped nodes crosses. */
 export function RoutesPlot({
+  locations,
   coordinates,
   result,
   colors,
   highlighted,
 }: RoutesPlotProps) {
   const view = fitToView(coordinates);
-  const at = (node: number): Point => view.points[node] ?? [0, 0];
+  const label = labelsById(locations);
+  const nodeOf = new Map(locations.map(({ id }, node) => [id, node]));
+  const at = (id: number): Point => view.points[nodeOf.get(id) ?? -1] ?? [0, 0];
 
   const depots = new Set(
-    result.routes.flatMap((route) => [route.nodes[0], route.nodes.at(-1)]),
+    result.routes.flatMap((route) => [
+      route.location_ids[0],
+      route.location_ids.at(-1),
+    ]),
   );
-  const dropped = new Set(result.dropped_nodes);
+  const dropped = new Set(result.dropped_location_ids);
   const visitedBy = new Map<number, string>();
   for (const route of result.routes) {
     const color = colors.get(route.vehicle_index);
     if (color) {
-      route.nodes.slice(1, -1).forEach((node) => visitedBy.set(node, color));
+      route.location_ids.slice(1, -1).forEach((id) => visitedBy.set(id, color));
     }
   }
   const usedRoutes = result.routes.filter((route) => route.used);
   const radius = view.points.length > 200 ? 2.5 : 4;
   const pathOf = (route: SolveRoute) =>
-    route.nodes.map((node) => at(node).join(",")).join(" ");
+    route.location_ids.map((id) => at(id).join(",")).join(" ");
   const front = usedRoutes.find((route) => route.vehicle_index === highlighted);
 
   return (
@@ -163,15 +189,16 @@ export function RoutesPlot({
               strokeLinecap="round"
               opacity={0.85}
             >
-              <title>{`Vehicle ${route.vehicle_id.toString()}: ${route.nodes.join(" → ")}`}</title>
+              <title>{`Vehicle ${route.vehicle_id.toString()}: ${route.location_ids.map(label).join(" → ")}`}</title>
             </polyline>
           ))}
-          {view.points.map(([x, y], node) => {
-            const label = `Location ${node.toString()}`;
-            if (depots.has(node)) {
-              return <DepotMark key={node} at={[x, y]} label={label} />;
+          {locations.map((location, node) => {
+            const [x, y] = view.points[node] ?? [0, 0];
+            const title = locationTitle(location);
+            if (depots.has(location.id)) {
+              return <DepotMark key={node} at={[x, y]} label={title} />;
             }
-            if (dropped.has(node)) {
+            if (dropped.has(location.id)) {
               return (
                 <path
                   key={node}
@@ -180,7 +207,7 @@ export function RoutesPlot({
                   strokeWidth={2.5}
                   strokeLinecap="round"
                 >
-                  <title>{`${label} (dropped)`}</title>
+                  <title>{`${title} (dropped)`}</title>
                 </path>
               );
             }
@@ -190,15 +217,15 @@ export function RoutesPlot({
                 cx={x}
                 cy={y}
                 r={radius}
-                fill={visitedBy.get(node) ?? UNSERVED_COLOR}
+                fill={visitedBy.get(location.id) ?? UNSERVED_COLOR}
                 stroke="var(--card)"
                 strokeWidth={1.5}
               >
-                <title>{label}</title>
+                <title>{title}</title>
               </circle>
             );
           })}
-          <PointLabels points={view.points} />
+          <PointLabels view={view} locations={locations} />
         </g>
         {front ? (
           <g pointerEvents="none">
@@ -210,14 +237,10 @@ export function RoutesPlot({
               strokeLinejoin="round"
               strokeLinecap="round"
             />
-            {front.nodes.map((node, stop) => {
-              const [x, y] = at(node);
-              return depots.has(node) ? (
-                <DepotMark
-                  key={stop}
-                  at={[x, y]}
-                  label={`Location ${node.toString()}`}
-                />
+            {front.location_ids.map((id, stop) => {
+              const [x, y] = at(id);
+              return depots.has(id) ? (
+                <DepotMark key={stop} at={[x, y]} label={label(id)} />
               ) : (
                 <circle
                   key={stop}
@@ -230,7 +253,11 @@ export function RoutesPlot({
                 />
               );
             })}
-            <PointLabels points={view.points} only={new Set(front.nodes)} />
+            <PointLabels
+              view={view}
+              locations={locations}
+              only={new Set(front.location_ids)}
+            />
           </g>
         ) : null}
       </PlotFrame>

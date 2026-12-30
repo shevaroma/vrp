@@ -44,27 +44,37 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     num_locations = len(locations)
     num_vehicles = len(vehicles)
 
-    depot_index = data.get("depot_index", 0)
-    if not isinstance(depot_index, int):
-        raise ValueError("depot_index must be an integer.")
-    if depot_index < 0 or depot_index >= num_locations:
-        raise ValueError("depot_index out of range for provided locations.")
+    for old, new in (
+        ("depot_index", "depot_id"),
+        ("start_index", "start_id"),
+        ("end_index", "end_id"),
+    ):
+        if any(old in item for item in (data, *vehicles)):
+            raise ValueError(f"{old} is no longer supported; use {new} with a location id.")
 
-    def _node(value: Any, label: str) -> int:
-        node = _coerce_int(value)
-        if node < 0 or node >= num_locations:
-            raise ValueError(f"{label} {node} out of range for {num_locations} locations.")
+    if any(loc.get("id") is None for loc in locations):
+        raise ValueError("Every location needs an id.")
+    # The solver works with nodes: positions in `locations`.
+    nodes_by_id = {_coerce_int(loc["id"]): node for node, loc in enumerate(locations)}
+    if len(nodes_by_id) != num_locations:
+        raise ValueError("Location ids must be unique.")
+
+    def _node(value: Any, field: str) -> int:
+        node = None if value is None else nodes_by_id.get(_coerce_int(value))
+        if node is None:
+            raise ValueError(f"{field} {value} is not the id of any location.")
         return node
 
-    # Each vehicle starts/ends at its own node; depot_index is only the default.
+    def _label(node: int) -> str:
+        loc = locations[node]
+        return f"location {loc['id']} ({loc['name']})" if loc.get("name") else f"location {loc['id']}"
+
+    # Each vehicle starts/ends at its own node; the depot is only the default.
+    depot = 0 if data.get("depot_id") is None else _node(data["depot_id"], "depot_id")
     starts = [
-        depot_index if v.get("start_index") is None else _node(v["start_index"], "start_index")
-        for v in vehicles
+        depot if v.get("start_id") is None else _node(v["start_id"], "start_id") for v in vehicles
     ]
-    ends = [
-        depot_index if v.get("end_index") is None else _node(v["end_index"], "end_index")
-        for v in vehicles
-    ]
+    ends = [depot if v.get("end_id") is None else _node(v["end_id"], "end_id") for v in vehicles]
     depot_nodes = set(starts) | set(ends)
 
     def _square_matrix(name: str) -> list[list[int]]:
@@ -223,9 +233,9 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         indices += [routing.End(v) for v in range(num_vehicles) if ends[v] == node]
         return indices
 
-    def visit_index(node: int, label: str) -> int:
+    def visit_index(node: int, field: str) -> int:
         if node in depot_nodes:
-            raise ValueError(f"{label} {node} is a vehicle start/end node and cannot be used here.")
+            raise ValueError(f"{field}: a vehicle starts or ends at {_label(node)}.")
         return manager.NodeToIndex(node)
 
 __BLOCKS__
@@ -294,15 +304,15 @@ __BLOCKS__
             "vehicle_id": vehicles[vehicle_id].get("id", vehicle_id),
             "vehicle_index": vehicle_id,
             "used": used,
-            "nodes": nodes,
+            "location_ids": [locations[node]["id"] for node in nodes],
             "distance": route_distance,
         }
         if arrival_times:
             route["arrival_times"] = arrival_times
         routes.append(route)
 
-    dropped_nodes = [
-        manager.IndexToNode(index)
+    dropped_location_ids = [
+        locations[manager.IndexToNode(index)]["id"]
         for index in range(routing.Size())
         if not routing.IsStart(index) and solution.Value(routing.NextVar(index)) == index
     ]
@@ -312,7 +322,7 @@ __BLOCKS__
         "objective": solution.ObjectiveValue(),
         "total_distance": total_distance,
         "routes": routes,
-        "dropped_nodes": dropped_nodes,
+        "dropped_location_ids": dropped_location_ids,
     }
 
 

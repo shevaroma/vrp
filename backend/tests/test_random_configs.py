@@ -50,7 +50,10 @@ def random_config(seed: int) -> dict[str, Any]:
     if rnd.random() < 0.15:  # two stops at the same place
         a, b = rnd.sample(range(1, n), 2)
         points[b] = points[a]
-    locations: list[dict[str, Any]] = [{"id": i, "x": x, "y": y} for i, (x, y) in enumerate(points)]
+    ids = random.Random(-1 - seed).sample(range(2 * n), n)  # some equal another's position
+    locations: list[dict[str, Any]] = [
+        {"id": location_id, "x": x, "y": y} for location_id, (x, y) in zip(ids, points, strict=True)
+    ]
     vehicles: list[dict[str, Any]] = [{"id": 10 + v} for v in range(m)]
     cfg: dict[str, Any] = {"locations": locations, "vehicles": vehicles, "distance_metric": metric}
     if metric == "matrix":
@@ -69,10 +72,13 @@ def random_config(seed: int) -> dict[str, Any]:
     if rnd.random() < 0.25:
         for vehicle in vehicles:
             if rnd.random() < 0.6:
-                vehicle["start_index"] = rnd.randrange(n)
+                vehicle["start_id"] = ids[rnd.randrange(n)]
             if rnd.random() < 0.6:
-                vehicle["end_index"] = rnd.randrange(n)
-    depots = {vehicle.get(key, 0) for vehicle in vehicles for key in ("start_index", "end_index")}
+                vehicle["end_id"] = ids[rnd.randrange(n)]
+    if seed % 4 == 0:
+        cfg["depot_id"] = ids[seed % n]
+    depot = cfg.get("depot_id", ids[0])
+    depots = {ids.index(v.get(key, depot)) for v in vehicles for key in ("start_id", "end_id")}
     stops = [node for node in range(n) if node not in depots]
 
     # Time windows and route limits are scaled to the instance's longest trip.
@@ -90,8 +96,8 @@ def random_config(seed: int) -> dict[str, Any]:
         constraints["capacity"] = True
         for node in stops:
             locations[node]["demand"] = rnd.randint(0, 4)
-        for depot in depots:
-            locations[depot]["demand"] = 5  # must not count
+        for node in depots:
+            locations[node]["demand"] = 5  # must not count
         for vehicle in vehicles:
             if rnd.random() < 0.85:
                 vehicle["capacity"] = rnd.randint(4, 14)
@@ -102,8 +108,8 @@ def random_config(seed: int) -> dict[str, Any]:
                 opens = rnd.randint(0, 3 * trip)
                 locations[node]["time_window"] = [opens, opens + rnd.randint(trip, 5 * trip)]
         if rnd.random() < 0.3:
-            for depot in depots:
-                locations[depot]["time_window"] = [0, rnd.randint(6 * trip, 20 * trip)]
+            for node in depots:
+                locations[node]["time_window"] = [0, rnd.randint(6 * trip, 20 * trip)]
     if rnd.random() < 0.2:
         constraints["max_route_distance"] = round(rnd.uniform(1.5, 4) * longest_arc, 2)
     if rnd.random() < 0.1:
@@ -115,8 +121,8 @@ def random_config(seed: int) -> dict[str, Any]:
     cfg["constraints"] = constraints
 
     if rnd.random() < 0.25:
-        for depot in depots:
-            locations[depot].update(
+        for node in depots:
+            locations[node].update(
                 loading_slots=rnd.randint(1, 2),
                 loading_time=rnd.randint(0, trip // 4),
                 unloading_time=rnd.randint(0, trip // 4),
@@ -137,7 +143,8 @@ def random_config(seed: int) -> dict[str, Any]:
         order = rnd.sample(stops, len(stops))
         pairs = min(len(stops) // 2, rnd.randint(1, 3))
         cfg["pickups_deliveries"] = [
-            {"pickup": order[2 * k], "delivery": order[2 * k + 1]} for k in range(pairs)
+            {"pickup_id": ids[order[2 * k]], "delivery_id": ids[order[2 * k + 1]]}
+            for k in range(pairs)
         ]
         if constraints.get("capacity"):  # with pairs, capacity counts pair loads only
             paired = set(order[: 2 * pairs])
@@ -147,7 +154,9 @@ def random_config(seed: int) -> dict[str, Any]:
     if rnd.random() < 0.25 and stops:
         top = 3 * max(1, *map(max, dist))
         dropped = rnd.sample(stops, rnd.randint(1, min(2, len(stops))))
-        cfg["penalties"] = [{"node": node, "penalty": rnd.randint(1, top)} for node in dropped]
+        cfg["penalties"] = [
+            {"location_id": ids[node], "penalty": rnd.randint(1, top)} for node in dropped
+        ]
     if rnd.random() < 0.2:
         cfg["allow_partial_solution"] = True
     if rnd.random() < 0.25:
@@ -194,18 +203,13 @@ def _random_matrix(rnd: random.Random, n: int, zero_share: float = 0.0) -> list[
 
 def features(raw: dict[str, Any]) -> set[str]:
     cfg = RoutingConfig.model_validate(raw)
-    nodes = {
-        cfg.depot_index if node is None else node
-        for v in cfg.vehicles
-        for node in (v.start_index, v.end_index)
-    }
     weights = cfg.objective.weights or {}
     checks = {
         "capacity": cfg.constraints.capacity,
         "time_windows": cfg.constraints.time_windows
         and any(loc.time_window for loc in cfg.locations),
         "pickup_delivery": cfg.pickups_deliveries,
-        "multi_depot": len(nodes) > 1,
+        "multi_depot": len(cfg.depot_ids()) > 1,
         "loading_slots": any(loc.loading_slots for loc in cfg.locations),
         "skills": any(loc.skills or loc.allowed_vehicle_ids for loc in cfg.locations),
         "optional_stops": cfg.penalties or cfg.allow_partial_solution,

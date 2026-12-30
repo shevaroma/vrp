@@ -20,7 +20,7 @@ const SHARED_FIELDS: {
 }[] = [
   { path: "name", kind: "text" },
   { path: "description", kind: "text" },
-  { path: "depot_index", kind: "number" },
+  { path: "depot_id", kind: "number" },
   { path: "distance_metric", kind: "text", options: zDistanceMetric.options },
   { path: "distance_scale", kind: "number" },
   { path: "speed", kind: "number" },

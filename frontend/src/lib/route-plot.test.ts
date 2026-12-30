@@ -95,7 +95,7 @@ describe("routeColors", () => {
       vehicle_id: vehicle_index,
       vehicle_index,
       used,
-      nodes: [0, 0],
+      location_ids: [0, 0],
       distance: 0,
     });
 

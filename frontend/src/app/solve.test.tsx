@@ -8,9 +8,9 @@ import { useBuilderStore } from "@/lib/builder";
 import { API_BASE_URL } from "@/lib/utils";
 
 const LOCATIONS = [
-  { id: 0, x: 0, y: 0 },
-  { id: 1, x: 10, y: 0 },
-  { id: 2, x: 10, y: 10 },
+  { id: 100, name: "Warehouse", x: 0, y: 0 },
+  { id: 0, x: 10, y: 0 },
+  { id: 1, x: 10, y: 10 },
 ];
 const VEHICLES = [{ id: 7 }];
 
@@ -23,12 +23,12 @@ const SUCCESS = {
       vehicle_id: 7,
       vehicle_index: 0,
       used: true,
-      nodes: [0, 1, 2, 0],
+      location_ids: [100, 0, 1, 100],
       distance: 34,
       arrival_times: null,
     },
   ],
-  dropped_nodes: [],
+  dropped_location_ids: [],
 };
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -83,8 +83,10 @@ describe("Solve", () => {
         document.querySelectorAll("polyline title"),
         (el) => el.textContent,
       ),
-    ).toEqual(["Vehicle 7: 0 → 1 → 2 → 0"]);
-    expect(screen.getByRole("table")).toHaveTextContent("0 → 1 → 2 → 0");
+    ).toEqual(["Vehicle 7: Warehouse → 0 → 1 → Warehouse"]);
+    expect(screen.getByRole("table")).toHaveTextContent(
+      "Warehouse→0→1→Warehouse",
+    );
     expect(screen.getByText("op-1")).toBeInTheDocument();
     expect(
       screen.queryByText(/configuration has changed/),

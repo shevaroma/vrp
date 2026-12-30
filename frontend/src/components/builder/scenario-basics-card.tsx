@@ -3,6 +3,7 @@
 import { type ComponentProps } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 
+import { DepotSelect } from "@/components/builder/depot-select";
 import { FieldError } from "@/components/builder/field-error";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { DISTANCE_METRICS } from "@/lib/builder-constants";
 
+import type { Location } from "@/api/schemas";
 import type { BuilderFormValues } from "@/types/builder-models";
 
 type NumberInputProps = Omit<
@@ -43,11 +45,13 @@ function NumberInput({ value, onChange, ...props }: NumberInputProps) {
 
 interface ScenarioBasicsCardProps {
   form: UseFormReturn<BuilderFormValues>;
+  locations: Location[];
   timeMatrixProvided?: boolean;
 }
 
 export function ScenarioBasicsCard({
   form,
+  locations,
   timeMatrixProvided = false,
 }: ScenarioBasicsCardProps) {
   return (
@@ -99,15 +103,20 @@ export function ScenarioBasicsCard({
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
-            <Label htmlFor="depot_index">Depot index</Label>
+            <Label htmlFor="depot_id">Depot</Label>
             <Controller
               control={form.control}
-              name="depot_index"
-              render={({ field }) => (
-                <NumberInput id="depot_index" min={0} {...field} />
+              name="depot_id"
+              render={({ field: { value, onChange, onBlur } }) => (
+                <DepotSelect
+                  id="depot_id"
+                  value={value}
+                  onChange={onChange}
+                  onBlur={onBlur}
+                  locations={locations}
+                />
               )}
             />
-            <FieldError control={form.control} name="depot_index" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="distance_scale">Distance scale</Label>

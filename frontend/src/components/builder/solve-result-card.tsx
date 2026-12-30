@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { RouteMark } from "@/components/builder/route-mark";
 import { RoutesPlot, StopsPlot } from "@/components/builder/routes-plot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { labelsById } from "@/lib/locations";
 import { projectLocations, routeColors } from "@/lib/route-plot";
 
 import type {
   DistanceMetric,
   Location,
   RoutingConfigPayload,
+  SolveRoute,
   SolveSuccess,
 } from "@/api/schemas";
 import type { SolveState } from "@/types/builder-models";
@@ -27,14 +29,19 @@ const formatNumber = (value: number) => value.toLocaleString("en-US");
 interface StopsMapProps {
   locations: Location[];
   metric: DistanceMetric;
-  depot: number;
+  /** Null for the first location. */
+  depotId: number | null;
 }
 
 /** The entered locations; stands in for the route map until there are routes. */
-function StopsMap({ locations, metric, depot }: StopsMapProps) {
+function StopsMap({ locations, metric, depotId }: StopsMapProps) {
   const coordinates = projectLocations(locations, metric);
   return coordinates ? (
-    <StopsPlot coordinates={coordinates} depot={depot} />
+    <StopsPlot
+      locations={locations}
+      coordinates={coordinates}
+      depotId={depotId}
+    />
   ) : (
     <div className="map-grid flex h-72 flex-col items-center justify-center gap-4 border text-muted-foreground">
       <RouteMark className="h-12 stroke-1 opacity-60" />
@@ -132,6 +139,36 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
   );
 }
 
+interface RouteStopsProps {
+  route: SolveRoute;
+  label: (locationId: number) => string;
+}
+
+/** The stops in order, each with its time underneath. */
+function RouteStops({ route, label }: RouteStopsProps) {
+  return (
+    <ol className="flex flex-wrap gap-y-1.5 font-mono text-xs">
+      {route.location_ids.map((id, stop) => (
+        <li key={stop} className="flex">
+          {stop > 0 ? (
+            <span aria-hidden="true" className="px-1.5 text-muted-foreground">
+              →
+            </span>
+          ) : null}
+          <span>
+            {label(id)}
+            {route.arrival_times ? (
+              <span className="block text-muted-foreground">
+                {route.arrival_times[stop]}
+              </span>
+            ) : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function SolveSuccessView({
   result,
   payload,
@@ -143,6 +180,7 @@ function SolveSuccessView({
   const [pinned, setPinned] = useState<number | null>(null);
   const metric = payload.distance_metric ?? "euclidean";
   const coordinates = projectLocations(payload.locations, metric);
+  const label = labelsById(payload.locations);
   const colors = routeColors(result.routes);
   const used = result.routes.filter((route) => route.used);
   const unused = result.routes.filter((route) => !route.used);
@@ -154,13 +192,14 @@ function SolveSuccessView({
       label: "Vehicles used",
       value: `${used.length.toString()} / ${result.routes.length.toString()}`,
     },
-    { label: "Dropped", value: result.dropped_nodes.length.toString() },
+    { label: "Dropped", value: result.dropped_location_ids.length.toString() },
   ];
 
   return (
     <div className="space-y-4">
       {coordinates ? (
         <RoutesPlot
+          locations={payload.locations}
           coordinates={coordinates}
           result={result}
           colors={colors}
@@ -192,7 +231,7 @@ function SolveSuccessView({
                   Vehicle
                 </th>
                 <th scope="col" className="py-2 pr-3 font-medium">
-                  Route (location indices)
+                  Route
                 </th>
                 <th scope="col" className="py-2 text-right font-medium">
                   Distance
@@ -236,14 +275,7 @@ function SolveSuccessView({
                     </button>
                   </th>
                   <td className="py-2 pr-3">
-                    <p className="font-mono text-xs">
-                      {route.nodes.join(" → ")}
-                    </p>
-                    {route.arrival_times ? (
-                      <p className="font-mono text-xs text-muted-foreground">
-                        arrivals: {route.arrival_times.join(", ")}
-                      </p>
-                    ) : null}
+                    <RouteStops route={route} label={label} />
                   </td>
                   <td className="py-2 text-right font-mono">
                     {formatNumber(route.distance)}
@@ -254,20 +286,26 @@ function SolveSuccessView({
           </table>
         </div>
       ) : (
-        <p className="text-muted-foreground">No vehicle left its start node.</p>
+        <p className="text-muted-foreground">No vehicle left its start.</p>
       )}
 
       <div className="space-y-1 text-muted-foreground">
         <p>
           Dropped locations:{" "}
-          {result.dropped_nodes.length > 0
-            ? result.dropped_nodes.join(", ")
+          {result.dropped_location_ids.length > 0
+            ? result.dropped_location_ids.map(label).join(", ")
             : "none"}
         </p>
         {unused.length > 0 ? (
           <p>
             Unused vehicles:{" "}
             {unused.map((route) => route.vehicle_id).join(", ")}
+          </p>
+        ) : null}
+        {used.some((route) => route.arrival_times) ? (
+          <p className="text-xs text-muted-foreground">
+            The number under a stop is when the vehicle starts there, after any
+            wait, in the time units of your data.
           </p>
         ) : null}
         <p className="text-xs text-muted-foreground">

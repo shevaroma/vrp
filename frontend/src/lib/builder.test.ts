@@ -51,7 +51,7 @@ describe("buildPayload", () => {
     expect(payload).toMatchObject({
       name: "Test run",
       description: null,
-      depot_index: 0,
+      depot_id: null,
       distance_metric: "euclidean",
       distance_matrix: null,
       distance_scale: 1000,
@@ -70,13 +70,22 @@ describe("buildPayload", () => {
     const payload = buildPayload(
       values(),
       editors({
-        pickupsDeliveries: '[{"pickup": 1, "delivery": 0}]',
+        pickupsDeliveries: '[{"pickup_id": 1, "delivery_id": 0}]',
         resources: '{"usage": [0, 1], "capacities": [5]}',
       }),
     );
 
-    expect(payload.pickups_deliveries).toEqual([{ pickup: 1, delivery: 0 }]);
+    expect(payload.pickups_deliveries).toEqual([
+      { pickup_id: 1, delivery_id: 0 },
+    ]);
     expect(payload.resources).toEqual({ usage: [0, 1], capacities: [5] });
+  });
+
+  it("requires the depot to be one of the locations", () => {
+    expect(buildPayload(values({ depot_id: 1 }), editors()).depot_id).toBe(1);
+    expect(() => buildPayload(values({ depot_id: 5 }), editors())).toThrow(
+      "Depot: no location has id 5",
+    );
   });
 
   it("requires a distance matrix in matrix mode", () => {

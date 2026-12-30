@@ -33,23 +33,25 @@ CONFIG: Data = {
         "max_route_time": 500,
         "max_route_distance": 500,
     },
-    "pickups_deliveries": [{"pickup": 1, "delivery": 2}],
+    "pickups_deliveries": [{"pickup_id": 1, "delivery_id": 2}],
     "resources": {"usage": [0, 1, 1, 1, 1], "capacities": [5, 5]},
-    "penalties": [{"node": 4, "penalty": 1000}],
+    "penalties": [{"location_id": 4, "penalty": 1000}],
 }
 
 
 def serving(result: Data, node: int) -> int:
-    return next(k for k, route in enumerate(result["routes"]) if node in route["nodes"][1:-1])
+    return next(
+        k for k, route in enumerate(result["routes"]) if node in route["location_ids"][1:-1]
+    )
 
 
 def remove(route: Data, node: int) -> None:
-    i = route["nodes"].index(node)
-    del route["nodes"][i], route["arrival_times"][i]
+    i = route["location_ids"].index(node)
+    del route["location_ids"][i], route["arrival_times"][i]
 
 
 def insert(route: Data, node: int) -> None:
-    route["nodes"].insert(-1, node)
+    route["location_ids"].insert(-1, node)
     route["arrival_times"].insert(-1, route["arrival_times"][-1])
 
 
@@ -63,7 +65,7 @@ def visited_twice(_cfg: Data, result: Data) -> None:
 
 def dropped(_cfg: Data, result: Data) -> None:
     missing(_cfg, result)
-    result["dropped_nodes"].append(3)
+    result["dropped_location_ids"].append(3)
 
 
 def depot_visited(_cfg: Data, result: Data) -> None:
@@ -71,7 +73,7 @@ def depot_visited(_cfg: Data, result: Data) -> None:
 
 
 def start_end(_cfg: Data, result: Data) -> None:
-    result["routes"][0]["nodes"][0] = 1
+    result["routes"][0]["location_ids"][0] = 1
 
 
 def used_flag(_cfg: Data, result: Data) -> None:
@@ -87,7 +89,7 @@ def total_distance(_cfg: Data, result: Data) -> None:
 
 
 def pair_order(_cfg: Data, result: Data) -> None:
-    nodes = result["routes"][serving(result, 1)]["nodes"]
+    nodes = result["routes"][serving(result, 1)]["location_ids"]
     i, j = nodes.index(1), nodes.index(2)
     nodes[i], nodes[j] = nodes[j], nodes[i]
 
@@ -113,7 +115,7 @@ def travel_time(_cfg: Data, result: Data) -> None:
 
 def time_window(cfg: Data, result: Data) -> None:
     route = result["routes"][0]
-    cfg["locations"][route["nodes"][1]]["time_window"] = [route["arrival_times"][1] + 1] * 2
+    cfg["locations"][route["location_ids"][1]]["time_window"] = [route["arrival_times"][1] + 1] * 2
 
 
 def arrival_times(_cfg: Data, result: Data) -> None:

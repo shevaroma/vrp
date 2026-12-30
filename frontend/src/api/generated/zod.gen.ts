@@ -74,6 +74,7 @@ export const zLocalSearchMetaheuristic = z.enum([
  */
 export const zLocation = z.strictObject({
     id: z.int(),
+    name: z.string().nullish(),
     x: z.number().gte(-9007199254740991).lte(9007199254740991).nullish(),
     y: z.number().gte(-9007199254740991).lte(9007199254740991).nullish(),
     demand: z.int().gte(0).lte(9007199254740991).nullish().default(0),
@@ -110,7 +111,7 @@ export const zObjective = z.strictObject({
  * PenaltyNode
  */
 export const zPenaltyNode = z.strictObject({
-    node: z.int().gte(0),
+    location_id: z.int(),
     penalty: z.int().gt(0).lte(9007199254740991)
 });
 
@@ -118,8 +119,8 @@ export const zPenaltyNode = z.strictObject({
  * PickupDeliveryPair
  */
 export const zPickupDeliveryPair = z.strictObject({
-    pickup: z.int().gte(0),
-    delivery: z.int().gte(0)
+    pickup_id: z.int(),
+    delivery_id: z.int()
 });
 
 /**
@@ -138,7 +139,7 @@ export const zRoute = z.object({
     vehicle_id: z.int(),
     vehicle_index: z.int(),
     used: z.boolean(),
-    nodes: z.array(z.int()),
+    location_ids: z.array(z.int()),
     distance: z.int(),
     arrival_times: z.array(z.int()).nullish()
 });
@@ -168,7 +169,7 @@ export const zSolveSuccess = z.object({
     objective: z.int(),
     total_distance: z.int(),
     routes: z.array(zRoute),
-    dropped_nodes: z.array(z.int())
+    dropped_location_ids: z.array(z.int())
 });
 
 /**
@@ -187,8 +188,8 @@ export const zSolverOptions = z.strictObject({
 export const zVehicle = z.strictObject({
     id: z.int(),
     capacity: z.int().gte(0).lte(9007199254740991).nullish(),
-    start_index: z.int().gte(0).nullish(),
-    end_index: z.int().gte(0).nullish(),
+    start_id: z.int().nullish(),
+    end_id: z.int().nullish(),
     fixed_cost: z.number().gte(0).lte(9007199254740991).nullish().default(0),
     max_route_distance: z.number().gte(0).nullish(),
     max_route_time: z.int().gte(0).lte(9007199254740991).nullish(),
@@ -203,7 +204,7 @@ export const zRoutingConfig = z.strictObject({
     name: z.string().optional().default('generated_vrp'),
     description: z.string().nullish(),
     locations: z.array(zLocation).min(1).max(10000),
-    depot_index: z.int().gte(0).optional().default(0),
+    depot_id: z.int().nullish(),
     vehicles: z.array(zVehicle).min(1).max(1000),
     distance_metric: zDistanceMetric.optional().default('euclidean'),
     distance_matrix: z.array(z.array(z.int().gte(0).lte(9007199254740991))).nullish(),

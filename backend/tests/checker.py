@@ -67,26 +67,34 @@ def _haversine(a: Data, b: Data) -> float:
 
 
 class _Check:
+    """Works with nodes: positions in `locations`."""
+
     def __init__(self, cfg: Data, result: Data) -> None:
         self.cfg, self.result = cfg, result
         self.found: list[str] = []
         self.locations, self.vehicles = cfg["locations"], cfg["vehicles"]
-        self.routes = result["routes"]
-        depot = cfg["depot_index"]
-        self.starts = [
-            depot if v["start_index"] is None else v["start_index"] for v in self.vehicles
+        node_of = {loc["id"]: node for node, loc in enumerate(self.locations)}
+        self.routes = [
+            {**route, "nodes": [node_of[i] for i in route["location_ids"]]}
+            for route in result["routes"]
         ]
-        self.ends = [depot if v["end_index"] is None else v["end_index"] for v in self.vehicles]
+        depot = 0 if cfg["depot_id"] is None else node_of[cfg["depot_id"]]
+        self.starts = [node_of.get(v["start_id"], depot) for v in self.vehicles]
+        self.ends = [node_of.get(v["end_id"], depot) for v in self.vehicles]
         self.depots = set(self.starts) | set(self.ends)
         self.dist, self.scale = distance_matrix(cfg)
         self.limits = cfg["constraints"]
         self.weights = cfg["objective"]["weights"] or {}
-        self.penalties = {p["node"]: p["penalty"] for p in cfg["penalties"] or []}
-        for pair in cfg["pickups_deliveries"] or []:
-            if self.penalties.keys() & pair.values():
-                for node in pair.values():
+        self.penalties = {node_of[p["location_id"]]: p["penalty"] for p in cfg["penalties"] or []}
+        self.pairs = [
+            (node_of[pair["pickup_id"]], node_of[pair["delivery_id"]])
+            for pair in cfg["pickups_deliveries"] or []
+        ]
+        for pair in self.pairs:
+            if self.penalties.keys() & set(pair):
+                for node in pair:
                     self.penalties.setdefault(node, 0)
-        self.dropped = set(result["dropped_nodes"])
+        self.dropped = {node_of[i] for i in result["dropped_location_ids"]}
         self.visits: Counter[int] = Counter()
         self.stop_at: dict[int, tuple[int, int]] = {}  # node -> (vehicle, position)
 
@@ -147,8 +155,7 @@ class _Check:
                 self.fail(f"dropped: node {node} is not optional")
 
     def check_pairs(self) -> None:
-        for pair in self.cfg["pickups_deliveries"] or []:
-            pickup, delivery = pair["pickup"], pair["delivery"]
+        for pickup, delivery in self.pairs:
             if (pickup in self.dropped) != (delivery in self.dropped):
                 self.fail(f"pair: only one of pickup {pickup} and delivery {delivery} is dropped")
             elif pickup in self.stop_at and delivery in self.stop_at:
@@ -162,10 +169,9 @@ class _Check:
 
     def check_loads(self) -> None:
         if self.limits["capacity"]:
-            pairs = self.cfg["pickups_deliveries"]
             change = (
-                self.pair_loads(pairs)
-                if pairs
+                self.pair_loads()
+                if self.pairs
                 else [
                     0 if node in self.depots else loc["demand"] or 0
                     for node, loc in enumerate(self.locations)
@@ -179,11 +185,11 @@ class _Check:
         if resources := self.cfg["resources"]:
             self.check_running_total("resource", resources["usage"], resources["capacities"])
 
-    def pair_loads(self, pairs: list[Data]) -> list[int]:
+    def pair_loads(self) -> list[int]:
         change = [0] * len(self.locations)
-        for pair in pairs:
-            load = max(self.locations[pair[end]]["demand"] or 0 for end in ("pickup", "delivery"))
-            change[pair["pickup"]], change[pair["delivery"]] = load, -load
+        for pickup, delivery in self.pairs:
+            load = max(self.locations[node]["demand"] or 0 for node in (pickup, delivery))
+            change[pickup], change[delivery] = load, -load
         return change
 
     def check_running_total(self, name: str, change: list[int], limits: list[int]) -> None:

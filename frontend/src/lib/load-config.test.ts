@@ -18,7 +18,7 @@ const FULL: RoutingConfigPayload = {
     { id: 0, x: 0, y: 0, time_window: [0, 100] },
     { id: 1, x: 3, y: 4, demand: 2, skills: ['a "b" [c', "d\ne"] },
   ],
-  depot_index: 1,
+  depot_id: 1,
   vehicles: [{ id: 1, capacity: 5 }],
   distance_metric: "matrix",
   distance_matrix: [
@@ -44,8 +44,8 @@ const FULL: RoutingConfigPayload = {
     time_limit_seconds: 30,
     log_search: true,
   },
-  pickups_deliveries: [{ pickup: 0, delivery: 1 }],
-  penalties: [{ node: 1, penalty: 7 }],
+  pickups_deliveries: [{ pickup_id: 0, delivery_id: 1 }],
+  penalties: [{ location_id: 1, penalty: 7 }],
   resources: { name: "Fuel", usage: [0, -1], capacities: [4] },
   allow_partial_solution: true,
 };

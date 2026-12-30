@@ -118,7 +118,7 @@ describe("BuilderPage", () => {
           name: "From file",
           locations: [{ id: 7, x: 1, y: 2 }],
           vehicles: [{ id: 3 }],
-          penalties: [{ node: 0, penalty: 9 }],
+          penalties: [{ location_id: 7, penalty: 9 }],
           distance_scale: 10,
         }),
       ],
@@ -131,7 +131,7 @@ describe("BuilderPage", () => {
     expect(screen.getByLabelText("Scenario name")).toHaveValue("From file");
     expect(screen.getByLabelText("Distance scale")).toHaveValue(10);
     expect(screen.getByRole("textbox", { name: "Penalties" })).toHaveValue(
-      '[\n  {"node": 0, "penalty": 9}\n]',
+      '[\n  {"location_id": 7, "penalty": 9}\n]',
     );
     expect(preview()).toMatchObject({ locations: [{ id: 7, x: 1, y: 2 }] });
 
@@ -195,22 +195,42 @@ describe("BuilderPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("marks a depot on the map only for a valid index", async () => {
-    const { fillData } = setup();
-    await fillData();
-    const depotMarks = () =>
-      Array.from(
-        document.querySelectorAll("svg rect title"),
-        (el) => el.textContent,
-      );
-    expect(depotMarks()).toEqual(["Location 0 (depot)"]);
+  it("picks the depot from the locations", async () => {
+    const { user, preview, fillData } = setup();
+    const depot = screen.getByLabelText("Depot");
+    const mark = () =>
+      document.querySelector("svg rect title")?.textContent ?? null;
+    await fillData(
+      '[{"id": 5, "x": 0, "y": 0}, {"id": 0, "name": "Hub", "x": 1, "y": 0}]',
+    );
+    expect(
+      within(depot)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["First (Location 5)", "Location 5", "Hub, id 0"]);
+    expect(mark()).toBe("Location 5 (depot)");
+    expect(preview()).toMatchObject({ depot_id: null });
 
-    for (const value of ["-1", "", "2"]) {
-      fireEvent.change(screen.getByLabelText("Depot index"), {
-        target: { value },
-      });
-      expect(depotMarks()).toEqual([]);
-    }
+    await user.selectOptions(depot, "Hub, id 0");
+    expect(mark()).toBe("Hub, id 0 (depot)");
+    expect(preview()).toMatchObject({ depot_id: 0 });
+
+    await user.selectOptions(depot, "First (Location 5)");
+    expect(preview()).toMatchObject({ depot_id: null });
+  });
+
+  it("reports a depot that is no longer among the locations", async () => {
+    const { user, editors, fillData } = setup();
+    await fillData();
+    await user.selectOptions(screen.getByLabelText("Depot"), "Location 1");
+    await user.clear(editors()[0]);
+    await user.click(editors()[0]);
+    await user.paste('[{"id": 8, "x": 0, "y": 0}]');
+
+    expect(screen.getByLabelText("Depot")).toHaveDisplayValue("Location 1");
+    expect(screen.getByText("No location has id 1")).toBeInTheDocument();
+    expect(document.querySelector("svg rect title")).toBeNull();
+    expect(screen.getByRole("button", { name: "Solve" })).toBeDisabled();
   });
 
   it("updates the request preview as the editors change", async () => {
@@ -254,7 +274,7 @@ describe("BuilderPage", () => {
       ...cloneEditorDefaults(),
       locations: LOCATIONS,
       vehicles: VEHICLES,
-      penalties: '[{"node": 1, "penalty": 50}]',
+      penalties: '[{"location_id": 1, "penalty": 50}]',
     });
     window.history.replaceState(
       null,
@@ -271,7 +291,7 @@ describe("BuilderPage", () => {
     });
     // a section with restored content opens by itself
     expect(
-      screen.getByDisplayValue('[{"node": 1, "penalty": 50}]'),
+      screen.getByDisplayValue('[{"location_id": 1, "penalty": 50}]'),
     ).toBeInTheDocument();
   });
 
@@ -359,7 +379,7 @@ describe("BuilderPage", () => {
 
     await user.click(toggle);
     await user.click(editors()[2]);
-    await user.paste('[{"node": 1, "penalty": 5}]');
+    await user.paste('[{"location_id": 1, "penalty": 5}]');
     expect(useBuilderStore.getState().editors.penalties).not.toBe("");
 
     await user.click(toggle);

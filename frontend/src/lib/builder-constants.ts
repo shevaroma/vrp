@@ -33,13 +33,14 @@ export const editorLabels: Record<EditorKey, string> = {
 export const DATA_PLACEHOLDERS = {
   locations: `[
   {
-    "id": 0,
+    "id": 100,
+    "name": "Warehouse",
     "x": 0,
     "y": 0,
     "demand": 0,
     "service_time": 0,
     "time_window": [0, 100],
-    "allowed_vehicle_ids": [0, 1],
+    "allowed_vehicle_ids": [1, 2],
     "skills": ["technician"],
     "loading_slots": 2,
     "loading_time": 5,
@@ -48,10 +49,10 @@ export const DATA_PLACEHOLDERS = {
 ]`,
   vehicles: `[
   {
-    "id": 0,
+    "id": 1,
     "capacity": 15,
-    "start_index": 0,
-    "end_index": 0,
+    "start_id": 100,
+    "end_id": 100,
     "fixed_cost": 50,
     "max_route_distance": 300,
     "max_route_time": 480,
@@ -65,10 +66,10 @@ export const DATA_PLACEHOLDERS = {
   [7, 6, 0]
 ]`,
   pickupsDeliveries: `[
-  { "pickup": 1, "delivery": 3 }
+  { "pickup_id": 7, "delivery_id": 12 }
 ]`,
   penalties: `[
-  { "node": 4, "penalty": 1500 }
+  { "location_id": 12, "penalty": 1500 }
 ]`,
   resources: `{
   "name": "Fuel",

@@ -12,8 +12,8 @@ pd_time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") e
 solver = routing.solver()
 
 for pd in data.get("pickups_deliveries") or []:
-    pickup_index = visit_index(_node(pd.get("pickup"), "pickup"), "pickup")
-    delivery_index = visit_index(_node(pd.get("delivery"), "delivery"), "delivery")
+    pickup_index = visit_index(_node(pd.get("pickup_id"), "pickup_id"), "pickup_id")
+    delivery_index = visit_index(_node(pd.get("delivery_id"), "delivery_id"), "delivery_id")
 
     routing.AddPickupAndDelivery(pickup_index, delivery_index)
     solver.Add(routing.VehicleVar(pickup_index) == routing.VehicleVar(delivery_index))

@@ -43,12 +43,12 @@ def test_generate_returns_python_script() -> None:
 
 
 def test_invalid_config_returns_422_with_operation_id() -> None:
-    response = client.post("/model/generate", json=payload(depot_index=5))
+    response = client.post("/model/generate", json=payload(depot_id=5))
 
     assert response.status_code == 422
     detail = response.json()["detail"]
     assert detail["id"] == response.headers["x-operation-id"]
-    assert "depot_index 5 out of range" in detail["errors"][0]["msg"]
+    assert "depot_id 5 is not the id of any location" in detail["errors"][0]["msg"]
     # the request body is not echoed back
     assert all("input" not in error for error in detail["errors"])
 
@@ -165,11 +165,11 @@ def test_solve_returns_the_routes() -> None:
     result = response.json()
     assert result["status"] == "success"
     assert result["total_distance"] == 40
-    assert result["dropped_nodes"] == []
+    assert result["dropped_location_ids"] == []
     [route] = result["routes"]
     assert route["vehicle_id"] == 7
     assert route["used"] is True
-    assert route["nodes"] in ([0, 1, 2, 0], [0, 2, 1, 0])
+    assert route["location_ids"] in ([0, 1, 2, 0], [0, 2, 1, 0])
     assert route["distance"] == 40
     assert_feasible(cfg, result)
 
@@ -195,12 +195,12 @@ def test_solve_rejects_an_invalid_config(monkeypatch: pytest.MonkeyPatch) -> Non
         raise AssertionError("an invalid config must not reach the solver")
 
     monkeypatch.setattr(solve, "run_solver_script", never)
-    response = client.post("/model/solve", json=payload(depot_index=5))
+    response = client.post("/model/solve", json=payload(depot_id=5))
 
     assert response.status_code == 422
     detail = response.json()["detail"]
     assert detail["id"] == response.headers["x-operation-id"]
-    assert "depot_index 5 out of range" in detail["errors"][0]["msg"]
+    assert "depot_id 5 is not the id of any location" in detail["errors"][0]["msg"]
 
 
 def test_solve_times_out_and_kills_the_solver(

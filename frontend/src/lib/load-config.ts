@@ -100,7 +100,7 @@ export const parseConfig = (
     values: {
       name: raw.name ?? defaults.name,
       description: config.description ?? defaults.description,
-      depot_index: config.depot_index,
+      depot_id: config.depot_id ?? null,
       distance_metric: config.distance_metric,
       distance_scale: config.distance_scale,
       speed: config.speed ?? null,
