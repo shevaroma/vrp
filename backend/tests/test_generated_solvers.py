@@ -577,6 +577,38 @@ def test_pair_is_dropped_when_no_vehicle_may_serve_one_half() -> None:
     assert served(result) == [1]
 
 
+@pytest.mark.parametrize("penalized", [[2], [3], [2, 3]])
+@pytest.mark.parametrize("partial", [False, True])
+@pytest.mark.parametrize("unservable", [None, 2, 3])
+def test_penalty_on_either_half_covers_the_pair(
+    penalized: list[int], partial: bool, unservable: int | None
+) -> None:
+    locations = line_locations([0, 10, 500, 510])
+    if unservable:
+        locations[unservable]["skills"] = ["crane"]
+    cfg = {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "pickups_deliveries": [{"pickup": 2, "delivery": 3}],
+        "penalties": [{"node": node, "penalty": 5} for node in penalized],
+        "allow_partial_solution": partial,
+    }
+    result = solve(cfg)
+
+    assert result["dropped_nodes"] == [2, 3]
+    assert result["objective"] == 20 + 5 * len(penalized)
+
+
+def test_pair_is_served_when_its_penalty_costs_more() -> None:
+    cfg = {
+        "locations": line_locations([0, 10, 20, 30]),
+        "vehicles": [{"id": 1}],
+        "pickups_deliveries": [{"pickup": 2, "delivery": 3}],
+        "penalties": [{"node": 3, "penalty": 1000}],
+    }
+    assert solve(cfg)["dropped_nodes"] == []
+
+
 def test_every_stop_is_dropped_when_none_can_be_served() -> None:
     locations = line_locations([0, 10, 20])
     for location in locations[1:]:

@@ -193,6 +193,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         return name in routing.GetAllDimensionNames()
 
     time_transits: list[int] = []  # one per vehicle, once the Time dimension exists
+    drop_penalties: dict[int, int] = {}  # optional stop -> cost of skipping it
 
     def ensure_time_dimension() -> Any:
         if has_dimension("Time"):

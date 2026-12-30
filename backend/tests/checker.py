@@ -82,6 +82,10 @@ class _Check:
         self.limits = cfg["constraints"]
         self.weights = cfg["objective"]["weights"] or {}
         self.penalties = {p["node"]: p["penalty"] for p in cfg["penalties"] or []}
+        for pair in cfg["pickups_deliveries"] or []:
+            if self.penalties.keys() & pair.values():
+                for node in pair.values():
+                    self.penalties.setdefault(node, 0)
         self.dropped = set(result["dropped_nodes"])
         self.visits: Counter[int] = Counter()
         self.stop_at: dict[int, tuple[int, int]] = {}  # node -> (vehicle, position)

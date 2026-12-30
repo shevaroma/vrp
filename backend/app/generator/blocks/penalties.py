@@ -7,13 +7,19 @@ def generate_penalties_block(cfg: RoutingConfig) -> str:
 
     return """
 # Optional visits (allow_partial_solution makes every non-depot node optional)
-drop_penalties: dict[int, int] = {}
 for entry in data.get("penalties") or []:
     node = _node(entry.get("node"), "penalty node")
     penalty_value = _coerce_int(entry.get("penalty"))
     if penalty_value <= 0:
         raise ValueError(f"Penalty for node {node} must be positive.")
     drop_penalties[node] = penalty_value
+
+# Halves of a pair are dropped together, so a penalty on either makes both optional.
+for pd in data.get("pickups_deliveries") or []:
+    pair = [_node(pd.get("pickup"), "pickup"), _node(pd.get("delivery"), "delivery")]
+    if any(node in drop_penalties for node in pair):
+        for node in pair:
+            drop_penalties.setdefault(node, 0)
 
 if data.get("allow_partial_solution"):
     # Bound on any full solution's objective, so dropping a node always costs more.

@@ -23,7 +23,8 @@ if TYPE_CHECKING:
     from app.models import RoutingConfig
 
 
-# Time windows come before depot loading and PDP, which read the Time dimension.
+# Time windows come before depot loading and PDP, which read the Time dimension;
+# penalties come before skills, which read drop_penalties.
 BLOCK_GENERATORS: tuple[Callable[[RoutingConfig], str], ...] = (
     generate_capacity_block,
     generate_pdp_capacity_block,
@@ -32,8 +33,8 @@ BLOCK_GENERATORS: tuple[Callable[[RoutingConfig], str], ...] = (
     generate_max_route_time_block,
     generate_max_route_distance_block,
     generate_depot_loading_block,
-    generate_skills_block,
     generate_penalties_block,
+    generate_skills_block,
     generate_pickup_delivery_block,
     generate_objectives_block,
 )

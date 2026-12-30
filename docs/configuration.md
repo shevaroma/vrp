@@ -18,7 +18,7 @@ The JSON accepted by the API and by **Load JSON** in the builder.
 | `constraints` | `capacity`, `time_windows` (booleans); `max_route_distance`, `max_route_time` (0 or null = no limit) |
 | `objective.weights` | `distance` (default 1), `vehicles_used`, `fixed_costs`, `total_time`, `tardiness`, `resource_usage`, `minimize_max_route`. All but `distance` and `fixed_costs` must be whole numbers. `minimize_max_route` uses each route's duration when times are modeled, else its distance |
 | `pickups_deliveries` | `{pickup, delivery}` pairs served in order by one vehicle; with `capacity`, every location with demand must be in a pair |
-| `penalties` | `{node, penalty}`: the visit may be skipped at that cost |
+| `penalties` | `{node, penalty}`: the visit may be skipped at that cost. A penalty on either half of a pickup and delivery pair covers the whole pair; penalties on both halves add up |
 | `allow_partial_solution` | Allows dropping any non-depot node, at a large penalty |
 | `resources` | Custom limit: `usage` per location, `capacities` per vehicle, optional `name` |
 | `solver_options` | `first_solution_strategy`, `local_search_metaheuristic`, `time_limit_seconds` (default 10), `log_search` |
