@@ -1,0 +1,134 @@
+"""Checks which settings of a configuration take effect. The generated script contains this source."""
+
+from __future__ import annotations
+
+import inspect
+from typing import Any
+
+
+def used_settings(data: dict[str, Any]) -> list[str]:
+    """Settings in use that need their own code in the generated script."""
+    locations, vehicles = data.get("locations") or [], data.get("vehicles") or []
+    constraints = data.get("constraints") or {}
+    weights = (data.get("objective") or {}).get("weights") or {}
+    checks = {
+        "capacity": constraints.get("capacity"),
+        "time_windows": constraints.get("time_windows"),
+        "pickups_deliveries": data.get("pickups_deliveries"),
+        "resources": data.get("resources"),
+        "penalties or allow_partial_solution": data.get("penalties")
+        or data.get("allow_partial_solution"),
+        "skills or allowed_vehicle_ids": any(
+            loc.get("skills") or loc.get("allowed_vehicle_ids") for loc in locations
+        ),
+        "loading_slots": any(
+            loc.get("loading_slots") and (loc.get("loading_time") or loc.get("unloading_time"))
+            for loc in locations
+        ),
+        "vehicles_used or fixed_costs weight": weights.get("vehicles_used")
+        or weights.get("fixed_costs"),
+    }
+    for name in ("max_route_distance", "max_route_time"):
+        checks[name] = constraints.get(name) or any(v.get(name) for v in vehicles)
+    for name in ("total_time", "resource_usage", "minimize_max_route"):
+        checks[f"{name} weight"] = weights.get(name)
+    return [name for name, used in checks.items() if used]
+
+
+def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
+    """Settings that change nothing, or do something else than they seem to."""
+    locations, vehicles = data.get("locations") or [], data.get("vehicles") or []
+    constraints = data.get("constraints") or {}
+    weights = (data.get("objective") or {}).get("weights") or {}
+    used = used_settings(data)
+    by_id = {str(loc.get("id")): loc for loc in locations}
+
+    def label(location_id: Any) -> str:
+        name = by_id.get(str(location_id), {}).get("name")
+        return f"location {location_id} ({name})" if name else f"location {location_id}"
+
+    def labels(found: list[dict[str, Any]]) -> str:
+        shown = ", ".join(label(loc["id"]) for loc in found[:3])
+        return f"{shown} and {len(found) - 3} more" if len(found) > 3 else shown
+
+    warnings = [
+        f"This script was generated without {name}, so it ignores that setting; "
+        "download the script again."
+        for name in used
+        if name not in included
+    ]
+    if any(v.get("fixed_cost") for v in vehicles) and not weights.get("fixed_costs"):
+        warnings.append("Vehicle fixed costs have no effect without a fixed_costs weight.")
+    if "capacity" not in constraints and any(v.get("capacity") is not None for v in vehicles):
+        warnings.append("Vehicle capacities have no effect unless constraints.capacity is true.")
+    has_windows = any(loc.get("time_window") for loc in locations)
+    if "time_windows" not in constraints and has_windows:
+        warnings.append("Time windows have no effect unless constraints.time_windows is true.")
+    if constraints.get("time_windows") and not has_windows:
+        warnings.append("Time windows are on, but no location has one.")
+    if data.get("distance_metric") == "matrix" and (data.get("distance_scale") or 1) != 1:
+        warnings.append("The distance scale has no effect with a distance matrix.")
+
+    time_users = {"time_windows", "max_route_time", "loading_slots"}
+    time_users |= {"total_time weight", "minimize_max_route weight"}
+    if not time_users & set(used):
+        times = [
+            name
+            for name in ("service_time", "loading_time", "unloading_time")
+            if any(loc.get(name) for loc in locations)
+        ] + (["time_matrix"] if data.get("time_matrix") else [])
+        if times:
+            warnings.append(
+                f"No setting uses time, so there is no effect from: {', '.join(times)}."
+            )
+
+    if anyone := [loc for loc in locations if loc.get("allowed_vehicle_ids") == []]:
+        warnings.append(f"An empty allowed_vehicle_ids allows every vehicle: {labels(anyone)}.")
+
+    ends = [v.get(key) for v in vehicles for key in ("start_id", "end_id")]
+    if locations and None not in ends:
+        used_ends = {str(end) for end in ends}
+        depot_id, first = data.get("depot_id"), locations[0].get("id")
+        if depot_id is not None and str(depot_id) not in used_ends:
+            warnings.append(f"No vehicle uses the depot, {label(depot_id)}, so it isn't visited.")
+        elif depot_id is None and str(first) not in used_ends:
+            warnings.append(
+                f"No vehicle starts or ends at the first location, {label(first)}, so it is "
+                "visited as a stop. To leave it out, set it as depot_id."
+            )
+
+    demand = {key: loc.get("demand") or 0 for key, loc in by_id.items()}
+    pairs = data.get("pickups_deliveries") or []
+    uneven = [
+        by_id[str(pair.get("pickup_id"))]
+        for pair in pairs
+        if demand.get(str(pair.get("pickup_id"))) != demand.get(str(pair.get("delivery_id")))
+        and str(pair.get("pickup_id")) in by_id
+    ]
+    if "capacity" in used and uneven:
+        warnings.append(
+            "A pickup and its delivery have different demands, so the larger counts for both: "
+            f"{labels(uneven)}."
+        )
+
+    usage = (data.get("resources") or {}).get("usage") or []
+    default_end = data.get("depot_id")
+    if default_end is None:
+        default_end = (locations or [{}])[0].get("id")
+    start_ids = {str(default_end if v.get("start_id") is None else v["start_id"]) for v in vehicles}
+    start_usage = any(
+        u and str(loc.get("id")) in start_ids for loc, u in zip(locations, usage, strict=False)
+    )
+    if (
+        "resource_usage weight" in used
+        and "penalties or allow_partial_solution" not in used
+        and not start_usage
+    ):
+        warnings.append(
+            "The resource_usage weight doesn't change the routes, because every stop must be "
+            "served and uses the same amount on any route."
+        )
+    return warnings
+
+
+SOURCE = f"{inspect.getsource(used_settings)}\n\n{inspect.getsource(setting_warnings)}"

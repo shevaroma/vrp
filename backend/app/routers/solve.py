@@ -136,8 +136,9 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
     time_limit = min(cfg.solver_options.time_limit_seconds or cap, cap)
     timeout = time_limit + settings.timeout_grace_seconds
     script = build_script(cfg)
-    config = cfg.model_dump(mode="json")
-    config["solver_options"]["time_limit_seconds"] = time_limit
+    # Unset fields stay out, so the script can tell a forgotten setting from one turned off.
+    config = cfg.model_dump(mode="json", exclude_unset=True)
+    config.setdefault("solver_options", {})["time_limit_seconds"] = time_limit
 
     started = time.perf_counter()
     async with _slots:

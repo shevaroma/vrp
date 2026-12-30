@@ -215,6 +215,9 @@ export function SolverObjectiveCard({
               control={form.control}
               name="solver_options.time_limit_seconds"
             />
+            <p className="text-xs text-muted-foreground">
+              Solve uses at most 60; a downloaded script can go on longer.
+            </p>
           </div>
         </div>
         <div>
@@ -242,7 +245,12 @@ export function SolverObjectiveCard({
             name="solver_options.log_search"
             render={({ field }) => (
               <label className="flex items-center justify-between gap-4 text-sm font-medium">
-                <span>OR-Tools Logs</span>
+                <span>
+                  OR-Tools logs
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    in the downloaded script only
+                  </span>
+                </span>
                 <Switch
                   id="switch-log-search"
                   ref={field.ref}

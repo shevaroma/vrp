@@ -174,6 +174,14 @@ def test_solve_returns_the_routes() -> None:
     assert_feasible(cfg, result)
 
 
+def test_solve_warns_about_settings_without_effect() -> None:
+    cfg = payload(vehicles=[{"id": 1, "capacity": 5}])
+    warnings = client.post("/model/solve", json=cfg).json()["warnings"]
+
+    assert warnings == ["Vehicle capacities have no effect unless constraints.capacity is true."]
+    assert client.post("/model/solve", json=payload()).json()["warnings"] == []
+
+
 def test_solve_reports_no_solution() -> None:
     response = client.post(
         "/model/solve",

@@ -841,6 +841,15 @@
             "type": "integer",
             "title": "Solver Status",
             "description": "OR-Tools `RoutingSearchStatus` value; 4 means that time ran out."
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Settings without effect, and other things worth knowing about this result.",
+            "default": []
           }
         },
         "type": "object",
@@ -881,6 +890,15 @@
             "type": "array",
             "title": "Dropped Location Ids",
             "description": "Locations left unvisited."
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Settings without effect, and other things worth knowing about this result.",
+            "default": []
           }
         },
         "type": "object",

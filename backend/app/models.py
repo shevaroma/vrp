@@ -496,6 +496,8 @@ class RoutingConfig(_Model):
 
 # --- Solve results (what the generated script prints) ------------------------
 
+_WARNINGS = "Settings without effect, and other things worth knowing about this result."
+
 
 class Route(BaseModel):
     vehicle_id: int = Field(description="The vehicle's `id`.")
@@ -517,6 +519,7 @@ class SolveSuccess(BaseModel):
     total_distance: int
     routes: list[Route] = Field(description="One route per vehicle, in `vehicles` order.")
     dropped_location_ids: list[int] = Field(description="Locations left unvisited.")
+    warnings: list[str] = Field(default=[], description=_WARNINGS)
 
 
 class SolveNoSolution(BaseModel):
@@ -524,6 +527,7 @@ class SolveNoSolution(BaseModel):
     solver_status: int = Field(
         description="OR-Tools `RoutingSearchStatus` value; 4 means that time ran out."
     )
+    warnings: list[str] = Field(default=[], description=_WARNINGS)
 
 
 class SolveError(BaseModel):

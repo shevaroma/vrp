@@ -106,6 +106,17 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
                   : "No solution: no plan can serve every stop within these limits. Loosen them, add vehicles, or allow partial solutions."}
               </p>
             ) : null}
+            {solve.result.status !== "error" &&
+            solve.result.warnings.length > 0 ? (
+              <ul
+                aria-label="Warnings"
+                className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800"
+              >
+                {solve.result.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            ) : null}
             {solve.result.status === "success" ? (
               <SolveSuccessView result={solve.result} payload={solve.payload} />
             ) : null}

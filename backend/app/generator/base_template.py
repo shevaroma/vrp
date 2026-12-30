@@ -18,6 +18,8 @@ STUCK_AFTER_FAILURES = 200_000
 RETRY_SECONDS = 10  # for another attempt when there is no time limit
 # RoutingSearchStatus values.
 STATUS_CUT_SHORT, STATUS_FAIL, STATUS_TIMEOUT = 2, 3, 4
+# Settings this script was generated for.
+INCLUDED_SETTINGS = __INCLUDED_SETTINGS__
 
 
 def _coerce_int(value: Any, *, default: int = 0) -> int:
@@ -38,6 +40,8 @@ def _coerce_int(value: Any, *, default: int = 0) -> int:
             raise ValueError(f"Expected an integer, got {value!r}") from exc
     raise ValueError(f"Expected an integer, got {value!r}")
 
+
+__SETTINGS_FUNCTIONS__
 
 # Leave out a `depot_id` location that no vehicle uses, so it isn't visited as a stop.
 def _without_unused_depot(data: dict[str, Any]) -> dict[str, Any]:
@@ -65,7 +69,9 @@ def _without_unused_depot(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
-    return _solve(_without_unused_depot(data))
+    result = _solve(_without_unused_depot(data))
+    result["warnings"] = setting_warnings(data, INCLUDED_SETTINGS) + result.get("warnings", [])
+    return result
 
 
 # Build the model and search it.
@@ -472,9 +478,14 @@ __BLOCKS__
     ]
     dropped_location_ids = [locations[node]["id"] for node in dropped_nodes]
 
+    warnings: list[str] = []
     if status == STATUS_CUT_SHORT and dropped_location_ids:
         if not any(route["used"] for route in routes):
             return {"status": "no_solution", "solver_status": STATUS_TIMEOUT}
+        warnings.append(
+            f"Time ran out with {len(dropped_location_ids)} stops skipped; "
+            "a longer time limit may serve more of them."
+        )
 
     # Leave out costs that exist only inside the solver.
     objective = solution.ObjectiveValue() - sum(refill_savings.values())
@@ -485,6 +496,7 @@ __BLOCKS__
         "total_distance": total_distance,
         "routes": routes,
         "dropped_location_ids": dropped_location_ids,
+        "warnings": warnings,
     }
 
 

@@ -29,6 +29,7 @@ A `depot_id` that no vehicle starts or ends at is left out of the plan. Limits o
 
 ## Results
 
+- `warnings` lists settings that have no effect, such as a `fixed_cost` without a `fixed_costs` weight.
 - If the chosen `first_solution_strategy` finds nothing, the solver tries other ways within the same time limit.
 - `no_solution` with `solver_status` 4 means that time ran out: raise `time_limit_seconds` or try another strategy. Any other status means that no plan fits the limits.
 

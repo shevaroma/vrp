@@ -10,9 +10,6 @@ def generate_time_window_block(cfg: RoutingConfig) -> str:
 time_dimension = ensure_time_dimension()
 tardiness_penalty = cost(weight("tardiness"))
 
-if not any(loc.get("time_window") for loc in locations):
-    print("Warning: time windows enabled but no location has a time_window.", file=sys.stderr)
-
 def closes_before_idle_arrival(vehicle_id: int, window_end: int) -> bool:
     opens = (locations[starts[vehicle_id]].get("time_window") or [0])[0]
     return _coerce_int(opens) + idle_time(vehicle_id) > window_end

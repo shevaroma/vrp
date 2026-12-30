@@ -158,7 +158,8 @@ export const zSolveError = z.object({
  */
 export const zSolveNoSolution = z.object({
     status: z.literal('no_solution'),
-    solver_status: z.int()
+    solver_status: z.int(),
+    warnings: z.array(z.string()).optional().default([])
 });
 
 /**
@@ -169,7 +170,8 @@ export const zSolveSuccess = z.object({
     objective: z.int(),
     total_distance: z.int(),
     routes: z.array(zRoute),
-    dropped_location_ids: z.array(z.int())
+    dropped_location_ids: z.array(z.int()),
+    warnings: z.array(z.string()).optional().default([])
 });
 
 /**

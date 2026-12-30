@@ -46,6 +46,7 @@ const SUCCESS: SolveSuccess = {
     },
   ],
   dropped_location_ids: [2],
+  warnings: [],
 };
 
 /** Tooltips of the map's marks (`<title>` children of SVG shapes). */
@@ -188,10 +189,24 @@ describe("SolveResultCard", () => {
     [4, /the solver needs more time/],
     [3, /no plan can serve every stop within these limits/],
   ])("explains a missing solution with status %i", (solver_status, text) => {
-    renderDone({ status: "no_solution", solver_status });
+    renderDone({ status: "no_solution", solver_status, warnings: [] });
 
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("lists the warnings, with or without a solution", () => {
+    const warnings = ["The distance scale has no effect.", "Time ran out."];
+    const { unmount } = renderDone({ ...SUCCESS, warnings });
+    const shown = () =>
+      within(screen.getByRole("list", { name: "Warnings" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent);
+    expect(shown()).toEqual(warnings);
+
+    unmount();
+    renderDone({ status: "no_solution", solver_status: 3, warnings });
+    expect(shown()).toEqual(warnings);
   });
 
   it("shows the solver's own error", () => {

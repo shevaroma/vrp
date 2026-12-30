@@ -776,7 +776,7 @@ def test_cli_prints_only_json(tmp_path: Path, line5: list[dict[str, Any]]) -> No
     cfg = {
         "locations": line5,
         "vehicles": [{"id": 1}],
-        "constraints": {"time_windows": True},  # no windows given -> warning on stderr
+        "constraints": {"time_windows": True},  # no windows given -> a warning
         "solver_options": {"time_limit_seconds": 2},
     }
     script = tmp_path / "solver.py"
@@ -795,7 +795,7 @@ def test_cli_prints_only_json(tmp_path: Path, line5: list[dict[str, Any]]) -> No
     result = json.loads(proc.stdout)
     assert result["status"] == "success"
     assert_feasible(cfg, result)
-    assert "Warning" in proc.stderr
+    assert result["warnings"] == ["Time windows are on, but no location has one."]
 
 
 @pytest.mark.parametrize(
@@ -1161,7 +1161,11 @@ def test_impossible_plan_is_proven_with_any_strategy(line5: list[dict[str, Any]]
         "vehicles": [{"id": 1, "max_route_distance": 20}],
         "solver_options": {"first_solution_strategy": "SAVINGS", "time_limit_seconds": 5},
     })
-    assert result["status"] == "no_solution"
+    assert result == {
+        "status": "no_solution",
+        "solver_status": result["solver_status"],
+        "warnings": [],
+    }
     assert result["solver_status"] != 4  # not a lack of time
 
 
@@ -1226,7 +1230,8 @@ def test_script_and_api_use_the_same_defaults(
     exec(compile(generate(cfg), "generated_vrp.py", "exec"), namespace)
 
     result = namespace["solve_from_config"](in_app)
-    assert result == namespace["solve_from_config"](cfg)
+    from_file = namespace["solve_from_config"](cfg)
+    assert {**result, "warnings": []} == {**from_file, "warnings": []}
     assert_feasible(cfg, result)
     from_models, from_script = search_params
     assert from_models == from_script
