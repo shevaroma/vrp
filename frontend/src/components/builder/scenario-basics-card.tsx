@@ -133,7 +133,7 @@ export function ScenarioBasicsCard({
               )}
             />
             <p className="text-xs text-muted-foreground">
-              Applied before rounding.
+              10 keeps one decimal in distances and costs.
             </p>
             <FieldError control={form.control} name="distance_scale" />
           </div>

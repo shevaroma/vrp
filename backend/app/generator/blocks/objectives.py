@@ -1,31 +1,15 @@
 from app.models import RoutingConfig
 
-# The distance weight is applied in the base template, tardiness in the time windows block.
+# Distance is priced in the base template, tardiness and resource usage in their own blocks.
 _VEHICLE_COSTS = """
 # Objective: vehicles used and fixed costs
-vehicles_used_cost = float(objective_weights.get("vehicles_used", 0))
-fixed_cost_weight = float(objective_weights.get("fixed_costs", 0))
-for vehicle_id, vehicle in enumerate(vehicles):
-    vehicle_cost = round(
-        vehicles_used_cost + fixed_cost_weight * float(vehicle.get("fixed_cost") or 0)
-    )
-    if vehicle_cost > 0:
-        routing.SetFixedCostOfVehicle(vehicle_cost, vehicle_id)
+for vehicle_id, fixed_cost in enumerate(fixed_costs):
+    routing.SetFixedCostOfVehicle(cost(fixed_cost), vehicle_id)
 """
 
 _TOTAL_TIME = """
 # Objective: total route time
-ensure_time_dimension().SetSpanCostCoefficientForAllVehicles(
-    round(float(objective_weights["total_time"]))
-)
-"""
-
-_RESOURCE_USAGE = """
-# Objective: total resource usage
-resource_dim_name = (data.get("resources") or {}).get("name") or "Resource"
-routing.GetDimensionOrDie(resource_dim_name).SetSpanCostCoefficientForAllVehicles(
-    round(float(objective_weights["resource_usage"]))
-)
+ensure_time_dimension().SetSpanCostCoefficientForAllVehicles(cost(weight("total_time")))
 """
 
 _MINIMIZE_MAX_ROUTE = """
@@ -43,11 +27,12 @@ if has_dimension("Time"):
         end_var = time_dimension.CumulVar(routing.End(vehicle_id))
         routing.solver().Add(duration == end_var - start_var)
         routing.AddWeightedVariableMinimizedByFinalizer(duration, 1)
+    span_dimension.SetGlobalSpanCostCoefficient(cost(weight("minimize_max_route")))
 else:
-    span_dimension = ensure_distance_dimension()
-span_dimension.SetGlobalSpanCostCoefficient(
-    round(float(objective_weights["minimize_max_route"]))
-)
+    # These distances are scaled already.
+    ensure_distance_dimension().SetGlobalSpanCostCoefficient(
+        round(weight("minimize_max_route") * cost_precision)
+    )
 """
 
 
@@ -59,8 +44,6 @@ def generate_objectives_block(cfg: RoutingConfig) -> str:
         segments.append(_VEHICLE_COSTS)
     if weights.get("total_time"):
         segments.append(_TOTAL_TIME)
-    if weights.get("resource_usage"):
-        segments.append(_RESOURCE_USAGE)
     if weights.get("minimize_max_route"):
         segments.append(_MINIMIZE_MAX_ROUTE)
 

@@ -373,9 +373,9 @@ def test_too_large_location_numbers_are_rejected(field: str, value: object) -> N
 @pytest.mark.parametrize(
     ("label", "overrides"),
     [
-        ("distances", {"distance_scale": 1e15, "objective": {"weights": {"distance": 1000}}}),
+        ("costs", {"distance_scale": 1e15, "objective": {"weights": {"distance": 1000}}}),
         (
-            "distances",
+            "costs",
             {
                 "distance_metric": "matrix",
                 "distance_matrix": [[MAX_NUMBER] * 4] * 4,
@@ -394,7 +394,7 @@ def test_too_large_location_numbers_are_rejected(field: str, value: object) -> N
         ),
         ("demands", {"locations": line_locations(list(range(0, 6000, 10)), demand=MAX_NUMBER)}),
         (
-            "vehicle costs",
+            "costs",
             {
                 "vehicles": [{"id": 1, "fixed_cost": 1e15}],
                 "objective": {"weights": {"distance": 1, "fixed_costs": 1e6}},

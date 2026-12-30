@@ -248,7 +248,7 @@ class RoutingConfig(_Model):
         default=1.0,
         gt=0,
         le=MAX_NUMBER,
-        description="Multiplier applied to euclidean/haversine distances before rounding to integers; travel times do not change.",
+        description="Multiplier applied to euclidean/haversine distances, and to every cost, before rounding to integers; it changes precision, not travel times.",
     )
     speed: PositiveFloat | None = Field(
         default=None,
@@ -432,22 +432,36 @@ class RoutingConfig(_Model):
         else:
             slowest = longest / min(v.speed or self.speed or 1.0 for v in self.vehicles)
 
-        weights = self.objective.weights or {}
+        weights = {name.value: value for name, value in (self.objective.weights or {}).items()}
         arcs = len(self.locations) + len(self.vehicles)
-        totals = {
-            "distances": longest * scale * max(1.0, weights.get("distance", 1.0)) * arcs,
-            "times": slowest * arcs
+        distances = longest * arcs
+        times = (
+            slowest * arcs
             + max((loc.time_window[1] for loc in self.locations if loc.time_window), default=0)
             + sum(
                 (loc.service_time or 0) + (loc.loading_time or 0) + (loc.unloading_time or 0)
                 for loc in self.locations
-            ),
-            "demands": sum(loc.demand or 0 for loc in self.locations),
-            "vehicle costs": sum(
+            )
+        )
+        costs = (
+            distances * weights.get("distance", 1.0)
+            + sum(
                 weights.get("vehicles_used", 0.0)
                 + weights.get("fixed_costs", 0.0) * (v.fixed_cost or 0.0)
                 for v in self.vehicles
-            ),
+            )
+            + sum(entry.penalty for entry in self.penalties or [])
+        )
+        costs += weights.get("total_time", 0.0) * times * len(self.vehicles)
+        costs += weights.get("tardiness", 0.0) * times * arcs
+        costs += weights.get("minimize_max_route", 0.0) * max(times, distances)
+        if self.resources:
+            costs += weights.get("resource_usage", 0.0) * sum(map(abs, self.resources.usage))
+        totals = {
+            "distances": distances * scale,
+            "times": times,
+            "demands": sum(loc.demand or 0 for loc in self.locations),
+            "costs": costs * scale,
         }
         for label, total in totals.items():
             if total > MAX_TOTAL:
@@ -504,7 +518,9 @@ class Route(BaseModel):
 
 class SolveSuccess(BaseModel):
     status: Literal["success"]
-    objective: int
+    objective: int = Field(
+        description="Total cost in solver units, without the penalty `allow_partial_solution` uses."
+    )
     total_distance: int
     routes: list[Route] = Field(description="One route per vehicle, in `vehicles` order.")
     dropped_location_ids: list[int] = Field(description="Locations left unvisited.")

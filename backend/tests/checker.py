@@ -285,7 +285,7 @@ class _Check:
         for k, route in enumerate(self.routes):
             own = self.vehicles[k]["max_route_distance"]
             limit = self.limits["max_route_distance"] if own is None else own
-            if limit and route["distance"] > round(limit * self.scale):
+            if limit and route["distance"] > math.floor(limit * self.scale + 1e-6):
                 self.fail(
                     f"max route distance: vehicle {k} drives {route['distance']}, limit {limit}"
                 )
@@ -314,18 +314,21 @@ class _Check:
             "minimize_max_route",
         }:
             return
-        if self.cfg["allow_partial_solution"] and self.dropped - set(self.penalties):
-            return  # dropped at an internal penalty
-        per_distance = self.weights.get("distance", 0.0 if self.weights else 1.0)
+        per_distance = (self.weights.get("distance") or 0) if any(self.weights.values()) else 1
         per_vehicle = self.weights.get("vehicles_used", 0.0)
         per_fixed_cost = self.weights.get("fixed_costs", 0.0)
-        cost = sum(self.penalties.get(node, 0) for node in self.dropped)
+        # Everything but distance, which is scaled already.
+        cost = float(sum(self.penalties.get(node, 0) for node in self.dropped))
         for k, route in enumerate(self.routes):
             if route["used"]:
-                cost += sum(
-                    round(self.dist[a][b] * per_distance) for a, b in pairwise(route["nodes"])
-                )
-                cost += round(per_vehicle + per_fixed_cost * (self.vehicles[k]["fixed_cost"] or 0))
-        cost += self.weights.get("minimize_max_route", 0) * max(map(self.route_length, self.routes))
-        if self.result["objective"] != cost:
-            self.fail(f"objective: {self.result['objective']} reported, costs add up to {cost}")
+                cost += per_vehicle + per_fixed_cost * (self.vehicles[k]["fixed_cost"] or 0)
+        longest = self.weights.get("minimize_max_route", 0) * max(
+            map(self.route_length, self.routes)
+        )
+        if self.has_time_dimension():
+            cost += longest
+        cost = cost * self.scale + per_distance * self.result["total_distance"]
+        if not self.has_time_dimension():
+            cost += longest
+        if abs(self.result["objective"] - cost) > 0.51:
+            self.fail(f"objective: {self.result['objective']} reported, costs add up to {cost:g}")

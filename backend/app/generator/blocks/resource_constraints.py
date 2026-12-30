@@ -5,7 +5,11 @@ def generate_resource_constraints_block(cfg: RoutingConfig) -> str:
     if not cfg.resources:
         return ""
 
-    return """
+    has_cost = bool((cfg.objective.weights or {}).get("resource_usage"))
+    return _RESOURCE + (_USAGE_COST if has_cost else "")
+
+
+_RESOURCE = """
 # Custom resource
 resource_cfg = data.get("resources") or {}
 resource_usage = [_coerce_int(u) for u in resource_cfg.get("usage") or []]
@@ -31,4 +35,19 @@ routing.AddDimensionWithVehicleCapacity(
     True,
     resource_name,
 )
+"""
+
+_USAGE_COST = """
+# Objective: total resource usage, paid when leaving a stop. Costs can't be negative, so a
+# refill is free and skipping it costs what it would have saved.
+usage_cost = cost(weight("resource_usage"))
+routing.SetArcCostEvaluatorOfAllVehicles(
+    register_transit(
+        lambda a, b: round(dist_matrix[a][b] * cost_per_distance)
+        + usage_cost * max(resource_usage[a], 0)
+    )
+)
+for node, used in enumerate(resource_usage):
+    if used < 0 and node not in depot_nodes:
+        refill_savings[node] = -used * usage_cost
 """

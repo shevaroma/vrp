@@ -156,9 +156,51 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     distance_horizon = max(1, max_arc * (num_locations + num_vehicles))
 
     objective_weights = (data.get("objective") or {}).get("weights") or {}
-    distance_weight = float(
-        objective_weights.get("distance", 0.0 if objective_weights else 1.0)
+
+    def weight(name: str) -> float:
+        return float(objective_weights.get(name) or 0)
+
+    # Without any goal the routes would be arbitrary, so distance is the default.
+    distance_weight = weight("distance") if any(objective_weights.values()) else 1.0
+
+    # OR-Tools needs whole costs: scale fractions up instead of rounding them away.
+    fixed_costs = [
+        weight("vehicles_used") + weight("fixed_costs") * float(v.get("fixed_cost") or 0)
+        for v in vehicles
+    ]
+    fractions = [distance_weight, distance_scale, *fixed_costs, *map(weight, objective_weights)]
+    cost_precision = next(
+        (
+            10**digits
+            for digits in range(6)
+            if all(abs(f * 10**digits - round(f * 10**digits)) < 1e-6 for f in fractions)
+        ),
+        10**6,
     )
+
+    # More than any plan that serves every stop costs, in scaled units.
+    usage = [_coerce_int(u) for u in (data.get("resources") or {}).get("usage") or []]
+    plan_cost_bound = distance_weight * distance_horizon + distance_scale * (
+        sum(fixed_costs)
+        + weight("total_time") * num_vehicles * horizon
+        + weight("minimize_max_route") * max(horizon, distance_horizon / distance_scale)
+        + weight("resource_usage") * sum(max(u, 0) for u in usage) * num_vehicles
+        + weight("tardiness") * horizon * (num_locations + 2 * num_vehicles)
+    )
+    penalty_total = sum(_coerce_int(p.get("penalty")) for p in data.get("penalties") or [])
+    # Keep all costs together within OR-Tools' int64 objective.
+    largest_total = (plan_cost_bound + penalty_total * distance_scale) * num_locations
+    while cost_precision > 1 and largest_total * cost_precision > 2**62:
+        cost_precision //= 10
+
+    # A cost in the solver's units, comparable with scaled distances.
+    def cost(value: float) -> int:
+        units = round(value * distance_scale * cost_precision)
+        if value > 0 and units == 0:
+            raise ValueError(
+                f"A cost of {value:g} rounds to 0 with distance_scale={distance_scale:g}."
+            )
+        return units
 
     manager = pywrapcp.RoutingIndexManager(num_locations, num_vehicles, starts, ends)
     routing = pywrapcp.RoutingModel(manager)
@@ -181,13 +223,14 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         return routing.RegisterTransitCallback(callback)
 
     distance_callback_index = routing.RegisterTransitMatrix(dist_matrix)
-    if distance_weight == 1.0:
-        arc_cost_index = distance_callback_index
-    else:
-        arc_cost_index = register_transit(
-            lambda a, b: round(dist_matrix[a][b] * distance_weight)
-        )
-    routing.SetArcCostEvaluatorOfAllVehicles(arc_cost_index)
+    cost_per_distance = distance_weight * cost_precision
+    if distance_weight > 0 and round(cost_per_distance) == 0:
+        raise ValueError(f"The distance weight {distance_weight:g} is too small.")
+    routing.SetArcCostEvaluatorOfAllVehicles(
+        distance_callback_index
+        if cost_per_distance == 1
+        else register_transit(lambda a, b: round(dist_matrix[a][b] * cost_per_distance))
+    )
 
     def time_transit(speed: float) -> Any:
         def value(from_node: int, to_node: int) -> int:
@@ -204,6 +247,8 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
 
     time_transits: list[int] = []  # one per vehicle, once the Time dimension exists
     drop_penalties: dict[int, int] = {}  # optional stop -> cost of skipping it
+    default_penalties: dict[int, int] = {}  # the ones allow_partial_solution adds
+    refill_savings: dict[int, int] = {}  # stop with negative usage -> resource cost it saves
 
     def ensure_time_dimension() -> Any:
         if has_dimension("Time"):
@@ -225,6 +270,11 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
             routing.AddDimension(distance_callback_index, 0, distance_horizon, True, "Distance")
         return routing.GetDimensionOrDie("Distance")
 
+    # A stop with this penalty is skipped only as a last resort.
+    def last_resort_penalty() -> int:
+        bound = plan_cost_bound * cost_precision + sum(drop_penalties.values())
+        return min(math.ceil(bound) + 1, 2**62 // num_locations)
+
     def node_indices(node: int) -> list[int]:
         # Depot nodes have one routing index per vehicle start/end that uses them.
         if node not in depot_nodes:
@@ -239,6 +289,9 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         return manager.NodeToIndex(node)
 
 __BLOCKS__
+    for node, penalty in drop_penalties.items():
+        routing.AddDisjunction([manager.NodeToIndex(node)], penalty + refill_savings.get(node, 0))
+
     search_params = pywrapcp.DefaultRoutingSearchParameters()
     solver_options = data.get("solver_options") or {}
 
@@ -311,15 +364,19 @@ __BLOCKS__
             route["arrival_times"] = arrival_times
         routes.append(route)
 
-    dropped_location_ids = [
-        locations[manager.IndexToNode(index)]["id"]
+    dropped_nodes = [
+        manager.IndexToNode(index)
         for index in range(routing.Size())
         if not routing.IsStart(index) and solution.Value(routing.NextVar(index)) == index
     ]
+    dropped_location_ids = [locations[node]["id"] for node in dropped_nodes]
 
+    # Leave out costs that exist only inside the solver.
+    objective = solution.ObjectiveValue() - sum(refill_savings.values())
+    objective -= sum(default_penalties.get(node, 0) for node in dropped_nodes)
     return {
         "status": "success",
-        "objective": solution.ObjectiveValue(),
+        "objective": round(objective / cost_precision),
         "total_distance": total_distance,
         "routes": routes,
         "dropped_location_ids": dropped_location_ids,

@@ -949,6 +949,86 @@ def test_metaheuristic_without_time_limit_in_raw_config_is_an_error(
     assert "time_limit_seconds" in result["message"]
 
 
+# --- costs ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("scale", [1, 10, 1000])
+def test_distance_scale_does_not_change_which_stops_are_worth_it(scale: int) -> None:
+    result = solve({
+        "locations": line_locations([0, 10, 30]),
+        "vehicles": [{"id": 1}],
+        "distance_scale": scale,
+        "penalties": [{"location_id": i, "penalty": 30} for i in (1, 2)],
+        "objective": {"weights": {"distance": 1, "vehicles_used": 5}},
+    })
+    assert result["dropped_location_ids"] == [2]
+    assert result["objective"] == 55 * scale
+
+
+def test_small_distance_weight_is_exact() -> None:
+    corners = [(0, 0), (4, 4), (4, 0), (0, 4)]
+    result = solve({
+        "locations": [{"id": i, "x": x, "y": y} for i, (x, y) in enumerate(corners)],
+        "vehicles": [{"id": 1}],
+        "objective": {"weights": {"distance": 0.1}},
+    })
+    assert result["total_distance"] == 16
+
+
+def test_costs_of_huge_plans_stay_within_the_solver_range() -> None:
+    result = solve({
+        "locations": line_locations([0, 1e9, 2e9]),
+        "vehicles": [{"id": 1}],
+        "distance_scale": 1000,
+        "penalties": [{"location_id": 1, "penalty": 10**13}],
+        "objective": {"weights": {"distance": 0.333333}},
+    })
+    assert result["dropped_location_ids"] == []
+    assert result["total_distance"] == 4 * 10**12
+
+
+@pytest.mark.parametrize("weights", [{}, {"distance": 0}, {"vehicles_used": 0}])
+def test_without_any_goal_the_distance_counts(weights: dict[str, float]) -> None:
+    corners = [(0, 0), (0, 9), (9, 0), (9, 9), (0, 5)]
+    result = solve({
+        "locations": [{"id": i, "x": x, "y": y} for i, (x, y) in enumerate(corners)],
+        "vehicles": [{"id": 1}],
+        "objective": {"weights": weights},
+    })
+    assert result["total_distance"] == 36
+
+
+def test_cost_that_rounds_to_zero_is_an_error() -> None:
+    result = solve({
+        "locations": line_locations([0, 1e9]),
+        "vehicles": [{"id": 1}],
+        "distance_scale": 1e-7,
+        "penalties": [{"location_id": 1, "penalty": 1}],
+    })
+    assert result["status"] == "error"
+    assert result["message"] == "A cost of 1 rounds to 0 with distance_scale=1e-07."
+
+
+def test_distance_limit_is_not_rounded_up() -> None:
+    cfg = {
+        "locations": line_locations([0, 20]),
+        "vehicles": [{"id": 1, "max_route_distance": 39.6}],
+    }
+    assert solve(cfg)["status"] == "no_solution"
+
+
+def test_unpriced_stop_is_skipped_only_as_a_last_resort() -> None:
+    result = solve({
+        "locations": line_locations([0, 10, 20], demand=1),
+        "vehicles": [{"id": 1, "capacity": 1}],
+        "constraints": {"capacity": True},
+        "penalties": [{"location_id": 1, "penalty": 1_000_000}],
+        "allow_partial_solution": True,
+    })
+    assert result["dropped_location_ids"] == [1]
+    assert result["objective"] == 1_000_000 + 40
+
+
 # --- defaults -------------------------------------------------------------
 
 

@@ -8,7 +8,7 @@ def generate_time_window_block(cfg: RoutingConfig) -> str:
     return """
 # Time windows (soft ends when a tardiness weight is set)
 time_dimension = ensure_time_dimension()
-tardiness_penalty = round(float(objective_weights.get("tardiness", 0)))
+tardiness_penalty = cost(weight("tardiness"))
 
 if not any(loc.get("time_window") for loc in locations):
     print("Warning: time windows enabled but no location has a time_window.", file=sys.stderr)

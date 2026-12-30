@@ -693,7 +693,7 @@
             "maximum": 9007199254740991.0,
             "exclusiveMinimum": 0.0,
             "title": "Distance Scale",
-            "description": "Multiplier applied to euclidean/haversine distances before rounding to integers; travel times do not change.",
+            "description": "Multiplier applied to euclidean/haversine distances, and to every cost, before rounding to integers; it changes precision, not travel times.",
             "default": 1.0
           },
           "speed": {
@@ -859,7 +859,8 @@
           },
           "objective": {
             "type": "integer",
-            "title": "Objective"
+            "title": "Objective",
+            "description": "Total cost in solver units, without the penalty `allow_partial_solution` uses."
           },
           "total_distance": {
             "type": "integer",
