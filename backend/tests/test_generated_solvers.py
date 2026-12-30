@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import copy
 import json
+import math
+import random
 import subprocess
 import sys
 import time
@@ -890,8 +892,9 @@ def test_every_first_solution_strategy_solves_a_small_config(strategy: str) -> N
     assert served(result) == [1, 2, 3, 4]
 
 
-def test_christofides_with_negative_costs_in_raw_config_is_an_error(tmp_path: Path) -> None:
-    cfg = {
+def test_christofides_handles_refills_with_a_resource_cost() -> None:
+    """OR-Tools aborts CHRISTOFIDES on negative costs, so none may reach it."""
+    result = solve({
         "locations": [
             {"id": 0, "x": 4, "y": 14},
             {"id": 1, "x": 88, "y": 25},
@@ -899,23 +902,12 @@ def test_christofides_with_negative_costs_in_raw_config_is_an_error(tmp_path: Pa
             {"id": 3, "x": 36, "y": 98},
         ],
         "vehicles": [{"id": 1}],
-        "resources": {"usage": [0, 0, -1, 0], "capacities": [3]},
-        "objective": {"weights": {"resource_usage": 2}},
-    }
-    raw = {**cfg, "solver_options": {"first_solution_strategy": "CHRISTOFIDES"}}
-    script, config = tmp_path / "solver.py", tmp_path / "config.json"
-    script.write_text(generate(cfg))
-    config.write_text(json.dumps(raw))
-
-    # A child process, because OR-Tools would abort the test run along with the solver.
-    proc = subprocess.run(
-        [sys.executable, str(script), str(config)], capture_output=True, text=True, timeout=60
-    )
-
-    assert proc.returncode == 0, proc.stderr[-300:]
-    result = json.loads(proc.stdout)
-    assert result["status"] == "error"
-    assert "CHRISTOFIDES needs non-negative costs" in result["message"]
+        "resources": {"usage": [0, 1, -1, 0], "capacities": [3]},
+        "objective": {"weights": {"distance": 1, "resource_usage": 2}},
+        "solver_options": {"first_solution_strategy": "CHRISTOFIDES"},
+    })
+    assert result["status"] == "success"
+    assert result["objective"] == result["total_distance"]
 
 
 def test_guided_local_search_runs_until_the_time_limit(line5: list[dict[str, Any]]) -> None:
@@ -1128,6 +1120,49 @@ def test_unpriced_stop_is_skipped_only_as_a_last_resort() -> None:
     })
     assert result["dropped_location_ids"] == [1]
     assert result["objective"] == 1_000_000 + 40
+
+
+# --- time ran out -----------------------------------------------------------
+
+
+def _tight_config() -> dict[str, Any]:
+    """The default strategy gets stuck on it, though the drawn routes meet every limit."""
+    rnd = random.Random(1000)
+    locations: list[dict[str, Any]] = [{"id": 0, "x": 50, "y": 50}]
+    locations += [
+        {"id": i, "x": rnd.randint(0, 100), "y": rnd.randint(0, 100)} for i in range(1, 31)
+    ]
+    vehicles = []
+    for k in range(5):
+        stops, time, here = locations[1 + k :: 5], 0, locations[0]
+        for stop in stops:
+            time += round(math.dist((here["x"], here["y"]), (stop["x"], stop["y"])))
+            stop.update(demand=rnd.randint(1, 9), time_window=[max(0, time - 60), time + 60])
+            here = stop
+        vehicles.append({"id": k, "capacity": sum(stop["demand"] for stop in stops)})
+    return {
+        "locations": locations,
+        "vehicles": vehicles,
+        "constraints": {"capacity": True, "time_windows": True},
+        "solver_options": {"time_limit_seconds": 5},
+    }
+
+
+@pytest.mark.parametrize("strategy", ["PATH_CHEAPEST_ARC", "SAVINGS"])
+def test_second_attempt_solves_what_the_strategy_cannot(strategy: str) -> None:
+    cfg = _tight_config()
+    cfg["solver_options"]["first_solution_strategy"] = strategy
+    assert solve(cfg)["status"] == "success"
+
+
+def test_impossible_plan_is_proven_with_any_strategy(line5: list[dict[str, Any]]) -> None:
+    result = solve({
+        "locations": line5,
+        "vehicles": [{"id": 1, "max_route_distance": 20}],
+        "solver_options": {"first_solution_strategy": "SAVINGS", "time_limit_seconds": 5},
+    })
+    assert result["status"] == "no_solution"
+    assert result["solver_status"] != 4  # not a lack of time
 
 
 # --- unused depot -----------------------------------------------------------

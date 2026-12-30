@@ -15,14 +15,8 @@ import type {
 } from "@/api/schemas";
 import type { SolveState } from "@/types/builder-models";
 
-// OR-Tools RoutingSearchStatus values the solver reports with `no_solution`.
-const ROUTING_STATUS: Record<number, string> = {
-  0: "the solver did not run",
-  3: "no solution was found",
-  4: "the time limit ran out before a first solution was found",
-  5: "the model is invalid",
-  6: "the model is infeasible",
-};
+/** The OR-Tools status when the search time ran out. */
+const TIMED_OUT = 4;
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
 
@@ -105,17 +99,15 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
                 update the routes.
               </p>
             ) : null}
-            {solve.result.status === "success" ? (
-              <SolveSuccessView result={solve.result} payload={solve.payload} />
-            ) : null}
             {solve.result.status === "no_solution" ? (
               <p className="text-red-600">
-                No solution:{" "}
-                {ROUTING_STATUS[solve.result.solver_status] ??
-                  "no solution was found"}{" "}
-                (OR-Tools status {solve.result.solver_status}). Relax the
-                constraints, add vehicles, or allow partial solutions.
+                {solve.result.solver_status === TIMED_OUT
+                  ? "No solution yet: the solver needs more time. Raise the search time (up to 60 s here, longer in a downloaded script), try another first solution strategy, or loosen the limits."
+                  : "No solution: no plan can serve every stop within these limits. Loosen them, add vehicles, or allow partial solutions."}
               </p>
+            ) : null}
+            {solve.result.status === "success" ? (
+              <SolveSuccessView result={solve.result} payload={solve.payload} />
             ) : null}
             {solve.result.status === "error" ? (
               <p className="text-red-600">

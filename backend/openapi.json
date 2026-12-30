@@ -840,7 +840,7 @@
           "solver_status": {
             "type": "integer",
             "title": "Solver Status",
-            "description": "OR-Tools `RoutingSearchStatus` value."
+            "description": "OR-Tools `RoutingSearchStatus` value; 4 means that time ran out."
           }
         },
         "type": "object",

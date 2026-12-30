@@ -27,6 +27,11 @@ Locations are referenced by their `id`, and `allowed_vehicle_ids` are vehicle `i
 
 A `depot_id` that no vehicle starts or ends at is left out of the plan. Limits only apply to vehicles that are used.
 
+## Results
+
+- If the chosen `first_solution_strategy` finds nothing, the solver tries other ways within the same time limit.
+- `no_solution` with `solver_status` 4 means that time ran out: raise `time_limit_seconds` or try another strategy. Any other status means that no plan fits the limits.
+
 ## Older files
 
 Before `id` references, `depot_index`, `start_index`, `end_index`, `pickup`, `delivery` and `node` held positions in `locations`. **Load JSON** and shared links convert them; the API and downloaded scripts reject them. Solve results changed too: `nodes` is now `location_ids`, and `dropped_nodes` is `dropped_location_ids`.

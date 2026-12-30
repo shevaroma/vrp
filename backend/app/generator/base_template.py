@@ -3,6 +3,7 @@ BASE_TEMPLATE = """__HEADER__from __future__ import annotations
 import json
 import math
 import sys
+import time
 from array import array
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,11 @@ from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 EARTH_RADIUS_M = 6_371_008.8  # mean Earth radius
 # Entries allowed in transit matrices besides the distance matrix.
 MATRIX_ENTRY_BUDGET = 10_000_000
+# Dead ends after which the first search counts as stuck; it usually needs almost none.
+STUCK_AFTER_FAILURES = 200_000
+RETRY_SECONDS = 10  # for another attempt when there is no time limit
+# RoutingSearchStatus values.
+STATUS_CUT_SHORT, STATUS_FAIL, STATUS_TIMEOUT = 2, 3, 4
 
 
 def _coerce_int(value: Any, *, default: int = 0) -> int:
@@ -59,7 +65,16 @@ def _without_unused_depot(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
-    data = _without_unused_depot(data)
+    return _solve(_without_unused_depot(data))
+
+
+# Build the model and search it.
+# `deadline` is set on another attempt. With `skip_first`, every stop may be skipped at first and
+# the search goes on until none is; the result is only `{"routes": ...}`, for the caller to use.
+def _solve(
+    data: dict[str, Any], deadline: float | None = None, skip_first: bool = False
+) -> dict[str, Any]:
+    started = time.monotonic()
     locations = data.get("locations") or []
     vehicles = data.get("vehicles") or []
     if not locations:
@@ -340,6 +355,13 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
         return manager.NodeToIndex(node)
 
 __BLOCKS__
+    must_serve = [
+        node
+        for node in range(num_locations)
+        if node not in depot_nodes and node not in drop_penalties
+    ]
+    if skip_first:
+        drop_penalties.update(dict.fromkeys(must_serve, last_resort_penalty()))
     for node, penalty in drop_penalties.items():
         routing.AddDisjunction([manager.NodeToIndex(node)], penalty + refill_savings.get(node, 0))
 
@@ -355,17 +377,6 @@ __BLOCKS__
     search_params.first_solution_strategy = _enum_value(
         routing_enums_pb2.FirstSolutionStrategy, "first_solution_strategy", "PATH_CHEAPEST_ARC"
     )
-    resource_usage = (data.get("resources") or {}).get("usage") or []
-    if (
-        search_params.first_solution_strategy
-        == routing_enums_pb2.FirstSolutionStrategy.CHRISTOFIDES
-        and float(objective_weights.get("resource_usage", 0) or 0) > 0
-        and any(_coerce_int(u) < 0 for u in resource_usage)
-    ):
-        raise ValueError(
-            "CHRISTOFIDES needs non-negative costs; it can't run with negative "
-            "resource usage and a resource_usage weight."
-        )
     search_params.local_search_metaheuristic = _enum_value(
         routing_enums_pb2.LocalSearchMetaheuristic, "local_search_metaheuristic", "AUTOMATIC"
     )
@@ -380,9 +391,48 @@ __BLOCKS__
         raise ValueError("local_search_metaheuristic needs a time_limit_seconds above 0.")
     search_params.log_search = bool(solver_options.get("log_search", False))
 
+    if deadline is None:
+        deadline = started + (time_limit_seconds or RETRY_SECONDS)
+    else:
+        search_params.time_limit.FromMilliseconds(_milliseconds_to(deadline))
+    if skip_first:
+        needed = [manager.NodeToIndex(node) for node in must_serve]
+        return {"routes": _serve_all(routing, search_params, needed)}
+
+    solver = routing.solver()
+    found: list[bool] = []
+    routing.AddAtSolutionCallback(lambda: found or found.append(True))
+    routing.AddSearchMonitor(
+        solver.CustomLimit(lambda: not found and solver.Failures() > STUCK_AFTER_FAILURES)
+    )
     solution = routing.SolveWithParameters(search_params)
+    status = int(routing.status())
+
+    # The search goes on from a plan that was already found.
+    def search_from(plan: Any) -> tuple[Any, int]:
+        search_params.time_limit.FromMilliseconds(_milliseconds_to(deadline))
+        better = routing.SolveFromAssignmentWithParameters(plan, search_params)
+        return better or plan, int(routing.status())
+
+    path_cheapest_arc = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
+    has_time = time.monotonic() < deadline - 0.05
+    if status == STATUS_CUT_SHORT and has_time:  # CHRISTOFIDES may stop at its first plan
+        solution, status = search_from(solution)
+    elif solution is None and status in (STATUS_FAIL, STATUS_TIMEOUT):
+        stuck = status == STATUS_TIMEOUT or solver.Failures() > STUCK_AFTER_FAILURES
+        if search_params.first_solution_strategy != path_cheapest_arc:
+            if has_time:
+                options = {**solver_options, "first_solution_strategy": "PATH_CHEAPEST_ARC"}
+                return _solve({**data, "solver_options": options}, deadline)
+            status = STATUS_TIMEOUT
+        elif stuck:  # otherwise PATH_CHEAPEST_ARC tried everything, so there is no plan
+            status = STATUS_TIMEOUT
+            plan = _solve(data, deadline, skip_first=True)["routes"] if has_time else None
+            if plan is not None:
+                found.append(True)  # lifts the limit on dead ends
+                solution, status = search_from(routing.ReadAssignmentFromRoutes(plan, True))
     if solution is None:
-        return {"status": "no_solution", "solver_status": int(routing.status())}
+        return {"status": "no_solution", "solver_status": status}
 
     time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") else None
     total_distance = 0
@@ -422,6 +472,10 @@ __BLOCKS__
     ]
     dropped_location_ids = [locations[node]["id"] for node in dropped_nodes]
 
+    if status == STATUS_CUT_SHORT and dropped_location_ids:
+        if not any(route["used"] for route in routes):
+            return {"status": "no_solution", "solver_status": STATUS_TIMEOUT}
+
     # Leave out costs that exist only inside the solver.
     objective = solution.ObjectiveValue() - sum(refill_savings.values())
     objective -= sum(default_penalties.get(node, 0) for node in dropped_nodes)
@@ -432,6 +486,39 @@ __BLOCKS__
         "routes": routes,
         "dropped_location_ids": dropped_location_ids,
     }
+
+
+def _milliseconds_to(deadline: float) -> int:
+    return max(50, round((deadline - time.monotonic()) * 1000))
+
+
+# Search until no index in `needed` is skipped; returns the routes as solver indices.
+def _serve_all(routing: Any, search_params: Any, needed: list[int]) -> list[list[int]] | None:
+    done: list[bool] = []
+
+    def check() -> None:
+        if all(routing.NextVar(index).Value() != index for index in needed):
+            done.append(True)
+
+    routing.AddAtSolutionCallback(check)
+    routing.AddSearchMonitor(routing.solver().CustomLimit(lambda: bool(done)))
+    search_params.first_solution_strategy = (
+        routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
+    )
+    search_params.local_search_metaheuristic = (
+        routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
+    )
+    solution = routing.SolveWithParameters(search_params)
+    if solution is None or any(solution.Value(routing.NextVar(i)) == i for i in needed):
+        return None
+    routes = []
+    for vehicle_id in range(routing.vehicles()):
+        index, route = solution.Value(routing.NextVar(routing.Start(vehicle_id))), []
+        while not routing.IsEnd(index):
+            route.append(index)
+            index = solution.Value(routing.NextVar(index))
+        routes.append(route)
+    return routes
 
 
 def solve_from_config(cfg: dict[str, Any]) -> dict[str, Any]:

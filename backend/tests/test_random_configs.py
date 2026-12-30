@@ -187,11 +187,7 @@ def random_config(seed: int) -> dict[str, Any]:
         cfg["objective"] = {"weights": weights}
     cfg["solver_options"] = {"time_limit_seconds": 1}
     if rnd.random() < 0.2:
-        strategy = rnd.choice(STRATEGIES)
-        weighted = "resource_usage" in cfg.get("objective", {}).get("weights", {})
-        negative_costs = weighted and min(cfg["resources"]["usage"]) < 0
-        if strategy != "CHRISTOFIDES" or not negative_costs:  # see RoutingConfig validation
-            cfg["solver_options"]["first_solution_strategy"] = strategy
+        cfg["solver_options"]["first_solution_strategy"] = rnd.choice(STRATEGIES)
     return cfg
 
 

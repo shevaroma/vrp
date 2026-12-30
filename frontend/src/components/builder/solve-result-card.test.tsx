@@ -184,14 +184,13 @@ describe("SolveResultCard", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("explains a missing solution", () => {
-    renderDone({ status: "no_solution", solver_status: 4 });
+  it.each([
+    [4, /the solver needs more time/],
+    [3, /no plan can serve every stop within these limits/],
+  ])("explains a missing solution with status %i", (solver_status, text) => {
+    renderDone({ status: "no_solution", solver_status });
 
-    expect(
-      screen.getByText(
-        /the time limit ran out before a first solution was found/,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
