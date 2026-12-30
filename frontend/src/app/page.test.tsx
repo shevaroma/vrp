@@ -118,7 +118,7 @@ describe("BuilderPage", () => {
           name: "From file",
           locations: [{ id: 7, x: 1, y: 2 }],
           vehicles: [{ id: 3 }],
-          penalties: [{ location_id: 7, penalty: 9 }],
+          penalties: [{ node: 0, penalty: 9 }], // position 0, from an older file,
           distance_scale: 10,
         }),
       ],
@@ -231,6 +231,34 @@ describe("BuilderPage", () => {
     expect(screen.getByText("No location has id 1")).toBeInTheDocument();
     expect(document.querySelector("svg rect title")).toBeNull();
     expect(screen.getByRole("button", { name: "Solve" })).toBeDisabled();
+  });
+
+  it("restores an older shared link, where the depot was a position", async () => {
+    const encoded = await encodeEditors({
+      ...cloneEditorDefaults(),
+      locations: '[{"id": 1, "x": 0, "y": 0}, {"id": 9, "x": 1, "y": 0}]',
+      vehicles: '[{"id": 1, "start_index": 0}]',
+    });
+    window.history.replaceState(
+      null,
+      "",
+      `/?depot_index=1#${EDITORS_HASH_KEY}=${encoded ?? ""}`,
+    );
+
+    const { preview } = setup();
+
+    await waitFor(() => {
+      expect(preview()).toMatchObject({
+        depot_id: 9,
+        vehicles: [{ id: 1, start_id: 1 }],
+      });
+    });
+    await waitFor(
+      () => {
+        expect(window.location.search).toBe("?depot_id=9");
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("updates the request preview as the editors change", async () => {

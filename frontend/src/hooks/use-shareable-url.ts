@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { upgradeSharedLink } from "@/lib/legacy-positions";
 import {
   decodeEditors,
   EDITORS_HASH_KEY,
@@ -41,10 +42,16 @@ export const useShareableUrl = (
       );
       if (encoded) {
         try {
-          const shared = await decodeEditors(encoded);
+          const shared = upgradeSharedLink(
+            await decodeEditors(encoded),
+            params.get("depot_index"),
+          );
           if (!cancelled) {
-            for (const [key, value] of Object.entries(shared)) {
+            for (const [key, value] of Object.entries(shared.editors)) {
               setEditor(key as EditorKey, value);
+            }
+            if (shared.depotId !== null) {
+              form.setValue("depot_id", shared.depotId);
             }
           }
         } catch (error) {

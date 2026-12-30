@@ -3,6 +3,8 @@ import { z } from "zod";
 import { zRoutingConfig, zSolverOptions } from "@/api/schemas";
 import { constraintAvailability } from "@/lib/builder";
 import { cloneFormDefaults } from "@/lib/builder-defaults";
+import { toEditorText } from "@/lib/editor-text";
+import { upgradeConfig } from "@/lib/legacy-positions";
 import { describeJsonError } from "@/lib/payload-utils";
 
 import type { RoutingConfigPayload } from "@/api/schemas";
@@ -57,28 +59,6 @@ const zConfigFile = zRoutingConfig
     },
   );
 
-// JSON strings hold no raw line breaks, so only the indentation is matched.
-const inline = (value: unknown): string =>
-  JSON.stringify(value, null, 1).replace(
-    /([[{])\n\s*|\n\s*([\]}])|\n\s*/g,
-    (_, open?: string, close?: string) => open ?? close ?? " ",
-  );
-
-/** JSON with one entry per line, or nothing for a missing value. */
-const toEditorText = (value: object | null | undefined): string => {
-  if (value == null) {
-    return "";
-  }
-  const isArray = Array.isArray(value);
-  const lines = isArray
-    ? value.map(inline)
-    : Object.entries(value).map(
-        ([key, entry]) => `${JSON.stringify(key)}: ${inline(entry)}`,
-      );
-  const body = lines.map((line) => `  ${line}`).join(",\n");
-  return isArray ? `[\n${body}\n]` : `{\n${body}\n}`;
-};
-
 /** Splits a request file into form values and editor contents. Throws a readable error. */
 export const parseConfig = (
   text: string,
@@ -86,7 +66,7 @@ export const parseConfig = (
   let raw: RoutingConfigPayload;
   let config: z.output<typeof zConfigFile>;
   try {
-    raw = JSON.parse(text) as RoutingConfigPayload;
+    raw = upgradeConfig(JSON.parse(text)) as RoutingConfigPayload;
     config = zConfigFile.parse(raw);
   } catch (error) {
     throw new Error(describeJsonError(error, text).trim(), { cause: error });
