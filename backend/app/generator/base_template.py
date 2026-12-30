@@ -307,9 +307,24 @@ def _solve(
     default_penalties: dict[int, int] = {}  # the ones allow_partial_solution adds
     refill_savings: dict[int, int] = {}  # stop with negative usage -> resource cost it saves
 
+    def check_travel_times() -> None:
+        has_speeds = data.get("speed") or all(v.get("speed") for v in vehicles)
+        if metric == "haversine" and not has_speeds:
+            raise ValueError("Real coordinates need a speed, in meters per time unit.")
+        fastest = max(vehicle_speeds)
+        moves = sum(length > 0 for row in lengths for length in row)
+        instant = moves - sum(round(length / fastest) > 0 for row in lengths for length in row)
+        if instant * 2 >= max(moves, 1):
+            raise ValueError(
+                f"{instant} of {moves} trips are shorter than half a time unit and would take "
+                "no time; use a smaller time unit (e.g. seconds instead of minutes)."
+            )
+
     def ensure_time_dimension() -> Any:
         if has_dimension("Time"):
             return routing.GetDimensionOrDie("Time")
+        if time_matrix is None:
+            check_travel_times()
         # One transit callback per distinct speed; a time matrix is shared by all.
         speeds = [1.0] * num_vehicles if time_matrix is not None else vehicle_speeds
         callback_index = {speed: register_transit(time_transit(speed)) for speed in set(speeds)}
@@ -441,7 +456,7 @@ __BLOCKS__
         return {"status": "no_solution", "solver_status": status}
 
     time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") else None
-    total_distance = 0
+    total_distance = instant_trips = 0
     routes: list[dict[str, Any]] = []
     for vehicle_id in range(num_vehicles):
         index = routing.Start(vehicle_id)
@@ -460,6 +475,11 @@ __BLOCKS__
             sum(dist_matrix[a][b] for a, b in zip(nodes, nodes[1:])) if used else 0
         )
         total_distance += route_distance
+        if used and time_dimension is not None and time_matrix is None:
+            instant_trips += sum(
+                lengths[a][b] > 0 and travel_time(a, b, vehicle_speeds[vehicle_id]) == 0
+                for a, b in zip(nodes, nodes[1:])
+            )
         route: dict[str, Any] = {
             "vehicle_id": vehicles[vehicle_id].get("id", vehicle_id),
             "vehicle_index": vehicle_id,
@@ -485,6 +505,11 @@ __BLOCKS__
         warnings.append(
             f"Time ran out with {len(dropped_location_ids)} stops skipped; "
             "a longer time limit may serve more of them."
+        )
+    if instant_trips:
+        warnings.append(
+            f"{instant_trips} trips on these routes are shorter than half a time unit and count "
+            "as 0; a smaller time unit (e.g. seconds instead of minutes) is more exact."
         )
 
     # Leave out costs that exist only inside the solver.

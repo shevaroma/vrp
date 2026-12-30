@@ -42,6 +42,26 @@ describe("form values in the query string", () => {
     expect(paramsToFormValues(params, defaults)).toEqual(defaults);
   });
 
+  it("keeps the average speed, also when it was cleared", () => {
+    const defaults = cloneFormDefaults();
+    for (const speed_kmh of [28.5, null]) {
+      const values = { ...cloneFormDefaults(), speed_kmh };
+      values.distance_metric = "haversine";
+      values.time_unit = "seconds";
+      const params = formValuesToParams(values, defaults);
+      expect(paramsToFormValues(params, defaults)).toEqual(values);
+    }
+  });
+
+  it("converts the speed of an older link with real coordinates", () => {
+    const params = new URLSearchParams("distance_metric=haversine&speed=500");
+    expect(paramsToFormValues(params, cloneFormDefaults())).toMatchObject({
+      speed: null,
+      speed_kmh: 30,
+      time_unit: "minutes",
+    });
+  });
+
   it("does not mutate the defaults", () => {
     const defaults = cloneFormDefaults();
     paramsToFormValues(

@@ -67,6 +67,8 @@ def random_config(seed: int) -> dict[str, Any]:
     else:
         if rnd.random() < 0.25:
             cfg["speed"] = unit * rnd.choice([0.5, 2, 3])
+        elif metric == "haversine":
+            cfg["speed"] = unit
         if rnd.random() < 0.2:
             rnd.choice(vehicles)["speed"] = unit * rnd.choice([0.5, 2, 4])
     if rnd.random() < 0.25:

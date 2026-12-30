@@ -1,3 +1,5 @@
+import { DEFAULT_SPEED_KMH } from "@/lib/speed";
+
 import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 
 const DEFAULT_EDITORS: BuilderEditors = {
@@ -17,6 +19,8 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
   distance_metric: "euclidean",
   distance_scale: 1,
   speed: null,
+  speed_kmh: DEFAULT_SPEED_KMH,
+  time_unit: "minutes",
   constraints: {
     capacity: true,
     // Preferences: applied only when the data supports them.

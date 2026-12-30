@@ -1188,6 +1188,44 @@ def test_chosen_depot_that_no_vehicle_uses_is_left_out() -> None:
     assert result["dropped_location_ids"] == []
 
 
+# --- travel times -----------------------------------------------------------
+
+
+def test_travel_times_that_mostly_round_to_zero_are_an_error() -> None:
+    cfg = {
+        "locations": line_locations([0, 10, 20]),
+        "vehicles": [{"id": 1, "speed": 60}],
+        "constraints": {"max_route_time": 5},
+    }
+    result = solve(cfg)
+    assert result["status"] == "error"
+    assert "6 of 6 trips are shorter than half a time unit" in result["message"]
+
+
+def test_a_few_short_trips_only_get_a_warning() -> None:
+    result = solve({
+        "locations": line_locations([0, 100, 101, 200, 300]),
+        "vehicles": [{"id": 1, "speed": 10}],
+        "constraints": {"max_route_time": 100},
+    })
+    assert result["status"] == "success"
+    assert "1 trips on these routes" in result["warnings"][0]
+
+
+def test_real_coordinates_without_a_speed_in_raw_config_are_an_error() -> None:
+    cfg = {
+        "locations": [{"id": 0, "x": 30.5, "y": 50.4}, {"id": 1, "x": 30.6, "y": 50.4}],
+        "vehicles": [{"id": 1}],
+        "distance_metric": "haversine",
+        "speed": 583,
+        "constraints": {"max_route_time": 100},
+    }
+    assert solve(cfg)["routes"][0]["arrival_times"] == [0, 12, 24]
+    result = solve(cfg, raw_cfg={**cfg, "speed": None})
+    assert result["status"] == "error"
+    assert "need a speed" in result["message"]
+
+
 # --- defaults -------------------------------------------------------------
 
 

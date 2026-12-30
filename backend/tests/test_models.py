@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from app.models import MAX_NUMBER, RoutingConfig
 
-from .conftest import line_locations
+from .conftest import line_locations, solve
 
 
 def base_cfg(**overrides: Any) -> dict[str, Any]:
@@ -200,6 +200,38 @@ def test_coordinates_that_round_to_zero_need_distance_scale() -> None:
     locations = [{"id": i, "x": 50.45 + i * 0.01, "y": 30.52} for i in range(3)]
     assert_invalid(base_cfg(locations=locations), "distance_scale")
     RoutingConfig.model_validate(base_cfg(locations=locations, distance_scale=1000))
+
+
+def test_real_coordinates_need_a_speed_when_times_are_used() -> None:
+    cfg = base_cfg(distance_metric="haversine", constraints={"time_windows": True})
+    assert_invalid(cfg, "real coordinates need an average speed when times are used")
+    assert_invalid(
+        {**cfg, "vehicles": [{"id": 1, "speed": 500}, {"id": 2}]}, "need an average speed"
+    )
+
+    RoutingConfig.model_validate({**cfg, "speed": 583})
+    RoutingConfig.model_validate({**cfg, "vehicles": [{"id": 1, "speed": 500}]})
+    RoutingConfig.model_validate({**cfg, "time_matrix": [[0] * 4] * 4})
+    RoutingConfig.model_validate({**cfg, "constraints": {}})
+
+
+@pytest.mark.parametrize(
+    "times", [{"service_time": 5}, {"loading_slots": 1, "loading_time": 5}], ids=str
+)
+def test_times_at_an_unused_depot_need_no_speed(times: dict[str, Any]) -> None:
+    locations = line_locations([0, 10, 20, 30])
+    locations[0].update(times)
+    cfg = base_cfg(
+        locations=locations,
+        depot_id=0,
+        distance_metric="haversine",
+        objective={"weights": {"distance": 1, "minimize_max_route": 1}},
+    )
+    assert_invalid(cfg, "need an average speed")
+
+    cfg["vehicles"] = [{"id": 1, "start_id": 3, "end_id": 3}]
+    RoutingConfig.model_validate(cfg)
+    assert solve(cfg)["status"] == "success"
 
 
 @pytest.mark.parametrize("strategy", ["EVALUATOR_STRATEGY", "SWEEP", "FASTEST"])

@@ -6,6 +6,7 @@ import { cloneFormDefaults } from "@/lib/builder-defaults";
 import { toEditorText } from "@/lib/editor-text";
 import { upgradeConfig } from "@/lib/legacy-positions";
 import { describeJsonError } from "@/lib/payload-utils";
+import { toKmh } from "@/lib/speed";
 
 import type { RoutingConfigPayload } from "@/api/schemas";
 import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
@@ -59,6 +60,24 @@ const zConfigFile = zRoutingConfig
     },
   );
 
+const loadSpeed = (
+  config: z.output<typeof zConfigFile>,
+  defaults: BuilderFormValues,
+) => {
+  const { speed_kmh, time_unit } = defaults;
+  const speed = config.speed ?? null;
+  if (config.distance_metric !== "haversine") {
+    return { speed, speed_kmh, time_unit };
+  }
+  if (speed === null) {
+    // A time matrix needs no speed; otherwise show that the file has none.
+    const kmh = config.time_matrix ? speed_kmh : null;
+    return { speed, speed_kmh: kmh, time_unit };
+  }
+  const { kmh, unit } = toKmh(speed);
+  return { speed: null, speed_kmh: kmh, time_unit: unit };
+};
+
 /** Splits a request file into form values and editor contents. Throws a readable error. */
 export const parseConfig = (
   text: string,
@@ -83,7 +102,7 @@ export const parseConfig = (
       depot_id: config.depot_id ?? null,
       distance_metric: config.distance_metric,
       distance_scale: config.distance_scale,
-      speed: config.speed ?? null,
+      ...loadSpeed(config, defaults),
       constraints: raw.constraints
         ? {
             // Off only because the data lacked it: keep the preference on.

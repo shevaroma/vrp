@@ -62,6 +62,16 @@ describe("parseConfig", () => {
     expect(load(MINIMAL).values).toEqual(cloneFormDefaults());
   });
 
+  it("shows the speed of a file with real coordinates in km/h", () => {
+    const config = { ...MINIMAL, distance_metric: "haversine" };
+    const { values, editors } = load({ ...config, speed: 583 });
+    expect(values).toMatchObject({ speed_kmh: 34.98, time_unit: "minutes" });
+    expect(buildPayload(values, editors).speed).toBe(583);
+
+    expect(load(config).values.speed_kmh).toBeNull();
+    expect(load({ ...config, time_matrix: [[0]] }).values.speed_kmh).toBe(35);
+  });
+
   it("follows the backend when the constraints block omits a rule", () => {
     const vehicles = [{ id: 1, capacity: 5 }];
     const { values } = load({ ...MINIMAL, vehicles, constraints: {} });

@@ -707,7 +707,7 @@
               }
             ],
             "title": "Speed",
-            "description": "Unscaled distance units per time unit, so travel time = distance / speed (default 1)."
+            "description": "Unscaled distance units per time unit, so travel time = distance / speed (default 1; haversine has no default when times are used)."
           },
           "time_matrix": {
             "anyOf": [

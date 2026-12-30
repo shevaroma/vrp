@@ -252,7 +252,7 @@ class RoutingConfig(_Model):
     )
     speed: PositiveFloat | None = Field(
         default=None,
-        description="Unscaled distance units per time unit, so travel time = distance / speed (default 1).",
+        description="Unscaled distance units per time unit, so travel time = distance / speed (default 1; haversine has no default when times are used).",
     )
     time_matrix: list[list[Quantity]] | None = Field(
         default=None, description="Travel times between locations; replaces distance / speed."
@@ -293,6 +293,28 @@ class RoutingConfig(_Model):
     def depot_ids(self) -> set[int]:
         """Locations used as a vehicle start or end, and the chosen depot."""
         return self.end_ids() | (set() if self.depot_id is None else {self.depot_id})
+
+    def uses_time(self) -> bool:
+        """Whether a setting depends on travel times."""
+        weights = self.objective.weights or {}
+        # The solver leaves out a chosen depot that no vehicle uses.
+        unused = {self.depot_id} - self.end_ids()
+        locations = [loc for loc in self.locations if loc.id not in unused]
+        has_time_data = (
+            self.time_matrix is not None
+            or any(item.speed for item in (self, *self.vehicles))
+            or any(loc.service_time or loc.loading_time or loc.unloading_time for loc in locations)
+        )
+        return bool(
+            self.constraints.time_windows
+            or self.constraints.max_route_time
+            or any(v.max_route_time for v in self.vehicles)
+            or weights.get("total_time")
+            or (weights.get("minimize_max_route") and has_time_data)
+            or any(
+                loc.loading_slots and (loc.loading_time or loc.unloading_time) for loc in locations
+            )
+        )
 
     @model_validator(mode="after")
     def validate_consistency(self) -> Self:
@@ -340,6 +362,18 @@ class RoutingConfig(_Model):
             check_square("time_matrix", self.time_matrix)
             if self.speed is not None or any(v.speed is not None for v in self.vehicles):
                 raise ValueError("use either time_matrix or speed, not both")
+
+        has_speeds = self.speed is not None or all(v.speed is not None for v in self.vehicles)
+        if (
+            self.distance_metric == DistanceMetric.HAVERSINE
+            and self.time_matrix is None
+            and not has_speeds
+            and self.uses_time()
+        ):
+            raise ValueError(
+                "real coordinates need an average speed when times are used, e.g. 35 km/h "
+                "(in JSON: speed 583, in meters per minute)"
+            )
 
         depot_ids = self.depot_ids()
 

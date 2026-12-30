@@ -1,7 +1,7 @@
 "use client";
 
 import { type ComponentProps } from "react";
-import { Controller, type UseFormReturn } from "react-hook-form";
+import { Controller, useWatch, type UseFormReturn } from "react-hook-form";
 
 import { DepotSelect } from "@/components/builder/depot-select";
 import { FieldError } from "@/components/builder/field-error";
@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DISTANCE_METRICS } from "@/lib/builder-constants";
+import { TIME_UNIT_OPTIONS } from "@/lib/speed";
+import { cn } from "@/lib/utils";
 
 import type { Location } from "@/api/schemas";
 import type { BuilderFormValues } from "@/types/builder-models";
@@ -43,6 +45,27 @@ function NumberInput({ value, onChange, ...props }: NumberInputProps) {
   );
 }
 
+/** The same for an optional number; an empty field becomes null. */
+function OptionalNumberInput({
+  value,
+  onChange,
+  ...props
+}: Omit<NumberInputProps, "value" | "onChange"> & {
+  value: number | null;
+  onChange: (value: number | null) => void;
+}) {
+  return (
+    <Input
+      type="number"
+      {...props}
+      value={value ?? ""}
+      onChange={(event) => {
+        onChange(event.target.value === "" ? null : event.target.valueAsNumber);
+      }}
+    />
+  );
+}
+
 interface ScenarioBasicsCardProps {
   form: UseFormReturn<BuilderFormValues>;
   locations: Location[];
@@ -54,6 +77,24 @@ export function ScenarioBasicsCard({
   locations,
   timeMatrixProvided = false,
 }: ScenarioBasicsCardProps) {
+  const [metric, timeUnit] = useWatch({
+    control: form.control,
+    name: ["distance_metric", "time_unit"],
+  });
+  const realCoordinates = metric === "haversine";
+  const speed = realCoordinates
+    ? ({
+        name: "speed_kmh",
+        label: "Average speed (km/h)",
+        placeholder: "",
+        hint: "An average with traffic included.",
+      } as const)
+    : ({
+        name: "speed",
+        label: "Travel speed",
+        placeholder: "1",
+        hint: "Distance units per time unit.",
+      } as const);
   return (
     <Card>
       <CardHeader>
@@ -101,7 +142,12 @@ export function ScenarioBasicsCard({
             />
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div
+          className={cn(
+            "grid gap-4",
+            realCoordinates ? "sm:grid-cols-2" : "sm:grid-cols-3",
+          )}
+        >
           <div className="space-y-2">
             <Label htmlFor="depot_id">Depot</Label>
             <Controller
@@ -138,39 +184,65 @@ export function ScenarioBasicsCard({
             <FieldError control={form.control} name="distance_scale" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="speed">Travel speed</Label>
+            <Label htmlFor={speed.name}>{speed.label}</Label>
             <Controller
+              key={speed.name}
               control={form.control}
-              name="speed"
+              name={speed.name}
               render={({ field }) => (
-                <Input
-                  id="speed"
-                  type="number"
+                <OptionalNumberInput
+                  id={speed.name}
                   min={0}
                   step="any"
-                  placeholder="1"
+                  placeholder={speed.placeholder}
                   disabled={timeMatrixProvided}
-                  name={field.name}
-                  ref={field.ref}
-                  onBlur={field.onBlur}
-                  value={field.value ?? ""}
-                  onChange={(event) => {
-                    field.onChange(
-                      event.target.value === ""
-                        ? null
-                        : event.target.valueAsNumber,
-                    );
-                  }}
+                  {...field}
                 />
               )}
             />
             <p className="text-xs text-muted-foreground">
               {timeMatrixProvided
                 ? "The travel time matrix is used instead."
-                : "Distance units per time unit."}
+                : speed.hint}
             </p>
-            <FieldError control={form.control} name="speed" />
+            <FieldError control={form.control} name={speed.name} />
           </div>
+          {realCoordinates ? (
+            <div className="space-y-2">
+              <Label htmlFor="time_unit">Times are in</Label>
+              <Controller
+                control={form.control}
+                name="time_unit"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    disabled={timeMatrixProvided}
+                    onValueChange={(value) => {
+                      // As above: ignore the "" a form reset reports.
+                      if (value) {
+                        field.onChange(value);
+                      }
+                    }}
+                  >
+                    <SelectTrigger id="time_unit" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TIME_UNIT_OPTIONS.map((unit) => (
+                        <SelectItem key={unit} value={unit}>
+                          {unit}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              <p className="text-xs text-muted-foreground">
+                Every time in your data. A vehicle&apos;s own speed is in meters
+                per {timeUnit.slice(0, -1)}.
+              </p>
+            </div>
+          ) : null}
         </div>
         <div className="space-y-2">
           <Label htmlFor="description">Description</Label>

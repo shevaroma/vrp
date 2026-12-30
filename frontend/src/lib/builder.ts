@@ -17,6 +17,7 @@ import {
   parseRequiredArray,
   PayloadError,
 } from "@/lib/payload-utils";
+import { fromKmh } from "@/lib/speed";
 
 import type { Location, RoutingConfigPayload, Vehicle } from "@/api/schemas";
 import type {
@@ -34,6 +35,13 @@ export const constraintAvailability = (
   capacity: vehicles.some((vehicle) => vehicle.capacity != null),
   timeWindows: locations.some((location) => location.time_window != null),
 });
+
+const travelSpeed = (values: BuilderFormValues): number | null => {
+  if (values.distance_metric !== "haversine") {
+    return values.speed;
+  }
+  return values.speed_kmh && fromKmh(values.speed_kmh, values.time_unit);
+};
 
 export const buildPayload = (
   values: BuilderFormValues,
@@ -107,7 +115,7 @@ export const buildPayload = (
     distance_metric: values.distance_metric,
     distance_matrix,
     distance_scale: values.distance_scale,
-    speed: time_matrix ? null : values.speed,
+    speed: time_matrix ? null : travelSpeed(values),
     time_matrix,
     constraints,
     objective: buildObjective(values, {

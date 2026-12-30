@@ -6,6 +6,7 @@ import {
   zLocalSearchMetaheuristic,
 } from "@/api/schemas";
 import { SELF_STOPPING_METAHEURISTICS } from "@/lib/builder-constants";
+import { TIME_UNIT_OPTIONS } from "@/lib/speed";
 
 // Empty or unparsable number inputs are NaN; replace zod's "received NaN" message.
 const number = z.number({ error: "Enter a number" });
@@ -22,6 +23,9 @@ export const builderFormSchema = z.object({
   distance_metric: zDistanceMetric,
   distance_scale: number.positive("Distance scale must be greater than 0"),
   speed: number.positive("Speed must be greater than 0").nullable(),
+  // Used instead of `speed` with real coordinates.
+  speed_kmh: number.positive("Speed must be greater than 0").nullable(),
+  time_unit: z.enum(TIME_UNIT_OPTIONS),
   constraints: z.object({
     capacity: z.boolean(),
     time_windows: z.boolean(),

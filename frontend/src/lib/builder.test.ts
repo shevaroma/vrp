@@ -128,15 +128,19 @@ describe("buildPayload", () => {
 
 describe("travel model", () => {
   it("sends speed when no time matrix is given", () => {
-    const payload = buildPayload(
-      values({ speed: 2.5, distance_metric: "haversine" }),
-      editors(),
-    );
-    expect(payload).toMatchObject({
-      distance_metric: "haversine",
-      speed: 2.5,
-      time_matrix: null,
-    });
+    const payload = buildPayload(values({ speed: 2.5 }), editors());
+    expect(payload).toMatchObject({ speed: 2.5, time_matrix: null });
+  });
+
+  it("converts km/h for real coordinates", () => {
+    const speedOf = (overrides: Partial<BuilderFormValues>) =>
+      buildPayload(
+        values({ distance_metric: "haversine", speed: 2.5, ...overrides }),
+        editors(),
+      ).speed;
+    expect(speedOf({})).toBeCloseTo(583.33, 2); // 35 km/h in meters per minute
+    expect(speedOf({ speed_kmh: 36, time_unit: "seconds" })).toBe(10);
+    expect(speedOf({ speed_kmh: null })).toBeNull();
   });
 
   it("drops speed when a time matrix is given", () => {

@@ -14,7 +14,7 @@ The JSON accepted by the API and by **Load JSON** in the builder.
 | `depot_id` | Where vehicles start and end by default (default: the first location) |
 | `distance_metric` | `euclidean` (default), `haversine` (`x` = longitude, `y` = latitude, meters) or `matrix` (needs `distance_matrix`) |
 | `distance_scale` | Multiplies euclidean and haversine distances, and every cost, before rounding to integers (default 1). It only adds precision: 10 keeps one decimal |
-| `speed`, `time_matrix` | Travel time is distance / speed (default 1), or comes from the matrix; use one |
+| `speed`, `time_matrix` | Travel time is distance / speed (default 1), or comes from the matrix; use one. See [Speed](#speed) for real coordinates |
 | `constraints` | `capacity`, `time_windows` (booleans); `max_route_distance`, `max_route_time` (0 or null = no limit) |
 | `objective.weights` | `distance` (default 1), `vehicles_used`, `fixed_costs`, `total_time`, `tardiness`, `resource_usage`, `minimize_max_route`. All but `distance` and `fixed_costs` must be whole numbers. Without any weight above 0, distance counts. `minimize_max_route` uses each route's duration when there is any time data (a speed, a time matrix, service or loading times), else its distance |
 | `pickups_deliveries` | `{pickup_id, delivery_id}` pairs served in order by one vehicle; with `capacity`, every location with demand must be in a pair |
@@ -26,6 +26,18 @@ The JSON accepted by the API and by **Load JSON** in the builder.
 Locations are referenced by their `id`, and `allowed_vehicle_ids` are vehicle `id` values. Matrix rows and columns follow the order of `locations`. `demand` on a vehicle's start or end location is ignored. A stop that no vehicle may serve (`skills`, `allowed_vehicle_ids`) is dropped if it is optional, by `penalties` or `allow_partial_solution`; otherwise the solver returns an error naming it. A `tardiness` weight (needs `time_windows`) makes window ends soft. Metaheuristics other than `AUTOMATIC` and `GREEDY_DESCENT` run until the time limit, so it must be above 0.
 
 A `depot_id` that no vehicle starts or ends at is left out of the plan. Limits only apply to vehicles that are used.
+
+## Speed
+
+With `haversine`, distances are in meters, so `speed` is in meters per time unit. It is required when anything uses times:
+
+| Times are in | 35 km/h is |
+|---|---|
+| seconds | 9.72 |
+| minutes | 583 |
+| hours | 35000 |
+
+The builder asks for km/h and the time unit instead, and starts with 35 km/h. If half of all trips or more would round to 0 time units, the solver returns an error; use a smaller unit then.
 
 ## Results
 

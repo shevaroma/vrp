@@ -4,6 +4,7 @@ import {
   zLocalSearchMetaheuristic,
 } from "@/api/schemas";
 import { cloneEditorDefaults } from "@/lib/builder-defaults";
+import { TIME_UNIT_OPTIONS, toKmh } from "@/lib/speed";
 
 import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 
@@ -17,6 +18,8 @@ const SHARED_FIELDS: {
   path: string;
   kind: FieldKind;
   options?: readonly string[];
+  /** Empty differs from the default, so it is kept as an empty param. */
+  clearable?: boolean;
 }[] = [
   { path: "name", kind: "text" },
   { path: "description", kind: "text" },
@@ -24,6 +27,8 @@ const SHARED_FIELDS: {
   { path: "distance_metric", kind: "text", options: zDistanceMetric.options },
   { path: "distance_scale", kind: "number" },
   { path: "speed", kind: "number" },
+  { path: "speed_kmh", kind: "number", clearable: true },
+  { path: "time_unit", kind: "text", options: TIME_UNIT_OPTIONS },
   { path: "constraints.capacity", kind: "boolean" },
   { path: "constraints.time_windows", kind: "boolean" },
   { path: "constraints.max_route_distance", kind: "number" },
@@ -86,7 +91,10 @@ export const formValuesToParams = (
   defaults: BuilderFormValues,
 ): URLSearchParams => {
   const params = new URLSearchParams();
-  for (const { path, kind } of SHARED_FIELDS) {
+  for (const { path, kind, clearable } of SHARED_FIELDS) {
+    if (path === "speed" && values.distance_metric === "haversine") {
+      continue; // unused; only older links have it, see paramsToFormValues
+    }
     const value = getPath(values, path);
     const fallback = getPath(defaults, path);
     if (kind === "text") {
@@ -98,6 +106,8 @@ export const formValuesToParams = (
     } else if (kind === "number") {
       if (Number.isFinite(value) && value !== fallback) {
         params.set(path, String(value));
+      } else if (clearable && value === null) {
+        params.set(path, "");
       }
     } else if (typeof value === "boolean" && value !== fallback) {
       params.set(path, String(value));
@@ -112,7 +122,7 @@ export const paramsToFormValues = (
   defaults: BuilderFormValues,
 ): BuilderFormValues => {
   const values = structuredClone(defaults);
-  for (const { path, kind, options } of SHARED_FIELDS) {
+  for (const { path, kind, options, clearable } of SHARED_FIELDS) {
     const raw = params.get(path);
     if (raw === null) {
       continue;
@@ -125,10 +135,17 @@ export const paramsToFormValues = (
       const parsed = Number(raw);
       if (raw.trim() !== "" && Number.isFinite(parsed)) {
         setPath(values, path, parsed);
+      } else if (clearable && raw === "") {
+        setPath(values, path, null);
       }
     } else if (raw === "true" || raw === "false") {
       setPath(values, path, raw === "true");
     }
+  }
+  // An older link has the speed in meters per time unit.
+  if (values.distance_metric === "haversine" && values.speed) {
+    const { kmh, unit } = toKmh(values.speed);
+    return { ...values, speed: null, speed_kmh: kmh, time_unit: unit };
   }
   return values;
 };
