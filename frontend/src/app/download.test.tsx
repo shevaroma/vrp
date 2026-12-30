@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BuilderPage from "@/app/page";
 import { useBuilderStore } from "@/lib/builder";
 import { API_BASE_URL } from "@/lib/utils";
+import { stubFetch } from "@/test/stub-fetch";
 
 const LOCATIONS = [
   { id: 0, x: 0, y: 0 },
@@ -48,7 +49,7 @@ beforeEach(() => {
   useBuilderStore.setState(useBuilderStore.getInitialState());
   fetchMock.mockReset();
   createObjectURL.mockClear();
-  vi.stubGlobal("fetch", fetchMock);
+  stubFetch(fetchMock);
   // jsdom has no object URLs.
   Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
 });

@@ -16,6 +16,7 @@ import { SolveResultCard } from "@/components/builder/solve-result-card";
 import { SolverObjectiveCard } from "@/components/builder/solver-objective-card";
 import { Button } from "@/components/ui/button";
 import { useBuilderSubmission } from "@/hooks/use-builder-submission";
+import { useConfigCheck } from "@/hooks/use-config-check";
 import { useFileDrop } from "@/hooks/use-file-drop";
 import { usePreviewState } from "@/hooks/use-preview-state";
 import { useShareableUrl } from "@/hooks/use-shareable-url";
@@ -72,6 +73,8 @@ export default function BuilderPage() {
     editors,
   );
   const { solve, isSolving, onSolve } = useSolve(editors);
+  const rejection = useConfigCheck(preview.json);
+  const canSubmit = preview.isValid && rejection === null;
 
   useShareableUrl(form, initialValues, preview.values, editors, setEditor);
 
@@ -189,9 +192,11 @@ export default function BuilderPage() {
                 className={cn(
                   "min-w-0 flex-1 basis-44 truncate text-sm text-muted-foreground",
                   Object.keys(preview.errors).length > 0 && "text-red-600",
+                  rejection && "break-words whitespace-pre-line text-red-600",
                 )}
               >
                 {preview.error ??
+                  rejection ??
                   `${preview.locations.length.toString()} locations, ${preview.vehicleCount.toString()} vehicles`}
               </p>
             )}
@@ -208,7 +213,7 @@ export default function BuilderPage() {
                 type="submit"
                 variant="outline"
                 className="gap-2"
-                disabled={isGenerating || !preview.isValid}
+                disabled={isGenerating || !canSubmit}
               >
                 {isGenerating ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -220,7 +225,7 @@ export default function BuilderPage() {
               <Button
                 type="button"
                 className="gap-2"
-                disabled={isSolving || !preview.isValid}
+                disabled={isSolving || !canSubmit}
                 onClick={() => {
                   void form.handleSubmit(onSolve)();
                 }}

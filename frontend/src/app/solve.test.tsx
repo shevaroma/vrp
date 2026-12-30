@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BuilderPage from "@/app/page";
 import { useBuilderStore } from "@/lib/builder";
 import { API_BASE_URL } from "@/lib/utils";
+import { stubFetch } from "@/test/stub-fetch";
 
 const LOCATIONS = [
   { id: 100, name: "Warehouse", x: 0, y: 0 },
@@ -59,7 +60,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
   useBuilderStore.setState(useBuilderStore.getInitialState());
   fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
+  stubFetch(fetchMock);
 });
 
 afterEach(() => {
@@ -112,6 +113,42 @@ describe("Solve", () => {
     await user.click(solveButton);
 
     expect(await screen.findByText("Solve result")).toBeInTheDocument();
+  });
+
+  it("shows what the backend would reject before solving", async () => {
+    const check = vi.fn(() =>
+      Promise.resolve(
+        jsonResponse(
+          {
+            detail: {
+              id: "op-1",
+              errors: [
+                {
+                  loc: ["body"],
+                  msg: "Value error, vehicle ids must be unique",
+                },
+              ],
+            },
+          },
+          422,
+        ),
+      ),
+    );
+    stubFetch(fetchMock, check);
+    const { user, solveButton } = await setup();
+
+    expect(
+      await screen.findByText("vehicle ids must be unique"),
+    ).toBeInTheDocument();
+    expect(solveButton).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Download script" }),
+    ).toBeDisabled();
+
+    check.mockResolvedValue(new Response(null, { status: 204 }));
+    await user.type(screen.getByLabelText("Scenario name"), "!");
+    expect(solveButton).toBeEnabled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("marks the result stale once the configuration changes", async () => {

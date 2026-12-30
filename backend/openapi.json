@@ -119,6 +119,34 @@
         }
       }
     },
+    "/model/validate": {
+      "post": {
+        "tags": [
+          "validator"
+        ],
+        "summary": "Validate",
+        "description": "Report what is wrong with a configuration, without solving it.",
+        "operationId": "validate_model_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Invalid configuration: `{detail: {id, errors}}`."
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": [

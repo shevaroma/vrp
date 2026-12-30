@@ -53,6 +53,14 @@ def test_invalid_config_returns_422_with_operation_id() -> None:
     assert all("input" not in error for error in detail["errors"])
 
 
+def test_validate_reports_errors_without_solving() -> None:
+    assert client.post("/model/validate", json=payload()).status_code == 204
+
+    response = client.post("/model/validate", json=payload(depot_id=5))
+    assert response.status_code == 422
+    assert "depot_id 5" in response.json()["detail"]["errors"][0]["msg"]
+
+
 def test_malformed_json_returns_422() -> None:
     response = client.post(
         "/model/generate", content=b"{", headers={"Content-Type": "application/json"}

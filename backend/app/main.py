@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.routers import generate, solve
+from app.routers import generate, solve, validate
 from app.routers.service import MAX_REQUEST_BYTES, OPERATION_ID_HEADER, new_id, sanitize_errors
 
 logger = logging.getLogger("vrp")
@@ -129,6 +129,7 @@ app.add_middleware(
 )
 app.include_router(generate.router, prefix="/model", tags=["generator"])
 app.include_router(solve.router, prefix="/model", tags=["solver"])
+app.include_router(validate.router, prefix="/model", tags=["validator"])
 
 
 @app.get("/", tags=["health"])

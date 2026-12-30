@@ -242,6 +242,13 @@ export const zSolveModelSolvePostResponse = z.discriminatedUnion('status', [
     zSolveError
 ]);
 
+export const zValidateModelValidatePostBody = zRoutingConfig;
+
+/**
+ * Successful Response
+ */
+export const zValidateModelValidatePostResponse = z.void();
+
 /**
  * Response Root  Get
  *

@@ -17,6 +17,7 @@ import {
   EDITORS_HASH_KEY,
   encodeEditors,
 } from "@/lib/share-state";
+import { stubFetch } from "@/test/stub-fetch";
 
 const LOCATIONS = JSON.stringify([
   { id: 0, x: 0, y: 0 },
@@ -45,6 +46,7 @@ const setup = () => {
 };
 
 beforeEach(() => {
+  stubFetch(fetch);
   window.history.replaceState(null, "", "/");
   useBuilderStore.setState(useBuilderStore.getInitialState());
 });

@@ -14,6 +14,7 @@ uvicorn app.main:app --reload
 ```
 
 - `POST /model/generate` downloads the solver as a `.py` file; run it with `python <file>.py config.json`.
+- `POST /model/validate` only checks a configuration: 204 if it is valid, 422 with the errors if not.
 - `POST /model/solve` runs it and returns the routes. It answers 200 even without a solution, so check `status`.
 
 Interactive API docs with the full schema: http://127.0.0.1:8000/docs.

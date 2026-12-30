@@ -126,7 +126,10 @@ const formatValidationError = (error: unknown): string => {
   if (!isRecord(error)) {
     return String(error);
   }
-  const msg = typeof error.msg === "string" ? error.msg : "Invalid value";
+  const msg =
+    typeof error.msg === "string"
+      ? error.msg.replace(/^Value error, /, "")
+      : "Invalid value";
   const loc = Array.isArray(error.loc)
     ? error.loc.filter((part) => part !== "body").map(String)
     : [];
