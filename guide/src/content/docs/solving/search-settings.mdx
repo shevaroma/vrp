@@ -1,0 +1,40 @@
+---
+title: Search settings
+description: Get a better plan by searching longer.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Planning routes is hard even for computers. With 15 stops, there are over a trillion possible orders for a single vehicle. The app can't try them all. It makes a first plan quickly, and then improves it step by step.
+
+The solver is [Google OR-Tools](https://developers.google.com/optimization/routing).
+
+The normal settings are fine for most plans. If you want a better one, set **Local search metaheuristic** to `GUIDED_LOCAL_SEARCH`.
+
+The search then doesn't stop at the first good plan, but goes on until the **Search time** is up. That's 10 seconds, unless you change it.
+
+## Example
+
+This is the plan from [Time windows](../../data/time-windows/), where the total distance was 74. A longer search finds one with 72:
+
+<Plan example="longer-search" mark={['"solver_options"', '"local_search_metaheuristic": "GUIDED_LOCAL_SEARCH"', '"time_limit_seconds": 2']} />
+
+## The settings
+
+| In the app | In a file | Meaning |
+|---|---|---|
+| First solution strategy | `first_solution_strategy` | How the first plan is made. If yours finds nothing, others are tried by themselves |
+| Local search metaheuristic | `local_search_metaheuristic` | How the plan is improved. `AUTOMATIC` and `GREEDY_DESCENT` stop by themselves, the others use the whole search time |
+| Search time (seconds) | `time_limit_seconds` | The longest time to search |
+| OR-Tools logs | `log_search` | Technical messages, only in the downloaded script |
+
+## How large can a plan be?
+
+| At most | In the app | In a downloaded script |
+|---|---|---|
+| Locations | 2,000 | 10,000 |
+| Locations with [real roads](../../data/real-coordinates/#real-roads) | 100 | 100 |
+| Vehicles | 1,000 | 1,000 |
+| Search time | 60 seconds | 1 hour |
+
+A plan with thousands of stops and time windows can need the full 60 seconds just to find a first solution.

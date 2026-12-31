@@ -47,6 +47,17 @@ export default defineConfig({
             "data/custom-limits",
           ],
         },
+        {
+          label: "Get a better plan",
+          items: [
+            "solving/goals",
+            "solving/reading-the-result",
+            "solving/no-solution",
+            "solving/search-settings",
+            "solving/running-the-script",
+          ],
+        },
+        { label: "Reference", items: ["reference/fields", "reference/words"] },
       ],
     }),
   ],

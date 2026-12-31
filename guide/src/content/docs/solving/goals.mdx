@@ -1,0 +1,50 @@
+---
+title: Goals
+description: Tell the app what a good plan is.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Without other wishes, the best plan is the one with the **shortest total distance**. If something else matters to you as well, set the sliders under **Objective weights** (`objective.weights` in a file).
+
+Rules under **Constraints** must be followed, or there is no plan. The sliders here only say what to prefer when several plans fit. The one exception is **Late arrivals**: it allows [being late](../../data/time-windows/#being-late-is-sometimes-fine), at a price.
+
+## Shortest or fair?
+
+Two vehicles are available. The shortest plan uses only one of them, and that driver does all the work:
+
+<Plan example="shortest" routesOnly />
+
+Now add **Longest route** with a weight of 10. The app keeps the longest route as short as it can, so the work is shared:
+
+<Plan example="balanced" routesOnly />
+
+Together, the vehicles now drive 67 instead of 58. But the longest route is 34 instead of 58, so everyone is home much earlier.
+
+In a file, that is:
+
+```json
+"objective": {"weights": {"distance": 1, "minimize_max_route": 10}}
+```
+
+## All goals
+
+| In the app | In a file | Each point of weight costs |
+|---|---|---|
+| Distance | `distance` | 1 for every unit of distance |
+| Vehicles used | `vehicles_used` | 1 for every vehicle that leaves |
+| Fixed costs | `fixed_costs` | The vehicle's own `fixed_cost`, for every vehicle that leaves |
+| Total route time | `total_time` | 1 for every unit of time on the road, stops and waiting included |
+| Late arrivals | `tardiness` | 1 for every unit of time that a [time window](../../data/time-windows/) is missed by |
+| Resource usage | `resource_usage` | 1 for every unit used of a [custom limit](../../data/custom-limits/) |
+| Longest route | `minimize_max_route` | 1 for every unit of the longest route: its time if your data has times, else its distance |
+
+## Choosing the numbers
+
+The app adds everything up and looks for the plan with the **lowest sum**. So a weight says how much one thing is worth compared with distance.
+
+An example: with **Distance** at 1 and **Vehicles used** at 50, a second vehicle is sent only if it saves more than 50 units of distance.
+
+- Change one weight at a time, and compare the routes.
+- If a goal seems to do nothing, its weight is probably too small compared with your distances.
+- With real coordinates, distances are in meters. One unit is tiny then, so the other weights must be much larger. If a slider doesn't go far enough, lower **Distance** instead, for example to 0.1.

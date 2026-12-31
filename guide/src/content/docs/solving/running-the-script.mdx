@@ -1,0 +1,32 @@
+---
+title: Running the script
+description: Use the plan without the app.
+---
+
+import { Steps } from "@astrojs/starlight/components";
+
+**Download script** gives you a small Python program that solves your plan without the app. Use it to search longer than 60 seconds, to plan every morning automatically, or as a start for your own program.
+
+<Steps>
+
+1. Press **Download script**. Then open **Request JSON** below the map and press **Download JSON**. The first file is the program, and the second one is your data.
+
+2. Open a terminal in the folder with both files and run the program with your data. Use the names of your two files:
+
+   ```bash
+   uv run --python 3.13 --with ortools my-plan.py my-plan.json
+   ```
+
+</Steps>
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/) installs Python and the solver by itself the first time.
+
+It prints the result as JSON, with the same numbers that the app shows. [All fields](../../reference/fields/#the-result) explains each of them.
+
+With [real roads](../../data/real-coordinates/#real-roads), the program looks them up each time, so it needs the internet. It doesn't print the lines for a map.
+
+## New data, same script
+
+You can change the stops and vehicles in the JSON file and run the same script again.
+
+If you start using a *new kind of rule*, such as time windows, download the script again. The program contains only the rules that your plan used when you downloaded it, and warns you if one is missing.

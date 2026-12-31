@@ -1,0 +1,40 @@
+---
+title: Reading the result
+description: What the numbers after solving mean.
+---
+
+After **Solve**, the map shows one line per vehicle. With real roads, the lines follow the streets, and dots lead to stops [off the road](../../data/real-coordinates/#real-roads). Below the map are the numbers.
+
+| Number | Meaning |
+|---|---|
+| **Objective** | The sum of everything that counts, see [Goals](../goals/). Lower is better. It's only useful for comparing plans for the same stops |
+| **Total distance** | All routes together. In meters or km with real coordinates, otherwise in your own unit |
+| **Vehicles used** | For example 2 / 3: two of your three vehicles leave the depot |
+| **Dropped** | How many stops are skipped. They have a red cross on the map |
+
+If the objective and the distance are the same, only distance counts in your plan.
+
+## The routes
+
+Each row is one vehicle, with its stops from left to right. Click a vehicle's number to bring its route to the front of the map.
+
+If your plan uses times, there is a **time under each stop**: the moment when the vehicle starts there, after any waiting. It uses the same unit and the same 0 as your data. If 0 is 8:00 and you count in minutes, 95 means 9:35.
+
+The vehicle then stays for that stop's `service_time` before driving on. The time at the next stop already includes that.
+
+The app writes the unit, as in `95 min`, if you chose it under **Times are in**. Otherwise, you see just the number.
+
+- The first time is when the vehicle starts at the depot, including loading.
+- The last time is when it is back and done.
+
+## Yellow messages
+
+These are warnings. The plan is valid, but a setting does nothing, or does something else than it seems to. For example:
+
+> Vehicle fixed costs have no effect without a fixed_costs weight.
+
+Read them, because they often explain why a change made no difference.
+
+## Is it the best plan?
+
+It's a good plan that follows all your rules, but not always the very best. For small plans the difference is usually zero. For large ones, [a longer search](../search-settings/) can find something better.

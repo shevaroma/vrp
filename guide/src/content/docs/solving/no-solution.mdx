@@ -1,0 +1,67 @@
+---
+title: When there is no solution
+description: Find out which rule makes the plan impossible.
+---
+
+import { Steps } from "@astrojs/starlight/components";
+
+## "No plan can serve every stop within these limits"
+
+Your rules contradict each other somewhere. To find the place:
+
+<Steps>
+
+1. Turn on **Allow partial solutions** under **Solver & objective**, and solve again.
+
+2. Look at the red crosses. These stops don't fit.
+
+3. Check the usual reasons for them:
+
+   | Reason | What to do |
+   |---|---|
+   | All `demand` together is more than all `capacity` | Add a vehicle, or raise the capacity |
+   | One stop needs more than any vehicle holds | [Split it in two](../../data/capacity/#a-stop-that-is-too-big) |
+   | The `time_window` closes before anyone can get there | Open it longer, or start earlier |
+   | The working day at the depot is too short | Widen the `time_window` of the depot |
+   | The way there and back is longer than the route limit | Raise the [limit](../../data/route-limits/) for one vehicle |
+
+4. Turn **Allow partial solutions** off again when every stop is served.
+
+</Steps>
+
+## "The solver needs more time"
+
+The search stopped before it found any plan. That doesn't mean that there is none.
+
+- Raise **Search time**. The app uses at most 60 seconds, and a [downloaded script](../running-the-script/) can go on longer.
+- Try another **First solution strategy**, such as `PARALLEL_CHEAPEST_INSERTION`.
+- Loosen the tightest limits.
+
+## Red text next to the Solve button
+
+The data itself has a mistake, so **Solve** is off until it's fixed.
+
+| The message says | What to do |
+|---|---|
+| `... is not the id of any location` or `no location has id ...` | A setting points at an `id` that doesn't exist. Correct the number |
+| `location ids must be unique` | Two locations have the same `id` |
+| `... has demand but is not in a pickup/delivery pair` | With pairs, every demand must [belong to a pair](../../data/pickups-and-deliveries/) |
+| `... must be square with size == number of locations` | A [table](../../data/distance-and-time-tables/) needs one row and one column for each location |
+| `resource usage length 7 must match number of locations 8` | A number is missing in the [custom limit](../../data/custom-limits/) |
+| `real coordinates need an average speed` | Enter a [speed](../../data/real-coordinates/#speed) |
+| `... which rounds to 0 with distance_scale=1` | Two places are very close together. Raise the [distance scale](../../data/locations/#short-distances) |
+| `use either time_matrix or speed, not both` | Remove one of them |
+| `real roads come with their own travel times; remove speed` | Remove every `speed`, also from the vehicles |
+| `real roads work with up to 100 locations` | Use [straight lines](../../data/real-coordinates/#straight-lines), or plan fewer stops at once |
+
+## "The road server could not be reached"
+
+Real roads come from a free public server on the internet. Check your connection and try again in a minute. If the server is down for longer, choose **Haversine (lon/lat, m)** as the **Distance metric** to plan with [straight lines](../../data/real-coordinates/#straight-lines). The app never switches by itself.
+
+## "... km from the nearest road"
+
+The longitude and the latitude are probably [the wrong way round](../../data/real-coordinates/#finding-the-coordinates), or one of the numbers has a typo. You also get this when no road connects two places, such as Paris and New York.
+
+## "Could not reach the backend"
+
+The part that calculates the routes isn't running. See [Start it](../../getting-started/#start-it).
