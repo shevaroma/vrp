@@ -12,6 +12,7 @@ import {
 import {
   buildPayload,
   constraintAvailability,
+  resultTimeUnit,
   useBuilderStore,
 } from "@/lib/builder";
 import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
@@ -159,6 +160,22 @@ describe("travel model", () => {
       road_options: { travel_by: "foot", time_unit: "minutes" },
     });
     expect(buildPayload(values(), editors()).road_options).toBeNull();
+  });
+
+  it("knows the unit of the times only if it was chosen in the form", () => {
+    const unitOf = (overrides: Partial<BuilderFormValues>, timeMatrix = "") => {
+      const form = values({ speed: 2.5, time_unit: "seconds", ...overrides });
+      return resultTimeUnit(form, buildPayload(form, editors({ timeMatrix })));
+    };
+    const table = "[[0, 7], [7, 0]]";
+    expect(unitOf({ distance_metric: "roads" })).toBe("seconds");
+    expect(unitOf({ distance_metric: "roads" }, table)).toBeNull();
+    expect(unitOf({ distance_metric: "haversine" })).toBe("seconds");
+    expect(unitOf({ distance_metric: "haversine" }, table)).toBeNull();
+    expect(
+      unitOf({ distance_metric: "haversine", speed_kmh: null }),
+    ).toBeNull();
+    expect(unitOf({ distance_metric: "euclidean" })).toBeNull();
   });
 
   it("drops speed when a time matrix is given", () => {

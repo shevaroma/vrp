@@ -10,6 +10,7 @@ import type {
   SolveResult,
   SolveSuccess,
 } from "@/api/schemas";
+import type { TimeUnit } from "@/lib/speed";
 
 const LOCATIONS = [
   { id: 100, name: "Warehouse", x: 0, y: 0 },
@@ -57,6 +58,7 @@ const renderDone = (
   result: SolveResult,
   payload: Partial<RoutingConfigPayload> = {},
   stale = false,
+  timeUnit: TimeUnit | null = null,
 ) =>
   render(
     <SolveResultCard
@@ -68,6 +70,7 @@ const renderDone = (
           vehicles: [{ id: 7 }, { id: 8 }],
           ...payload,
         },
+        timeUnit,
         json: "",
         operationId: "op-1",
       }}
@@ -177,6 +180,21 @@ describe("SolveResultCard", () => {
       expect(within(screen.getByRole("table")).getByText(text)).toBeVisible();
     },
   );
+
+  it("shows the unit of the times if it is known", () => {
+    renderDone(SUCCESS, {}, false, "minutes");
+    expect(screen.getByRole("table")).toHaveTextContent(
+      "Warehouse0 min→Anna10 min→120 min→Warehouse34 min",
+    );
+    expect(screen.getByText(/wait, counted from 0\.$/)).toBeVisible();
+  });
+
+  it("leaves the unit of the times to the user otherwise", () => {
+    renderDone(SUCCESS);
+    expect(
+      screen.getByText(/counted from 0 in the time units of your data\.$/),
+    ).toBeVisible();
+  });
 
   it("draws roads, credits their source and shows km", () => {
     const [route, unused] = SUCCESS.routes;

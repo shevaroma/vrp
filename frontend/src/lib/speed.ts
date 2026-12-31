@@ -10,6 +10,16 @@ export const DEFAULT_SPEED_KMH = 35;
 
 const FASTEST_KMH = 180;
 
+const TIME_SYMBOLS: Record<TimeUnit, string> = {
+  seconds: "s",
+  minutes: "min",
+  hours: "h",
+};
+
+/** A time in a result, with its unit if that is known. */
+export const formatTime = (time: number, unit: TimeUnit | null): string =>
+  unit ? `${time.toString()} ${TIME_SYMBOLS[unit]}` : time.toString();
+
 const round = (value: number, digits: number) =>
   Number(value.toPrecision(digits));
 

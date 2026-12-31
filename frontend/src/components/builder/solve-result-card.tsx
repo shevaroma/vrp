@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMeters, isInMeters } from "@/lib/format-meters";
 import { labelsById } from "@/lib/locations";
 import { projectLocations, routeColors } from "@/lib/route-plot";
+import { formatTime } from "@/lib/speed";
 
 import type {
   DistanceMetric,
@@ -14,6 +15,7 @@ import type {
   SolveRoute,
   SolveSuccess,
 } from "@/api/schemas";
+import type { TimeUnit } from "@/lib/speed";
 import type { SolveState } from "@/types/builder-models";
 
 /** The OR-Tools status when the search time ran out. */
@@ -123,7 +125,11 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
               </ul>
             ) : null}
             {solve.result.status === "success" ? (
-              <SolveSuccessView result={solve.result} payload={solve.payload} />
+              <SolveSuccessView
+                result={solve.result}
+                payload={solve.payload}
+                timeUnit={solve.timeUnit}
+              />
             ) : null}
             {solve.result.status === "error" ? (
               <p className="text-red-600">
@@ -178,10 +184,11 @@ function RoadCredits() {
 interface RouteStopsProps {
   route: SolveRoute;
   label: (locationId: number) => string;
+  timeUnit: TimeUnit | null;
 }
 
 /** The stops in order, each with its time underneath. */
-function RouteStops({ route, label }: RouteStopsProps) {
+function RouteStops({ route, label, timeUnit }: RouteStopsProps) {
   return (
     <ol className="flex flex-wrap gap-y-1.5 font-mono text-xs">
       {route.location_ids.map((id, stop) => (
@@ -195,7 +202,7 @@ function RouteStops({ route, label }: RouteStopsProps) {
             {label(id)}
             {route.arrival_times ? (
               <span className="block text-muted-foreground">
-                {route.arrival_times[stop]}
+                {formatTime(route.arrival_times[stop], timeUnit)}
               </span>
             ) : null}
           </span>
@@ -208,9 +215,11 @@ function RouteStops({ route, label }: RouteStopsProps) {
 function SolveSuccessView({
   result,
   payload,
+  timeUnit,
 }: {
   result: SolveSuccess;
   payload: RoutingConfigPayload;
+  timeUnit: TimeUnit | null;
 }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
@@ -319,7 +328,11 @@ function SolveSuccessView({
                     </button>
                   </th>
                   <td className="py-2 pr-3">
-                    <RouteStops route={route} label={label} />
+                    <RouteStops
+                      route={route}
+                      label={label}
+                      timeUnit={timeUnit}
+                    />
                   </td>
                   <td className="py-2 text-right font-mono whitespace-nowrap">
                     {formatDistance(route.distance)}
@@ -348,8 +361,9 @@ function SolveSuccessView({
         ) : null}
         {used.some((route) => route.arrival_times) ? (
           <p className="text-xs text-muted-foreground">
-            The number under a stop is when the vehicle starts there, after any
-            wait, in the time units of your data.
+            The time under a stop is when the vehicle starts there, after any
+            wait, counted from 0
+            {timeUnit ? "" : " in the time units of your data"}.
           </p>
         ) : null}
         <p className="text-xs text-muted-foreground">

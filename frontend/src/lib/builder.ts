@@ -20,6 +20,7 @@ import {
 import { fromKmh } from "@/lib/speed";
 
 import type { Location, RoutingConfigPayload, Vehicle } from "@/api/schemas";
+import type { TimeUnit } from "@/lib/speed";
 import type {
   BuilderEditors,
   BuilderFormValues,
@@ -49,6 +50,19 @@ const travelSpeed = (values: BuilderFormValues): number | null => {
     default:
       return values.speed;
   }
+};
+
+/** The unit of the times in a result, or null if only the user knows it. */
+export const resultTimeUnit = (
+  values: BuilderFormValues,
+  payload: RoutingConfigPayload,
+): TimeUnit | null => {
+  // A time matrix has its own unit, and so may the speeds of single vehicles.
+  const known =
+    payload.time_matrix == null &&
+    (payload.distance_metric === "roads" ||
+      (payload.distance_metric === "haversine" && payload.speed != null));
+  return known ? values.time_unit : null;
 };
 
 export const buildPayload = (

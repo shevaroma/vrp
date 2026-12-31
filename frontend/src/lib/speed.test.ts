@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fromKmh, TIME_UNIT_OPTIONS, toKmh } from "@/lib/speed";
+import { formatTime, fromKmh, TIME_UNIT_OPTIONS, toKmh } from "@/lib/speed";
 
 describe("travel speed", () => {
   it.each([
@@ -17,5 +17,16 @@ describe("travel speed", () => {
         expect(toKmh(fromKmh(kmh, unit))).toEqual({ kmh, unit });
       }
     }
+  });
+});
+
+describe("formatTime", () => {
+  it.each([
+    ["seconds", "95 s"],
+    ["minutes", "95 min"],
+    ["hours", "95 h"],
+    [null, "95"],
+  ] as const)("writes a time in %s", (unit, text) => {
+    expect(formatTime(95, unit)).toBe(text);
   });
 });

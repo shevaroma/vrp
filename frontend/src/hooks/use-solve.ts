@@ -3,6 +3,7 @@ import { extractErrorDetail } from "@/hooks/use-builder-submission";
 import {
   abortWhenReplaced,
   buildPayload,
+  resultTimeUnit,
   useBuilderStore,
 } from "@/lib/builder";
 import { API_BASE_URL } from "@/lib/utils";
@@ -82,6 +83,7 @@ export const useSolve = (editors: BuilderEditors) => {
       status: "done",
       result: parsed.data,
       payload,
+      timeUnit: resultTimeUnit(values, payload),
       json: JSON.stringify(payload, null, 2),
       operationId,
     });

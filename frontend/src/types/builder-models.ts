@@ -1,4 +1,5 @@
 import type { RoutingConfigPayload, SolveResult } from "@/api/schemas";
+import type { TimeUnit } from "@/lib/speed";
 import type { builderFormSchema } from "@/schemas/builder-form";
 import type { z } from "zod";
 
@@ -35,6 +36,8 @@ export type SolveState =
       status: "done";
       result: SolveResult;
       payload: RoutingConfigPayload;
+      /** The unit of the result's times, if known. */
+      timeUnit: TimeUnit | null;
       json: string;
       operationId?: string;
     };
