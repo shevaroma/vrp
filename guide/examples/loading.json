@@ -1,0 +1,20 @@
+{
+  "name": "loading",
+  "locations": [
+    {"id": 1, "name": "Bakery", "x": 10, "y": 10, "loading_slots": 1, "loading_time": 15, "unloading_time": 5},
+    {"id": 2, "name": "Station", "x": 4, "y": 14, "demand": 4},
+    {"id": 3, "name": "Old Town", "x": 8, "y": 17, "demand": 3},
+    {"id": 4, "name": "Harbour", "x": 16, "y": 18, "demand": 5},
+    {"id": 5, "name": "Museum", "x": 19, "y": 12, "demand": 4},
+    {"id": 6, "name": "Park", "x": 17, "y": 4, "demand": 3},
+    {"id": 7, "name": "University", "x": 9, "y": 3, "demand": 5},
+    {"id": 8, "name": "Market", "x": 3, "y": 7, "demand": 4}
+  ],
+  "vehicles": [
+    {"id": 1, "capacity": 12},
+    {"id": 2, "capacity": 12},
+    {"id": 3, "capacity": 12}
+  ],
+  "speed": 0.5,
+  "constraints": {"capacity": true}
+}

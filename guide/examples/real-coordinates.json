@@ -1,0 +1,18 @@
+{
+  "name": "real-coordinates",
+  "locations": [
+    {"id": 1, "name": "Gare de Lyon", "x": 2.3735, "y": 48.8443},
+    {"id": 2, "name": "Notre-Dame", "x": 2.3499, "y": 48.8530, "service_time": 5},
+    {"id": 3, "name": "Louvre", "x": 2.3376, "y": 48.8606, "service_time": 5},
+    {"id": 4, "name": "Eiffel Tower", "x": 2.2945, "y": 48.8584, "service_time": 5},
+    {"id": 5, "name": "Arc de Triomphe", "x": 2.2950, "y": 48.8738, "service_time": 5},
+    {"id": 6, "name": "Sacré-Cœur", "x": 2.3431, "y": 48.8867, "service_time": 5}
+  ],
+  "vehicles": [
+    {"id": 1},
+    {"id": 2}
+  ],
+  "distance_metric": "roads",
+  "road_options": {"travel_by": "bike", "time_unit": "minutes"},
+  "constraints": {"max_route_time": 120}
+}

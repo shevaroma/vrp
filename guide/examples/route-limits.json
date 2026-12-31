@@ -1,0 +1,20 @@
+{
+  "name": "route-limits",
+  "locations": [
+    {"id": 1, "name": "Bakery", "x": 10, "y": 10},
+    {"id": 2, "name": "Station", "x": 4, "y": 14, "service_time": 10},
+    {"id": 3, "name": "Old Town", "x": 8, "y": 17, "service_time": 10},
+    {"id": 4, "name": "Harbour", "x": 16, "y": 18, "service_time": 10},
+    {"id": 5, "name": "Museum", "x": 19, "y": 12, "service_time": 10},
+    {"id": 6, "name": "Park", "x": 17, "y": 4, "service_time": 10},
+    {"id": 7, "name": "University", "x": 9, "y": 3, "service_time": 10},
+    {"id": 8, "name": "Market", "x": 3, "y": 7, "service_time": 10}
+  ],
+  "vehicles": [
+    {"id": 1},
+    {"id": 2},
+    {"id": 3, "max_route_distance": 20}
+  ],
+  "speed": 0.5,
+  "constraints": {"max_route_time": 100}
+}

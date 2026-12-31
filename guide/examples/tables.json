@@ -1,0 +1,26 @@
+{
+  "name": "tables",
+  "locations": [
+    {"id": 1, "name": "Bakery"},
+    {"id": 2, "name": "Station"},
+    {"id": 3, "name": "Harbour"},
+    {"id": 4, "name": "Market"}
+  ],
+  "vehicles": [
+    {"id": 1}
+  ],
+  "distance_metric": "matrix",
+  "distance_matrix": [
+    [0, 9, 14, 8],
+    [9, 0, 16, 7],
+    [12, 16, 0, 21],
+    [8, 7, 21, 0]
+  ],
+  "time_matrix": [
+    [0, 15, 25, 12],
+    [15, 0, 30, 10],
+    [18, 30, 0, 35],
+    [12, 10, 35, 0]
+  ],
+  "constraints": {"max_route_time": 120}
+}
