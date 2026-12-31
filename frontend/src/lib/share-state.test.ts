@@ -20,6 +20,7 @@ describe("form values in the query string", () => {
     values.name = "Kyiv depots";
     values.distance_metric = "matrix";
     values.distance_scale = 1000;
+    values.travel_by = "bike";
     values.depot_id = 100;
     values.speed = 2.5;
     values.constraints.capacity = false;
@@ -51,6 +52,14 @@ describe("form values in the query string", () => {
       const params = formValuesToParams(values, defaults);
       expect(paramsToFormValues(params, defaults)).toEqual(values);
     }
+  });
+
+  it("keeps a time unit that is still to be chosen", () => {
+    const defaults = cloneFormDefaults();
+    const values = { ...cloneFormDefaults(), time_unit: null };
+    values.distance_metric = "roads";
+    const params = formValuesToParams(values, defaults);
+    expect(paramsToFormValues(params, defaults)).toEqual(values);
   });
 
   it("converts the speed of an older link with real coordinates", () => {

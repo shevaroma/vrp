@@ -174,6 +174,26 @@ describe("BuilderPage", () => {
     expect(editors()[0]).toHaveValue("");
   });
 
+  it("asks for the time unit when a file with real roads has none", async () => {
+    const { user, preview } = setup();
+    await user.upload(
+      screen.getByLabelText("JSON file"),
+      new File(
+        [
+          `{"locations": ${LOCATIONS}, "vehicles": [{"id": 1}], "distance_metric": "roads"}`,
+        ],
+        "roads.json",
+      ),
+    );
+
+    expect(
+      await screen.findByRole("combobox", { name: "Times are in" }),
+    ).toHaveTextContent("Choose a unit");
+    expect(preview()).toMatchObject({
+      road_options: { travel_by: "car", time_unit: null },
+    });
+  });
+
   it("loads a file dropped on the page", async () => {
     setup();
     const file = new File(
@@ -395,6 +415,34 @@ describe("BuilderPage", () => {
     expect(
       screen.getByRole("combobox", { name: "Distance metric" }),
     ).toHaveTextContent("Haversine");
+  });
+
+  it("asks how to travel, not how fast, on real roads", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/?distance_metric=roads&travel_by=bike&name=x",
+    );
+    const { preview, fillData } = setup();
+    await screen.findByDisplayValue("x");
+    await fillData();
+
+    await waitFor(() => {
+      expect(preview()).toMatchObject({
+        distance_metric: "roads",
+        road_options: { travel_by: "bike", time_unit: "minutes" },
+        speed: null,
+      });
+    });
+    expect(
+      screen.getByRole("combobox", { name: "Travel by" }),
+    ).toHaveTextContent("Bike");
+    expect(
+      screen.getByRole("combobox", { name: "Times are in" }),
+    ).toBeEnabled();
+    expect(screen.queryByLabelText(/speed/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Distance scale")).not.toBeInTheDocument();
+    expect(screen.getByText(/routing\.openstreetmap\.de/)).toBeVisible();
   });
 
   it("keeps default select values after Reset", async () => {

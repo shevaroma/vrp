@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { DISTANCE_METRICS } from "@/lib/builder-constants";
+import { DISTANCE_METRICS, TRAVEL_MODES } from "@/lib/builder-constants";
 import { TIME_UNIT_OPTIONS } from "@/lib/speed";
 import { cn } from "@/lib/utils";
 
@@ -81,7 +81,8 @@ export function ScenarioBasicsCard({
     control: form.control,
     name: ["distance_metric", "time_unit"],
   });
-  const realCoordinates = metric === "haversine";
+  const onRoads = metric === "roads";
+  const realCoordinates = metric === "haversine" || onRoads;
   const speed = realCoordinates
     ? ({
         name: "speed_kmh",
@@ -140,12 +141,18 @@ export function ScenarioBasicsCard({
                 </Select>
               )}
             />
+            {onRoads ? (
+              <p className="text-xs text-muted-foreground">
+                Up to 100 locations. Their coordinates, without names, are sent
+                to a free public server, routing.openstreetmap.de.
+              </p>
+            ) : null}
           </div>
         </div>
         <div
           className={cn(
             "grid gap-4",
-            realCoordinates ? "sm:grid-cols-2" : "sm:grid-cols-3",
+            metric === "haversine" ? "sm:grid-cols-2" : "sm:grid-cols-3",
           )}
         >
           <div className="space-y-2">
@@ -164,49 +171,86 @@ export function ScenarioBasicsCard({
               )}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="distance_scale">Distance scale</Label>
-            <Controller
-              control={form.control}
-              name="distance_scale"
-              render={({ field }) => (
-                <NumberInput
-                  id="distance_scale"
-                  min={0}
-                  step="any"
-                  {...field}
+          {onRoads ? (
+            <div className="space-y-2">
+              <Label htmlFor="travel_by">Travel by</Label>
+              <Controller
+                control={form.control}
+                name="travel_by"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    onValueChange={(value) => {
+                      // As above: ignore the "" a form reset reports.
+                      if (value) {
+                        field.onChange(value);
+                      }
+                    }}
+                  >
+                    <SelectTrigger id="travel_by" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TRAVEL_MODES.map((mode) => (
+                        <SelectItem key={mode.value} value={mode.value}>
+                          {mode.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              <p className="text-xs text-muted-foreground">
+                Sets both the roads and the travel times.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="distance_scale">Distance scale</Label>
+                <Controller
+                  control={form.control}
+                  name="distance_scale"
+                  render={({ field }) => (
+                    <NumberInput
+                      id="distance_scale"
+                      min={0}
+                      step="any"
+                      {...field}
+                    />
+                  )}
                 />
-              )}
-            />
-            <p className="text-xs text-muted-foreground">
-              10 keeps one decimal in distances and costs.
-            </p>
-            <FieldError control={form.control} name="distance_scale" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor={speed.name}>{speed.label}</Label>
-            <Controller
-              key={speed.name}
-              control={form.control}
-              name={speed.name}
-              render={({ field }) => (
-                <OptionalNumberInput
-                  id={speed.name}
-                  min={0}
-                  step="any"
-                  placeholder={speed.placeholder}
-                  disabled={timeMatrixProvided}
-                  {...field}
+                <p className="text-xs text-muted-foreground">
+                  10 keeps one decimal in distances and costs.
+                </p>
+                <FieldError control={form.control} name="distance_scale" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={speed.name}>{speed.label}</Label>
+                <Controller
+                  key={speed.name}
+                  control={form.control}
+                  name={speed.name}
+                  render={({ field }) => (
+                    <OptionalNumberInput
+                      id={speed.name}
+                      min={0}
+                      step="any"
+                      placeholder={speed.placeholder}
+                      disabled={timeMatrixProvided}
+                      {...field}
+                    />
+                  )}
                 />
-              )}
-            />
-            <p className="text-xs text-muted-foreground">
-              {timeMatrixProvided
-                ? "The travel time matrix is used instead."
-                : speed.hint}
-            </p>
-            <FieldError control={form.control} name={speed.name} />
-          </div>
+                <p className="text-xs text-muted-foreground">
+                  {timeMatrixProvided
+                    ? "The travel time matrix is used instead."
+                    : speed.hint}
+                </p>
+                <FieldError control={form.control} name={speed.name} />
+              </div>
+            </>
+          )}
           {realCoordinates ? (
             <div className="space-y-2">
               <Label htmlFor="time_unit">Times are in</Label>
@@ -215,7 +259,7 @@ export function ScenarioBasicsCard({
                 name="time_unit"
                 render={({ field }) => (
                   <Select
-                    value={field.value}
+                    value={field.value ?? ""}
                     disabled={timeMatrixProvided}
                     onValueChange={(value) => {
                       // As above: ignore the "" a form reset reports.
@@ -225,7 +269,7 @@ export function ScenarioBasicsCard({
                     }}
                   >
                     <SelectTrigger id="time_unit" className="w-full">
-                      <SelectValue />
+                      <SelectValue placeholder="Choose a unit" />
                     </SelectTrigger>
                     <SelectContent>
                       {TIME_UNIT_OPTIONS.map((unit) => (
@@ -238,8 +282,9 @@ export function ScenarioBasicsCard({
                 )}
               />
               <p className="text-xs text-muted-foreground">
-                Every time in your data. A vehicle&apos;s own speed is in meters
-                per {timeUnit.slice(0, -1)}.
+                {onRoads || !timeUnit
+                  ? "Every time in your data."
+                  : `Every time in your data. A vehicle's own speed is in meters per ${timeUnit.slice(0, -1)}.`}
               </p>
             </div>
           ) : null}

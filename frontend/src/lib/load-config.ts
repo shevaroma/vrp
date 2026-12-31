@@ -60,11 +60,17 @@ const zConfigFile = zRoutingConfig
     },
   );
 
-const loadSpeed = (
+const loadTravel = (
   config: z.output<typeof zConfigFile>,
   defaults: BuilderFormValues,
 ) => {
   const { speed_kmh, time_unit } = defaults;
+  if (config.distance_metric === "roads") {
+    // Without a unit in the file it stays empty, so that the user chooses one.
+    const { travel_by = defaults.travel_by, time_unit: unit = null } =
+      config.road_options ?? {};
+    return { speed_kmh, travel_by, time_unit: unit };
+  }
   const speed = config.speed ?? null;
   if (config.distance_metric !== "haversine") {
     return { speed, speed_kmh, time_unit };
@@ -100,9 +106,11 @@ export const parseConfig = (
       name: raw.name ?? defaults.name,
       description: config.description ?? defaults.description,
       depot_id: config.depot_id ?? null,
+      speed: null,
+      travel_by: defaults.travel_by,
       distance_metric: config.distance_metric,
       distance_scale: config.distance_scale,
-      ...loadSpeed(config, defaults),
+      ...loadTravel(config, defaults),
       constraints: raw.constraints
         ? {
             // Off only because the data lacked it: keep the preference on.

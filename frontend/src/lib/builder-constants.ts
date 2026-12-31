@@ -17,7 +17,14 @@ export const SELF_STOPPING_METAHEURISTICS: readonly string[] = [
 export const DISTANCE_METRICS = [
   { value: "euclidean", label: "Euclidean (coord)" },
   { value: "haversine", label: "Haversine (lon/lat, m)" },
+  { value: "roads", label: "Real roads (lon/lat, m)" },
   { value: "matrix", label: "Matrix" },
+];
+
+export const TRAVEL_MODES = [
+  { value: "car", label: "Car" },
+  { value: "bike", label: "Bike" },
+  { value: "foot", label: "On foot" },
 ];
 
 export const editorLabels: Record<EditorKey, string> = {

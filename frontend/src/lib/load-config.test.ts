@@ -26,6 +26,7 @@ const FULL: RoutingConfigPayload = {
     [5, 0],
   ],
   distance_scale: 2,
+  road_options: null,
   speed: null,
   time_matrix: [
     [0, 9],
@@ -70,6 +71,24 @@ describe("parseConfig", () => {
 
     expect(load(config).values.speed_kmh).toBeNull();
     expect(load({ ...config, time_matrix: [[0]] }).values.speed_kmh).toBe(35);
+  });
+
+  it("restores how to travel on real roads", () => {
+    const road_options = { travel_by: "bike", time_unit: "hours" };
+    const config = { ...MINIMAL, distance_metric: "roads" };
+    const { values, editors } = load({ ...config, road_options });
+    expect(values).toMatchObject(road_options);
+    expect(buildPayload(values, editors)).toMatchObject({
+      distance_metric: "roads",
+      road_options,
+    });
+
+    // The times could be in any unit, so the user has to choose it.
+    const unknown = load(config);
+    expect(unknown.values).toMatchObject({ travel_by: "car", time_unit: null });
+    expect(buildPayload(unknown.values, unknown.editors)).toMatchObject({
+      road_options: { travel_by: "car", time_unit: null },
+    });
   });
 
   it("follows the backend when the constraints block omits a rule", () => {

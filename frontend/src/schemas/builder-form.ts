@@ -4,6 +4,7 @@ import {
   zDistanceMetric,
   zFirstSolutionStrategy,
   zLocalSearchMetaheuristic,
+  zTravelBy,
 } from "@/api/schemas";
 import { SELF_STOPPING_METAHEURISTICS } from "@/lib/builder-constants";
 import { TIME_UNIT_OPTIONS } from "@/lib/speed";
@@ -16,7 +17,7 @@ const intOrNull = number
   .nonnegative("Must be 0 or more")
   .nullable();
 
-export const builderFormSchema = z.object({
+const formFields = z.object({
   name: z.string(),
   description: z.string().default(""),
   depot_id: z.number().int().nullable(),
@@ -25,7 +26,8 @@ export const builderFormSchema = z.object({
   speed: number.positive("Speed must be greater than 0").nullable(),
   // Used instead of `speed` with real coordinates.
   speed_kmh: number.positive("Speed must be greater than 0").nullable(),
-  time_unit: z.enum(TIME_UNIT_OPTIONS),
+  time_unit: z.enum(TIME_UNIT_OPTIONS).nullable(),
+  travel_by: zTravelBy,
   constraints: z.object({
     capacity: z.boolean(),
     time_windows: z.boolean(),
@@ -63,3 +65,20 @@ export const builderFormSchema = z.object({
   objective_resource_usage_weight: z.number().int().min(0),
   objective_max_route_weight: z.number().int().min(0),
 });
+
+/** Fields that the form hides for a metric; the request doesn't use them. */
+const HIDDEN_FIELDS = {
+  euclidean: { speed_kmh: null },
+  haversine: { speed: null },
+  roads: { distance_scale: 1, speed: null, speed_kmh: null },
+  matrix: { speed_kmh: null },
+} as const;
+
+// A mistake in a hidden field couldn't be seen or fixed, so it isn't checked.
+export const builderFormSchema = z.preprocess(
+  (values: z.input<typeof formFields>) => ({
+    ...values,
+    ...HIDDEN_FIELDS[values.distance_metric],
+  }),
+  formFields,
+);

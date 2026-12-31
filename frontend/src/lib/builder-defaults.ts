@@ -21,6 +21,7 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
   speed: null,
   speed_kmh: DEFAULT_SPEED_KMH,
   time_unit: "minutes",
+  travel_by: "car",
   constraints: {
     capacity: true,
     // Preferences: applied only when the data supports them.

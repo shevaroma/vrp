@@ -13,4 +13,4 @@ export const formatMeters = (value: number): string => {
 
 /** Only real coordinates have a known unit. */
 export const isInMeters = (metric: DistanceMetric): boolean =>
-  metric === "haversine";
+  metric === "haversine" || metric === "roads";

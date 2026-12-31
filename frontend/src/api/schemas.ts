@@ -10,6 +10,7 @@ import {
   zRoutingConfig,
   zSolverOptions,
   zSolveModelSolvePostResponse,
+  zTravelBy,
   zVehicle,
 } from "@/api/generated/zod.gen";
 
@@ -31,6 +32,7 @@ export {
   zResourceConstraint,
   zRoutingConfig,
   zSolverOptions,
+  zTravelBy,
   zVehicle,
 };
 

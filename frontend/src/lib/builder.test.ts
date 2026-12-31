@@ -143,6 +143,24 @@ describe("travel model", () => {
     expect(speedOf({ speed_kmh: null })).toBeNull();
   });
 
+  it("asks for road times instead of sending a speed", () => {
+    const payload = buildPayload(
+      values({
+        distance_metric: "roads",
+        travel_by: "foot",
+        speed: 2.5,
+        distance_scale: 10,
+      }),
+      editors(),
+    );
+    expect(payload).toMatchObject({
+      speed: null,
+      distance_scale: 1, // the field is hidden
+      road_options: { travel_by: "foot", time_unit: "minutes" },
+    });
+    expect(buildPayload(values(), editors()).road_options).toBeNull();
+  });
+
   it("drops speed when a time matrix is given", () => {
     const payload = buildPayload(
       values({ speed: 2.5, distance_metric: "haversine" }),
@@ -285,6 +303,21 @@ describe("builderFormSchema", () => {
       values({ distance_scale: scale }),
     );
     expect(result.success).toBe(false);
+  });
+
+  it("checks only the fields that the metric shows", () => {
+    const isValid = (overrides: Partial<BuilderFormValues>) =>
+      builderFormSchema.safeParse(values(overrides)).success;
+    const wrong = { distance_scale: -1, speed: -1, speed_kmh: -1 };
+    expect(isValid({ ...wrong, distance_metric: "roads" })).toBe(true);
+    for (const distance_metric of ["euclidean", "matrix"] as const) {
+      expect(isValid({ distance_metric, speed_kmh: -1 })).toBe(true);
+      expect(isValid({ distance_metric, speed: -1 })).toBe(false);
+    }
+    expect(isValid({ distance_metric: "haversine", speed: -1 })).toBe(true);
+    expect(isValid({ distance_metric: "haversine", speed_kmh: -1 })).toBe(
+      false,
+    );
   });
 });
 

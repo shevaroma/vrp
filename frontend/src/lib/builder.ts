@@ -37,10 +37,18 @@ export const constraintAvailability = (
 });
 
 const travelSpeed = (values: BuilderFormValues): number | null => {
-  if (values.distance_metric !== "haversine") {
-    return values.speed;
+  switch (values.distance_metric) {
+    case "roads":
+      return null; // the roads come with their own travel times
+    case "haversine":
+      return (
+        values.speed_kmh &&
+        values.time_unit &&
+        fromKmh(values.speed_kmh, values.time_unit)
+      );
+    default:
+      return values.speed;
   }
-  return values.speed_kmh && fromKmh(values.speed_kmh, values.time_unit);
 };
 
 export const buildPayload = (
@@ -106,6 +114,8 @@ export const buildPayload = (
     max_route_time: values.constraints.max_route_time,
   };
 
+  const onRoads = values.distance_metric === "roads";
+
   return {
     name: values.name,
     description: values.description || null,
@@ -114,7 +124,10 @@ export const buildPayload = (
     vehicles,
     distance_metric: values.distance_metric,
     distance_matrix,
-    distance_scale: values.distance_scale,
+    distance_scale: onRoads ? 1 : values.distance_scale,
+    road_options: onRoads
+      ? { travel_by: values.travel_by, time_unit: values.time_unit }
+      : null,
     speed: time_matrix ? null : travelSpeed(values),
     time_matrix,
     constraints,

@@ -19,6 +19,13 @@ import type { SolveState } from "@/types/builder-models";
 /** The OR-Tools status when the search time ran out. */
 const TIMED_OUT = 4;
 
+const DISTANCE_NOTES: Record<DistanceMetric, string> = {
+  euclidean: "Distances are scaled and rounded.",
+  haversine: "Distances are straight lines, so roads are longer.",
+  roads: "Distances and times are by road, without traffic.",
+  matrix: "Distances are scaled and rounded.",
+};
+
 const formatNumber = (value: number) => value.toLocaleString("en-US");
 
 interface StopsMapProps {
@@ -140,6 +147,34 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
   );
 }
 
+/** The road server's rules ask for these links. */
+function RoadCredits() {
+  return (
+    <p className="text-xs text-muted-foreground [&>a]:underline">
+      Roads ©{" "}
+      <a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+      >
+        OpenStreetMap contributors
+      </a>
+      , routes by{" "}
+      <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">
+        OSRM
+      </a>
+      . Something wrong?{" "}
+      <a
+        href="https://www.openstreetmap.org/fixthemap"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Fix the map
+      </a>
+    </p>
+  );
+}
+
 interface RouteStopsProps {
   route: SolveRoute;
   label: (locationId: number) => string;
@@ -218,6 +253,8 @@ function SolveSuccessView({
           are listed below.
         </p>
       )}
+
+      {metric === "roads" ? <RoadCredits /> : null}
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {metrics.map((item) => (
@@ -316,10 +353,7 @@ function SolveSuccessView({
           </p>
         ) : null}
         <p className="text-xs text-muted-foreground">
-          {inKm
-            ? "Distances are straight lines, so roads are longer."
-            : "Distances are scaled and rounded."}{" "}
-          Search time is capped on the server.
+          {DISTANCE_NOTES[metric]} Search time is capped on the server.
         </p>
       </div>
     </div>
