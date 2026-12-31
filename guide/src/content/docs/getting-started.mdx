@@ -1,0 +1,78 @@
+---
+title: Getting started
+description: Install and start VRP Builder on your computer.
+---
+
+import { Steps } from "@astrojs/starlight/components";
+
+VRP Builder runs on your own computer and opens in your browser. Setting it up takes a few commands, once.
+
+:::tip[Has someone set it up for you?]
+Open the address they gave you and go on to [Your first plan](../first-plan/).
+:::
+
+## What you need
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs Python for you
+- [Node.js 26](https://nodejs.org/)
+- [Git](https://git-scm.com/downloads)
+
+## Install
+
+<Steps>
+
+1. Open a terminal and download the project:
+
+   ```bash
+   git clone https://github.com/shevaroma/vrp.git
+   cd vrp
+   ```
+
+2. Prepare the part that calculates the routes (the *backend*):
+
+   ```bash
+   cd backend
+   uv venv --python 3.13
+   uv pip install -r requirements.txt
+   ```
+
+3. Prepare the part you see in the browser (the *frontend*):
+
+   ```bash
+   cd ../frontend
+   npm ci
+   ```
+
+</Steps>
+
+## Start it
+
+Both parts have to run at the same time, so you need two terminal windows, each opened in the `vrp` folder.
+
+<Steps>
+
+1. In the first window:
+
+   ```bash
+   cd backend
+   uv run --no-project uvicorn app.main:app
+   ```
+
+2. In the second window:
+
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+
+3. Open [http://localhost:3000](http://localhost:3000).
+
+</Steps>
+
+To stop, press <kbd>Ctrl</kbd> + <kbd>C</kbd> in both windows. Next time, only "Start it" is needed.
+
+The very first **Solve** after installing can take about ten seconds. After that, small plans take less than one.
+
+:::caution[It says "Could not reach the backend"]
+The first window isn't running, or it stopped with an error. Start it again and press **Solve** once more.
+:::

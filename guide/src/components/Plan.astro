@@ -1,0 +1,114 @@
+---
+import { Code } from "@astrojs/starlight/components";
+
+import { formatMeters, isInMeters } from "../../../frontend/src/lib/format-meters";
+import { routeColors } from "../../../frontend/src/lib/route-plot";
+import { formatTime } from "../../../frontend/src/lib/speed";
+import { getExample } from "../examples";
+import RouteMap from "./RouteMap.astro";
+
+interface Props {
+  example: string;
+  /** Parts of the JSON to point out. */
+  mark?: string[];
+  /** Leaves out the JSON, e.g. when only the routes matter. */
+  routesOnly?: boolean;
+}
+
+const { example, mark = [], routesOnly = false } = Astro.props;
+const { json, config, result, label } = getExample(example);
+const colors = routeColors(result.routes);
+const used = result.routes.filter((route) => route.used);
+const idle = result.routes.filter((route) => !route.used);
+// Every example counts in minutes.
+const hasTimes = used.some((route) => route.arrival_times);
+const file = `${example}.json`;
+const distance = (value: number) =>
+  isInMeters(config.distance_metric ?? "euclidean")
+    ? formatMeters(value)
+    : value.toString();
+---
+
+<div class="plan not-content">
+  <RouteMap example={example} />
+  <table>
+    <thead>
+      <tr><th>Vehicle</th><th>Route</th><th>Distance</th></tr>
+    </thead>
+    <tbody>
+      {
+        used.map((route) => (
+          <tr>
+            <th>
+              <span
+                class="dot"
+                style={`background:${colors.get(route.vehicle_index)}`}
+              />
+              {route.vehicle_id}
+            </th>
+            <td>
+              <ol>
+                {route.location_ids.map((id, stop) => (
+                  <li>
+                    {label(id)}
+                    {route.arrival_times && (
+                      <small>{formatTime(route.arrival_times[stop] ?? 0, "minutes")}</small>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </td>
+            <td>{distance(route.distance)}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  {
+    hasTimes && (
+      <p class="times">
+        The time under a stop is when the vehicle starts there, counted from 0,
+        the start of the plan.
+      </p>
+    )
+  }
+  <p>
+    <span>
+      Total distance <b>{distance(result.total_distance)}</b>
+      {
+        result.dropped_location_ids.length > 0 && (
+          <>
+            {" "}
+            · Dropped <b>{result.dropped_location_ids.map(label).join(", ")}</b>
+          </>
+        )
+      }
+      {
+        idle.length > 0 && (
+          <> · Not used: vehicle {idle.map((r) => r.vehicle_id).join(", ")}</>
+        )
+      }
+      {
+        config.distance_metric === "roads" && (
+          <>
+            {" "}
+            · Roads ©{" "}
+            <a href="https://www.openstreetmap.org/copyright">
+              OpenStreetMap contributors
+            </a>
+          </>
+        )
+      }
+    </span>
+    <a
+      class="download"
+      href={`data:application/json;charset=utf-8,${encodeURIComponent(json)}`}
+      download={file}>Download {file}</a
+    >
+  </p>
+</div>
+{
+  !routesOnly && (
+    <Code code={json.trim()} lang="json" title={file} mark={mark} wrap />
+  )
+}

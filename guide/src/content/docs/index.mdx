@@ -1,0 +1,51 @@
+---
+title: Introduction
+description: Plan routes for several vehicles without writing code.
+---
+
+import Gallery from "../../components/Gallery.astro";
+
+VRP Builder plans routes. You tell it where your stops are and which vehicles you have, and it works out **who goes where, and in what order**, so the total trip is as short as possible.
+
+<Gallery
+  items={[
+    { example: "first-plan", title: "One vehicle", href: "first-plan/" },
+    { example: "capacity", title: "Vehicles with limited space", href: "data/capacity/" },
+    { example: "two-depots", title: "Two starting points", href: "data/vehicles-and-depots/" },
+    { example: "time-windows", title: "Opening hours", href: "data/time-windows/" },
+    { example: "real-coordinates", title: "Real places", href: "data/real-coordinates/" },
+    { example: "skipping-stops", title: "Stops that can be skipped", href: "data/skipping-stops/" },
+  ]}
+/>
+
+Every picture here is a real plan that you can download and change. The roads in Paris are from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+
+## What you can plan
+
+- Deliveries from one or more depots, with vehicles that hold only so much
+- Visits within opening hours, or before a driver's shift ends
+- Pickups that go straight to another customer
+- Jobs that need a certain vehicle, such as one with a fridge
+- Busy days, when some stops have to wait until tomorrow
+
+## Where to start
+
+1. [Getting started](getting-started/): run the app on your computer.
+2. [Your first plan](first-plan/): load an example, solve it and change it.
+3. [Writing the data](writing-the-data/): type in your own stops, and fix mistakes.
+
+After that, open only the pages you need. Each one explains a single rule with a small example.
+
+## How it finds a plan
+
+There are far too many possible routes to try them all. The app makes a first plan quickly and then improves it, using [Google OR-Tools](https://developers.google.com/optimization/routing).
+
+**Rules** such as capacity and route limits must be followed. **Goals** such as shortest distance are a wish: the plan with the lowest sum wins. Extra vehicles stay at the depot unless a rule or a goal needs them.
+
+The result is a good plan, but not always the very best one. For small plans the difference is usually zero. To search longer, see [Search settings](solving/search-settings/).
+
+## How distances are measured
+
+- **Real places** can use [real roads](data/real-coordinates/#real-roads), for a car, a bike or on foot. The distances, the times and the lines on the map then follow the streets.
+- **A sketch** with made-up places uses straight lines, because it has no roads. So does **Haversine**, the other choice for real places. Real trips are longer, so treat the result as a good order of stops, not as an exact schedule.
+- **Your own numbers**, for example times with traffic, go into a [table](data/distance-and-time-tables/).

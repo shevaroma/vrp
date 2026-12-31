@@ -1,0 +1,63 @@
+---
+title: Your first plan
+description: Load an example, solve it and change it.
+---
+
+import { Code, Steps } from "@astrojs/starlight/components";
+import Plan from "../../components/Plan.astro";
+import { getExample } from "../../examples";
+
+A bakery delivers to seven places in town with one vehicle. In which order should it visit them?
+
+## Solve it
+
+<Steps>
+
+1. Download the example with the button under this map.
+
+   <Plan example="first-plan" routesOnly />
+
+2. In the app, press **Load JSON** and pick the file, or drag the file onto the page. The stops appear on the map.
+
+3. Press **Solve**.
+
+</Steps>
+
+**Solve** searches for a short route. You should see the same loop as above, with a total distance of 58.
+
+![The app with the example loaded and solved: the data on the left, the map with the route on the right](../../assets/app.png)
+
+## What's in the file
+
+<Code code={getExample("first-plan").json.trim()} lang="json" title="first-plan.json" wrap />
+
+- **`locations`** are the places. Each has a number (`id`), a `name`, and its position on the map: `x` goes to the right and `y` goes up.
+- **`vehicles`** are what you drive. Here there is one.
+- The **first location** is the depot, where vehicles start and end.
+
+In the app, these two lists are in the **Locations** and **Vehicles** boxes.
+
+## Change it
+
+**Add a stop.** Put a comma after the Market line and add this line below it:
+
+```json
+{"id": 9, "name": "School", "x": 13, "y": 7}
+```
+
+Press **Solve** again. The route now also passes the School, and is still 58 long because the School is on the way.
+
+**Add a vehicle.** Change the vehicles to:
+
+```json
+[
+  {"id": 1},
+  {"id": 2}
+]
+```
+
+Solve again, and one vehicle still does everything. That's correct: one loop is the shortest way to visit all stops. A second vehicle gets work once something calls for it, such as [limited space](../data/capacity/), [opening hours](../data/time-windows/), or a [goal to share the work](../solving/goals/).
+
+## Save it
+
+Open **Request JSON** below the map and press **Download JSON**. That saves the whole plan as a file, which **Load JSON** opens again. You can also copy the address of the page: it contains all your data, so anyone who opens the link on a computer with the app running sees the same plan.

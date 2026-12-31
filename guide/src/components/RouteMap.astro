@@ -1,0 +1,105 @@
+---
+import {
+  plotRoutes,
+  projectLocations,
+  routeColors,
+} from "../../../frontend/src/lib/route-plot";
+import { getExample } from "../examples";
+
+interface Props {
+  example: string;
+  /** Hides the names, for small pictures. */
+  plain?: boolean;
+}
+
+const { example, plain = false } = Astro.props;
+const { config, result, label } = getExample(example);
+const points = projectLocations(
+  config.locations,
+  config.distance_metric ?? "euclidean",
+);
+const used = result.routes.filter((route) => route.used);
+const plot = (options?: { width: number; padding?: number }) =>
+  points && plotRoutes(config.locations, points, used, options);
+const rough = plot();
+// As wide as it is shown at most, so the names keep their size.
+const width = rough && Math.min(720, (384 * rough.width) / rough.height);
+const view = plot(plain || !width ? { width: 520 } : { width, padding: 32 });
+const joined = (line: readonly (readonly [number, number])[]) =>
+  line.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+const at = new Map(config.locations.map(({ id }, i) => [id, view?.points[i]]));
+
+const colors = routeColors(result.routes);
+const depots = new Set(
+  result.routes.flatMap(({ location_ids: ids }) => [ids[0], ids.at(-1)]),
+);
+const colorOf = new Map(
+  used.flatMap((route) =>
+    route.location_ids.map((id) => [id, colors.get(route.vehicle_index)]),
+  ),
+);
+const summary = used
+  .map((r) => `vehicle ${r.vehicle_id}: ${r.location_ids.map(label).join(", ")}`)
+  .join("; ");
+---
+
+{
+  view && (
+    <svg
+      class="route-map"
+      viewBox={`0 0 ${view.width} ${Math.round(view.height)}`}
+      role="img"
+      aria-label={`Map of the routes. ${summary}`}
+      style={`--narrow-text:${Math.round((view.width * 12) / 310)}px`}
+    >
+      {used.map((route, i) => (
+        <g
+          class="route"
+          stroke={colors.get(route.vehicle_index)}
+          stroke-width={plain ? 5 : 2.5}
+        >
+          <polyline points={joined(view.lines[i]?.line ?? [])} />
+          <path
+            d={view.lines[i]?.gaps.map((gap) => `M${joined(gap)}`).join("")}
+            stroke-dasharray={plain ? "0 10" : "0 5"}
+          />
+        </g>
+      ))}
+      {config.locations.map(({ id }) => {
+        const [x = 0, y = 0] = at.get(id) ?? [];
+        const size = plain ? 1.8 : 1;
+        const left = x > view.width * 0.72;
+        return (
+          <>
+            {depots.has(id) ? (
+              <rect
+                class="depot"
+                x={x - 6 * size}
+                y={y - 6 * size}
+                width={12 * size}
+                height={12 * size}
+                rx={2 * size}
+              />
+            ) : colorOf.has(id) ? (
+              <circle cx={x} cy={y} r={4.5 * size} fill={colorOf.get(id)} />
+            ) : (
+              <path
+                class="skipped"
+                d={`M${x - 5 * size} ${y - 5 * size}l${10 * size} ${10 * size}m0 -${10 * size}l-${10 * size} ${10 * size}`}
+              />
+            )}
+            {!plain && (
+              <text
+                x={left ? x - 9 : x + 9}
+                y={y - 7}
+                text-anchor={left ? "end" : "start"}
+              >
+                {label(id)}
+              </text>
+            )}
+          </>
+        );
+      })}
+    </svg>
+  )
+}
