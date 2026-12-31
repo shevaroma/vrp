@@ -36,6 +36,8 @@ npm run build     # writes dist/, with the search
 npm run preview   # serves dist/
 ```
 
+`npm run build` and `npm run dev` also write two files for AI assistants from the pages: `public/llms-full.txt` is the whole guide as plain text, and `public/llms.txt` is a list of its pages. They are not in git.
+
 `examples/` holds the plans shown in the guide, and `results.json` their solved routes. After changing an example, run `python -m tests.test_guide_examples` in `backend/`, which looks up real roads on the internet; the backend tests fail if the two don't match.
 
 `.github/workflows/guide.yml` publishes the guide to GitHub Pages when a push to `main` changes it. It needs **Settings → Pages → Source** set to **GitHub Actions** once.

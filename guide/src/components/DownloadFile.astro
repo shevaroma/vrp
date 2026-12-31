@@ -1,0 +1,13 @@
+---
+interface Props {
+  file: string;
+}
+
+const { file } = Astro.props;
+const href = `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}${file}`;
+---
+
+<p class="file-download not-content">
+  <a class="download" href={href} download={file}>Download {file}</a>
+  <a href={href} target="_blank" rel="noopener">Open in a new tab</a>
+</p>

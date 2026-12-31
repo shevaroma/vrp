@@ -1,0 +1,39 @@
+---
+title: Ask an assistant
+description: Describe your work in ordinary words, and let an AI assistant write the file.
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import DownloadFile from "../../components/DownloadFile.astro";
+
+You don't have to write your data yourself. Describe the work in ordinary words, and an AI assistant can turn it into the file the app reads, if it has this guide as context.
+
+<DownloadFile file="llms-full.txt" />
+
+<Steps>
+
+1. Download the file. It is this guide as plain text.
+
+2. Attach it to a new chat, or paste it, and send this message with your own work at the end:
+
+   ```text wrap
+   Using the attached guide, write a .json file for VRP Builder that I can download.
+   Ask me about anything that is missing, and don't guess coordinates.
+
+   My work:
+   ```
+
+   Useful to mention:
+
+   - the name of every stop, and its [coordinates](../data/real-coordinates/#finding-the-coordinates)
+   - how many vehicles there are, where they start, and how much each can hold
+   - how much each stop needs, how long it takes, and when it is open
+
+3. In the app, press **Load JSON** and pick the file it writes, then press **Solve**.
+
+</Steps>
+
+## If something goes wrong
+
+- **The assistant shows text in the chat instead of a file.** Copy it into a text editor and save it as plain text with the name `plan.json`.
+- **The app shows an error.** Paste the message into the chat and ask the assistant to fix the file.

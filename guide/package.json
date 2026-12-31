@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "build-llms": "node scripts/build-llms.mjs",
+    "dev": "node scripts/build-llms.mjs && astro dev",
+    "build": "node scripts/build-llms.mjs && astro build",
     "preview": "astro preview"
   },
   "dependencies": {

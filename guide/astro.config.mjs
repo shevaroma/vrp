@@ -29,6 +29,7 @@ export default defineConfig({
         "index",
         "getting-started",
         "first-plan",
+        "ask-an-assistant",
         "writing-the-data",
         {
           label: "Describe your work",

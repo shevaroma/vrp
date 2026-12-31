@@ -258,6 +258,26 @@
   }
 }
 
+.file-download {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-block: 1rem;
+
+  & a {
+    padding-block: 0.5rem;
+    color: var(--sl-color-text-accent);
+  }
+  & .download {
+    padding-inline: 1rem;
+    border-radius: var(--radius-small);
+    color: var(--sl-color-text-invert);
+    background: var(--sl-color-text-accent);
+    font-weight: 500;
+    text-decoration: none;
+  }
+}
+
 .gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
