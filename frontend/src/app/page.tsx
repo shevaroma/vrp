@@ -128,7 +128,7 @@ export default function BuilderPage() {
     undo !== null && isSame(undo.after, { values: preview.values, editors });
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
+    <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
       <h1 className="flex items-center gap-3 text-lg font-semibold tracking-tight">
         <RouteMark />
         VRP Builder
@@ -241,7 +241,7 @@ export default function BuilderPage() {
           </div>
         </form>
         {/* Sized to fit under the title, so its end shows before the page scrolls. */}
-        <aside className="min-w-0 space-y-4 lg:sticky lg:top-5 lg:max-h-[calc(100vh-5.5rem)] lg:self-start lg:overflow-y-auto lg:[scrollbar-width:none]">
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-5 lg:max-h-[calc(100vh-5.5rem)] lg:self-start lg:overflow-y-auto lg:[scrollbar-width:none]">
           <SolveResultCard
             solve={solve}
             stops={{
@@ -257,9 +257,9 @@ export default function BuilderPage() {
             onDownloadJson={handleDownloadJson}
             disableDownload={!preview.isValid}
           />
-        </aside>
+        </div>
       </div>
       <DownloadToast />
-    </div>
+    </main>
   );
 }

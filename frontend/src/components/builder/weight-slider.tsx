@@ -1,6 +1,7 @@
 import { useId } from "react";
 
 import { Slider } from "@/components/ui/slider";
+import { cn } from "@/lib/utils";
 
 interface WeightSliderProps {
   label: string;
@@ -22,14 +23,12 @@ export function WeightSlider({
   onChange,
 }: WeightSliderProps) {
   const labelId = useId();
+  const textColor = disabled ? "text-muted-foreground" : undefined;
 
   return (
-    <div
-      className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-4 py-2 text-sm data-[disabled=true]:opacity-60"
-      data-disabled={disabled}
-    >
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-4 py-2 text-sm">
       <div>
-        <span id={labelId} className="font-medium">
+        <span id={labelId} className={cn("font-medium", textColor)}>
           {label}
         </span>
         <span className="block text-xs text-muted-foreground">
@@ -47,7 +46,7 @@ export function WeightSlider({
         }}
         disabled={disabled}
       />
-      <span className="text-right font-mono text-xs">
+      <span className={cn("text-right font-mono text-xs", textColor)}>
         {value.toFixed(step >= 1 ? 0 : 1)}
       </span>
     </div>

@@ -77,10 +77,7 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
   }, [solve.status]);
 
   return (
-    <Card
-      ref={cardRef}
-      className="scroll-mt-4 border border-foreground bg-card px-5"
-    >
+    <Card ref={cardRef} className="scroll-mt-4 rounded-lg border bg-card px-5">
       <CardHeader>
         <CardTitle>
           {solve.status === "idle" ? "Map" : "Solve result"}
