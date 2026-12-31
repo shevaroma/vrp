@@ -13,7 +13,7 @@ from pydantic import TypeAdapter, ValidationError
 from app import roads
 from app.generator.builder import build_script
 from app.generator.road_tables import RoadServerError
-from app.models import DistanceMetric, ErrorResponse, RoutingConfig, SolveResult
+from app.models import DistanceMetric, ErrorResponse, RoutingConfig, SolveResult, SolveSuccess
 from app.solver_process import SolverProcessError, SolverTimeoutError, run_solver_script
 
 logger = logging.getLogger("vrp")
@@ -192,6 +192,16 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
             op_id,
             "The solver returned an unexpected result.",
         ) from None
+
+    if cfg.distance_metric == DistanceMetric.ROADS and isinstance(result, SolveSuccess):
+        try:
+            await asyncio.to_thread(roads.add_lines, cfg, result)
+        except RoadServerError as exc:
+            logger.warning("op=%s no road lines: %s", op_id, exc)
+            result.warnings.append(
+                "The road server didn't send the lines for the map, so it shows straight ones. "
+                "The distances and times are by road."
+            )
 
     logger.info(
         "op=%s solve %s in %.1fs (time limit %d s, %d locations, %d vehicles)",

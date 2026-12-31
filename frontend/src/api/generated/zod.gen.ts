@@ -142,7 +142,8 @@ export const zRoute = z.object({
     used: z.boolean(),
     location_ids: z.array(z.int()),
     distance: z.int(),
-    arrival_times: z.array(z.int()).nullish()
+    arrival_times: z.array(z.int()).nullish(),
+    path: z.array(z.array(z.tuple([z.number(), z.number()]))).nullish()
 });
 
 /**

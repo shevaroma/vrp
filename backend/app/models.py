@@ -598,6 +598,11 @@ class Route(BaseModel):
         default=None,
         description="When the vehicle starts at each location, after any wait; present when times are modeled.",
     )
+    path: list[list[tuple[float, float]]] | None = Field(
+        default=None,
+        description="The way along the roads: for each leg, its [longitude, latitude] points. "
+        "Only from the API.",
+    )
 
 
 class SolveSuccess(BaseModel):

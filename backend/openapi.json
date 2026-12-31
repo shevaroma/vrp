@@ -664,6 +664,34 @@
             ],
             "title": "Arrival Times",
             "description": "When the vehicle starts at each location, after any wait; present when times are modeled."
+          },
+          "path": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "type": "array",
+                    "maxItems": 2,
+                    "minItems": 2
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path",
+            "description": "The way along the roads: for each leg, its [longitude, latitude] points. Only from the API."
           }
         },
         "type": "object",

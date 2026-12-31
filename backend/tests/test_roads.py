@@ -170,20 +170,36 @@ def test_an_unused_depot_is_left_out() -> None:
     assert sorted(result["routes"][0]["location_ids"]) == [10, 10, 20, 30]
 
 
-def test_app_returns_the_same_plan_as_the_script(server: list[str]) -> None:
-    cfg = config(vehicles=[{"id": 1, "end_id": 20, "max_route_time": 60}, {"id": 2}])
+def test_app_returns_the_same_plan_as_the_script_plus_lines(server: list[str]) -> None:
+    cfg = config(
+        locations=[
+            *PLACES[:2],
+            {**PLACES[2], "allowed_vehicle_ids": [1]},
+            {**PLACES[3], "allowed_vehicle_ids": [2]},
+        ],
+        vehicles=[{"id": 1, "end_id": 20, "max_route_time": 60}, {"id": 2}, {"id": 3}],
+    )
     response = client.post("/model/solve", json=cfg)
     assert response.status_code == 200
     result, script = response.json(), solve(cfg)
     assert (result["objective"], result["warnings"]) == (script["objective"], [])
-    assert server == ["table"]
+
+    # Each leg leads from one stop to the next.
+    at = {loc["id"]: [loc["x"], loc["y"]] for loc in PLACES}
+    used = [route for route in result["routes"] if route["used"]]
+    assert len(used) == 2
+    for route in used:
+        stops = [at[stop] for stop in route["location_ids"]]
+        assert [leg[0] for leg in route["path"]] == stops[:-1]
+        assert [leg[-1] for leg in route["path"]] == stops[1:]
+    assert server == ["table", "route"]
 
 
 def test_solving_again_asks_the_server_nothing_new(server: list[str]) -> None:
     for limit in (60, 61):
         cfg = config(constraints={"max_route_time": limit})
         assert client.post("/model/solve", json=cfg).status_code == 200
-    assert server == ["table"]
+    assert server == ["table", "route"]
 
 
 def test_requests_are_spaced(server: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -206,7 +222,7 @@ def test_a_solve_keeps_its_slot_during_the_lookup(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(solve_router, "_slots", asyncio.Semaphore(1))
     monkeypatch.setattr(roads, "ask_road_server", ask)
     assert client.post("/model/solve", json=config()).status_code == 200
-    assert busy == {"table": True}
+    assert busy == {"table": True, "route": False}
 
 
 def test_a_client_leaving_during_the_lookup_frees_the_slot(
@@ -252,6 +268,20 @@ def test_bad_places_are_a_422(monkeypatch: pytest.MonkeyPatch) -> None:
     response = client.post("/model/solve", json=config())
     assert response.status_code == 422
     assert "50 km from the nearest road that leads" in response.json()["detail"]["errors"][0]["msg"]
+
+
+@pytest.mark.usefixtures("server")
+def test_a_plan_without_lines_is_still_a_plan(monkeypatch: pytest.MonkeyPatch) -> None:
+    def only_tables(service: str, *request: Any) -> dict[str, Any]:
+        if service == "route":
+            raise RoadServerError("busy")
+        return fake_roads.ask(service, *request)
+
+    monkeypatch.setattr(roads, "ask_road_server", only_tables)
+    result = client.post("/model/solve", json=config()).json()
+    assert result["status"] == "success"
+    assert result["routes"][0]["path"] is None
+    assert "straight ones" in result["warnings"][0]
 
 
 def _http_error(code: int) -> urllib.error.HTTPError:

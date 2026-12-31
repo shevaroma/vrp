@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Any
 
 from app.generator.road_tables import road_tables
@@ -19,14 +20,27 @@ def ask(service: str, travel_by: str, points: tuple[Point, ...], options: str) -
     def road(a: Point, b: Point) -> float:
         return 1.3 * haversine_m(a, b) + (50 if b[0] < a[0] else 0)
 
-    assert service == "table"
-    assert options == "annotations=distance,duration"
-    distances = [[road(a, b) for b in points] for a in points]
+    if service == "table":
+        assert options == "annotations=distance,duration"
+        distances = [[road(a, b) for b in points] for a in points]
+        return {
+            "code": "Ok",
+            "distances": distances,
+            "durations": [[d / METERS_PER_SECOND for d in row] for row in distances],
+            "sources": [{"distance": 12.5} for _ in points],
+        }
+
+    assert service == "route"
+    assert "continue_straight=false" in options
+    line, legs = [points[0]], []
+    for a, b in pairwise(points):
+        # A corner halfway; one step of no length between equal points, like the server.
+        way = [b] if a == b else [(a[0], b[1]), b]
+        line += way
+        legs.append({"annotation": {"distance": [0.0] * len(way)}})
     return {
         "code": "Ok",
-        "distances": distances,
-        "durations": [[d / METERS_PER_SECOND for d in row] for row in distances],
-        "sources": [{"distance": 12.5} for _ in points],
+        "routes": [{"geometry": {"coordinates": [[*point] for point in line]}, "legs": legs}],
     }
 
 
