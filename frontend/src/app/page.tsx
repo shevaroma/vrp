@@ -82,6 +82,8 @@ export default function BuilderPage() {
     Object.values(editors).every((text: string) => !text.trim()) &&
     formValuesToParams(preview.values, initialValues).size === 0;
 
+  const problem = isBlank ? null : (preview.error ?? rejection);
+
   const replaceWith = (after: Snapshot) => {
     form.reset(after.values);
     useBuilderStore.setState({
@@ -174,19 +176,24 @@ export default function BuilderPage() {
 
           <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-md">
             {canUndo ? (
-              <p className="min-w-0 flex-1 basis-44 text-sm break-words text-muted-foreground">
-                {undo.message}{" "}
-                <button
-                  type="button"
-                  className="font-medium text-foreground underline"
-                  onClick={() => {
-                    replaceWith(undo.before);
-                    setUndo(null);
-                  }}
-                >
-                  Undo
-                </button>
-              </p>
+              <div className="min-w-0 flex-1 basis-44 text-sm break-words text-muted-foreground">
+                <p>
+                  {undo.message}{" "}
+                  <button
+                    type="button"
+                    className="font-medium text-foreground underline"
+                    onClick={() => {
+                      replaceWith(undo.before);
+                      setUndo(null);
+                    }}
+                  >
+                    Undo
+                  </button>
+                </p>
+                {problem ? (
+                  <p className="whitespace-pre-line text-red-600">{problem}</p>
+                ) : null}
+              </div>
             ) : (
               <p
                 className={cn(

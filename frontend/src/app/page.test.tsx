@@ -143,6 +143,37 @@ describe("BuilderPage", () => {
     expect(editors()).toHaveLength(2);
   });
 
+  it("says why a loaded file can't be solved, next to Undo", async () => {
+    stubFetch(fetch, () =>
+      Promise.resolve(
+        Response.json(
+          {
+            detail: {
+              id: "op",
+              errors: [{ msg: "Value error, remove speed" }],
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const { user, editors } = setup();
+    await user.upload(
+      screen.getByLabelText("JSON file"),
+      new File(
+        [`{"locations": ${LOCATIONS}, "vehicles": [{"id": 1}]}`],
+        "a.json",
+      ),
+    );
+
+    expect(await screen.findByText("remove speed")).toHaveClass("text-red-600");
+    expect(screen.getByText("Loaded a.json.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Solve" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(editors()[0]).toHaveValue("");
+  });
+
   it("loads a file dropped on the page", async () => {
     setup();
     const file = new File(
