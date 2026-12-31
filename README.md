@@ -1,4 +1,4 @@
-# VRP Model Configurator
+# VRP Builder
 
 Set up a vehicle routing problem in the browser, see the routes on a map, and download a ready-to-run [Google OR-Tools](https://developers.google.com/optimization/routing) solver.
 

@@ -62,7 +62,7 @@ class BodySizeLimit:
         await self.app(scope, limited_receive, send)
 
 
-app = FastAPI(title="VRP Model Configurator")
+app = FastAPI(title="VRP Builder")
 # Added first so it sits inside `operation_context` and the CORS middleware.
 app.add_middleware(BodySizeLimit)
 
