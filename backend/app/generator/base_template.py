@@ -1,9 +1,13 @@
 BASE_TEMPLATE = """__HEADER__from __future__ import annotations
 
+import http.client
 import json
 import math
+import os
 import sys
 import time
+import urllib.error
+import urllib.request
 from array import array
 from pathlib import Path
 from typing import Any
@@ -43,6 +47,8 @@ def _coerce_int(value: Any, *, default: int = 0) -> int:
 
 __SETTINGS_FUNCTIONS__
 
+__ROAD_FUNCTIONS__
+
 # Leave out a `depot_id` location that no vehicle uses, so it isn't visited as a stop.
 def _without_unused_depot(data: dict[str, Any]) -> dict[str, Any]:
     locations, vehicles = data.get("locations") or [], data.get("vehicles") or []
@@ -69,8 +75,20 @@ def _without_unused_depot(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
+    warnings = setting_warnings(data, INCLUDED_SETTINGS)
+    if str(data.get("distance_metric")).lower() == "roads":
+        # The app looks them up beforehand.
+        tables = data.get("road_tables") or road_tables(data)
+        warnings += tables["warnings"]
+        own_times = data.get("time_matrix")
+        data = {
+            **data,
+            "distance_metric": "matrix" if own_times else "roads",
+            "distance_matrix": tables["distance_matrix"],
+            "time_matrix": own_times or tables["time_matrix"],
+        }
     result = _solve(_without_unused_depot(data))
-    result["warnings"] = setting_warnings(data, INCLUDED_SETTINGS) + result.get("warnings", [])
+    result["warnings"] = warnings + result.get("warnings", [])
     return result
 
 
@@ -148,7 +166,7 @@ def _solve(
         return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(h)))
 
     metric = str(data.get("distance_metric", "euclidean")).lower()
-    if metric == "matrix":
+    if metric in {"matrix", "roads"}:
         distance_scale = 1.0
         dist_matrix = _square_matrix("distance_matrix")
         lengths: list[Any] = dist_matrix
@@ -311,9 +329,12 @@ def _solve(
         has_speeds = data.get("speed") or all(v.get("speed") for v in vehicles)
         if metric == "haversine" and not has_speeds:
             raise ValueError("Real coordinates need a speed, in meters per time unit.")
+        if metric == "roads" and time_matrix is None:
+            raise ValueError("Real roads need a time_unit in road_options.")
         fastest = max(vehicle_speeds)
-        moves = sum(length > 0 for row in lengths for length in row)
-        instant = moves - sum(round(length / fastest) > 0 for row in lengths for length in row)
+        trips = [(a, b) for a, row in enumerate(lengths) for b, length in enumerate(row) if length]
+        moves = len(trips)
+        instant = sum(travel_time(a, b, fastest) == 0 for a, b in trips)
         if instant * 2 >= max(moves, 1):
             raise ValueError(
                 f"{instant} of {moves} trips are shorter than half a time unit and would take "
@@ -323,7 +344,7 @@ def _solve(
     def ensure_time_dimension() -> Any:
         if has_dimension("Time"):
             return routing.GetDimensionOrDie("Time")
-        if time_matrix is None:
+        if time_matrix is None or metric == "roads":
             check_travel_times()
         # One transit callback per distinct speed; a time matrix is shared by all.
         speeds = [1.0] * num_vehicles if time_matrix is not None else vehicle_speeds
@@ -475,7 +496,7 @@ __BLOCKS__
             sum(dist_matrix[a][b] for a, b in zip(nodes, nodes[1:])) if used else 0
         )
         total_distance += route_distance
-        if used and time_dimension is not None and time_matrix is None:
+        if used and time_dimension is not None and (time_matrix is None or metric == "roads"):
             instant_trips += sum(
                 lengths[a][b] > 0 and travel_time(a, b, vehicle_speeds[vehicle_id]) == 0
                 for a, b in zip(nodes, nodes[1:])
@@ -508,8 +529,8 @@ __BLOCKS__
         )
     if instant_trips:
         warnings.append(
-            f"{instant_trips} trips on these routes are shorter than half a time unit and count "
-            "as 0; a smaller time unit (e.g. seconds instead of minutes) is more exact."
+            f"Trips shorter than half a time unit, which count as 0: {instant_trips}. "
+            "A smaller time unit (e.g. seconds instead of minutes) is more exact."
         )
 
     # Leave out costs that exist only inside the solver.

@@ -96,6 +96,16 @@
               }
             }
           },
+          "502": {
+            "description": "The road server didn't answer; only with real roads.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Every solver slot is busy; retry after `Retry-After` seconds.",
             "content": {
@@ -222,6 +232,7 @@
         "enum": [
           "euclidean",
           "haversine",
+          "roads",
           "matrix"
         ],
         "title": "DistanceMetric"
@@ -587,6 +598,28 @@
         ],
         "title": "ResourceConstraint"
       },
+      "RoadOptions": {
+        "properties": {
+          "travel_by": {
+            "$ref": "#/components/schemas/TravelBy",
+            "default": "car"
+          },
+          "time_unit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeUnit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unit of every time in the configuration; needed to use times."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RoadOptions"
+      },
       "Route": {
         "properties": {
           "vehicle_id": {
@@ -755,7 +788,18 @@
               }
             ],
             "title": "Time Matrix",
-            "description": "Travel times between locations; replaces distance / speed."
+            "description": "Travel times between locations; replaces distance / speed, and road times."
+          },
+          "road_options": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadOptions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How to travel with distance_metric='roads'."
           },
           "constraints": {
             "$ref": "#/components/schemas/Constraints",
@@ -967,6 +1011,24 @@
         "additionalProperties": false,
         "type": "object",
         "title": "SolverOptions"
+      },
+      "TimeUnit": {
+        "type": "string",
+        "enum": [
+          "seconds",
+          "minutes",
+          "hours"
+        ],
+        "title": "TimeUnit"
+      },
+      "TravelBy": {
+        "type": "string",
+        "enum": [
+          "car",
+          "bike",
+          "foot"
+        ],
+        "title": "TravelBy"
       },
       "Vehicle": {
         "properties": {

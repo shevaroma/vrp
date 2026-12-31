@@ -18,6 +18,7 @@ export const zConstraints = z.strictObject({
 export const zDistanceMetric = z.enum([
     'euclidean',
     'haversine',
+    'roads',
     'matrix'
 ]);
 
@@ -185,6 +186,32 @@ export const zSolverOptions = z.strictObject({
 });
 
 /**
+ * TimeUnit
+ */
+export const zTimeUnit = z.enum([
+    'seconds',
+    'minutes',
+    'hours'
+]);
+
+/**
+ * TravelBy
+ */
+export const zTravelBy = z.enum([
+    'car',
+    'bike',
+    'foot'
+]);
+
+/**
+ * RoadOptions
+ */
+export const zRoadOptions = z.strictObject({
+    travel_by: zTravelBy.optional().default('car'),
+    time_unit: zTimeUnit.nullish()
+});
+
+/**
  * Vehicle
  */
 export const zVehicle = z.strictObject({
@@ -213,6 +240,7 @@ export const zRoutingConfig = z.strictObject({
     distance_scale: z.number().gt(0).lte(9007199254740991).optional().default(1),
     speed: z.number().gt(0).nullish(),
     time_matrix: z.array(z.array(z.int().gte(0).lte(9007199254740991))).nullish(),
+    road_options: zRoadOptions.nullish(),
     constraints: zConstraints.optional().default({ capacity: false, time_windows: false }),
     objective: zObjective.optional().default({ weights: { distance: 1 } }),
     solver_options: zSolverOptions.optional().default({

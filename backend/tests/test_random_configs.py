@@ -238,6 +238,25 @@ def test_random_config_solves_within_its_constraints(seed: int) -> None:
         assert result["status"] in {"success", "no_solution"}
 
 
+def on_roads(cfg: dict[str, Any]) -> dict[str, Any]:
+    """A haversine config by road; the stand-in's trips take about as long."""
+    for item in (cfg, *cfg["vehicles"]):
+        item.pop("speed", None)
+    return {**cfg, "distance_metric": "roads", "road_options": {"time_unit": "seconds"}}
+
+
+@pytest.mark.parametrize(
+    "seed", [seed for seed in SEEDS if random_config(seed)["distance_metric"] == "haversine"]
+)
+def test_random_config_solves_on_roads(seed: int) -> None:
+    result = solve(on_roads(random_config(seed)))
+
+    if result["status"] == "error":
+        assert result["message"].startswith("No vehicles meet skill/allow-list constraints")
+    else:
+        assert result["status"] in {"success", "no_solution"}
+
+
 def test_random_configs_combine_the_main_features() -> None:
     seen = [features(random_config(seed)) for seed in SEEDS]
     together = {pair for found in seen for pair in itertools.combinations(sorted(found), 2)}

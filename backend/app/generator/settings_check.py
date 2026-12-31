@@ -66,8 +66,12 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         warnings.append("Time windows have no effect unless constraints.time_windows is true.")
     if constraints.get("time_windows") and not has_windows:
         warnings.append("Time windows are on, but no location has one.")
-    if data.get("distance_metric") == "matrix" and (data.get("distance_scale") or 1) != 1:
-        warnings.append("The distance scale has no effect with a distance matrix.")
+    metric = data.get("distance_metric")
+    if metric in {"matrix", "roads"} and (data.get("distance_scale") or 1) != 1:
+        source = "real roads" if metric == "roads" else "a distance matrix"
+        warnings.append(f"The distance scale has no effect with {source}.")
+    if data.get("road_options") and metric != "roads":
+        warnings.append("road_options have no effect unless distance_metric is roads.")
 
     time_users = {"time_windows", "max_route_time", "loading_slots"}
     time_users |= {"total_time weight", "minimize_max_route weight"}

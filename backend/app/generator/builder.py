@@ -16,6 +16,7 @@ from .blocks.pickup_delivery import generate_pickup_delivery_block
 from .blocks.resource_constraints import generate_resource_constraints_block
 from .blocks.skills import generate_skills_block
 from .blocks.time_windows import generate_time_window_block
+from .road_tables import SOURCE as ROAD_FUNCTIONS
 from .settings_check import SOURCE as SETTINGS_FUNCTIONS, used_settings
 
 if TYPE_CHECKING:
@@ -62,6 +63,7 @@ def build_script(cfg: RoutingConfig, filename: str = "generated_vrp.py") -> str:
         "__BLOCKS__": body,
         "__INCLUDED_SETTINGS__": repr(used_settings(cfg.model_dump(mode="json"))),
         "__SETTINGS_FUNCTIONS__": SETTINGS_FUNCTIONS,
+        "__ROAD_FUNCTIONS__": ROAD_FUNCTIONS,
     }
     # A single pass, so placeholders inside the description stay as text.
     script = re.sub("|".join(parts), lambda match: parts[match[0]], BASE_TEMPLATE)

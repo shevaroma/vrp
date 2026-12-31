@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import time
+from collections.abc import Coroutine
 from dataclasses import dataclass
 from typing import Any, Self
 
@@ -9,8 +10,10 @@ from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import TypeAdapter, ValidationError
 
+from app import roads
 from app.generator.builder import build_script
-from app.models import ErrorResponse, RoutingConfig, SolveResult
+from app.generator.road_tables import RoadServerError
+from app.models import DistanceMetric, ErrorResponse, RoutingConfig, SolveResult
 from app.solver_process import SolverProcessError, SolverTimeoutError, run_solver_script
 
 logger = logging.getLogger("vrp")
@@ -69,10 +72,10 @@ async def _client_left(request: Request) -> None:
 
 
 async def _run_while_connected(
-    request: Request, script: str, config: dict[str, Any], timeout: float
+    request: Request, work: Coroutine[Any, Any, dict[str, Any]]
 ) -> dict[str, Any] | None:
     """The solver's result, or None if the client left first, which stops the solver."""
-    solver = asyncio.create_task(run_solver_script(script, config, timeout))
+    solver = asyncio.create_task(work)
     watcher = asyncio.create_task(_client_left(request))
     try:
         await asyncio.wait({solver, watcher}, return_when=asyncio.FIRST_COMPLETED)
@@ -84,6 +87,18 @@ async def _run_while_connected(
         solver.cancel()
         watcher.cancel()
         await asyncio.wait({solver, watcher})
+
+
+async def _road_tables(config: dict[str, Any], op_id: str) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(roads.tables, config)
+    except RoadServerError as exc:
+        logger.warning("op=%s %s", op_id, exc)
+        raise _error(status.HTTP_502_BAD_GATEWAY, op_id, str(exc)) from None
+    except ValueError as exc:
+        raise RequestValidationError([
+            {"type": "value_error", "loc": ("body", "locations"), "msg": str(exc)}
+        ]) from None
 
 
 @router.post(
@@ -98,6 +113,10 @@ async def _run_while_connected(
         500: {
             "model": ErrorResponse,
             "description": "The solver process crashed or printed an unexpected result.",
+        },
+        502: {
+            "model": ErrorResponse,
+            "description": "The road server didn't answer; only with real roads.",
         },
         503: {
             "model": ErrorResponse,
@@ -140,10 +159,15 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
     config = cfg.model_dump(mode="json", exclude_unset=True)
     config.setdefault("solver_options", {})["time_limit_seconds"] = time_limit
 
+    async def look_up_and_solve() -> dict[str, Any]:
+        if cfg.distance_metric == DistanceMetric.ROADS:
+            config["road_tables"] = await _road_tables(config, op_id)
+        return await run_solver_script(script, config, timeout)
+
     started = time.perf_counter()
     async with _slots:
         try:
-            raw = await _run_while_connected(request, script, config, timeout)
+            raw = await _run_while_connected(request, look_up_and_solve())
         except SolverTimeoutError:
             logger.warning("op=%s solver killed after %d s", op_id, timeout)
             raise _error(

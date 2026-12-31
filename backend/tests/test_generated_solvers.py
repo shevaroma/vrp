@@ -1209,7 +1209,7 @@ def test_a_few_short_trips_only_get_a_warning() -> None:
         "constraints": {"max_route_time": 100},
     })
     assert result["status"] == "success"
-    assert "1 trips on these routes" in result["warnings"][0]
+    assert "count as 0: 1." in result["warnings"][0]
 
 
 def test_real_coordinates_without_a_speed_in_raw_config_are_an_error() -> None:

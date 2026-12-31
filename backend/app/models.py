@@ -13,6 +13,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.generator.road_tables import MAX_ROAD_LOCATIONS
+
 
 class ObjectiveName(StrEnum):
     DISTANCE = "distance"
@@ -93,7 +95,30 @@ class Constraints(_Model):
 class DistanceMetric(StrEnum):
     EUCLIDEAN = "euclidean"
     HAVERSINE = "haversine"  # x = longitude, y = latitude in degrees; meters
+    ROADS = "roads"  # longitude/latitude as well; meters by road, from OSRM
     MATRIX = "matrix"
+
+
+_REAL_COORDINATES = {DistanceMetric.HAVERSINE, DistanceMetric.ROADS}
+
+
+class TravelBy(StrEnum):
+    CAR = "car"
+    BIKE = "bike"
+    FOOT = "foot"
+
+
+class TimeUnit(StrEnum):
+    SECONDS = "seconds"
+    MINUTES = "minutes"
+    HOURS = "hours"
+
+
+class RoadOptions(_Model):
+    travel_by: TravelBy = TravelBy.CAR
+    time_unit: TimeUnit | None = Field(
+        default=None, description="Unit of every time in the configuration; needed to use times."
+    )
 
 
 EARTH_RADIUS_M = 6_371_008.8  # mean Earth radius, same as the generated script
@@ -255,7 +280,11 @@ class RoutingConfig(_Model):
         description="Unscaled distance units per time unit, so travel time = distance / speed (default 1; haversine has no default when times are used).",
     )
     time_matrix: list[list[Quantity]] | None = Field(
-        default=None, description="Travel times between locations; replaces distance / speed."
+        default=None,
+        description="Travel times between locations; replaces distance / speed, and road times.",
+    )
+    road_options: RoadOptions | None = Field(
+        default=None, description="How to travel with distance_metric='roads'."
     )
 
     constraints: Constraints = Constraints()
@@ -294,6 +323,11 @@ class RoutingConfig(_Model):
         """Locations used as a vehicle start or end, and the chosen depot."""
         return self.end_ids() | (set() if self.depot_id is None else {self.depot_id})
 
+    def _road_time_unit(self) -> TimeUnit | None:
+        if self.distance_metric != DistanceMetric.ROADS or self.road_options is None:
+            return None
+        return self.road_options.time_unit
+
     def uses_time(self) -> bool:
         """Whether a setting depends on travel times."""
         weights = self.objective.weights or {}
@@ -302,6 +336,7 @@ class RoutingConfig(_Model):
         locations = [loc for loc in self.locations if loc.id not in unused]
         has_time_data = (
             self.time_matrix is not None
+            or self._road_time_unit() is not None
             or any(item.speed for item in (self, *self.vehicles))
             or any(loc.service_time or loc.loading_time or loc.unloading_time for loc in locations)
         )
@@ -350,13 +385,16 @@ class RoutingConfig(_Model):
                     raise ValueError(
                         f"{loc.label()} is missing x/y coordinates required for {self.distance_metric} distance metric"
                     )
-                if self.distance_metric == DistanceMetric.HAVERSINE and not (
+                if self.distance_metric in _REAL_COORDINATES and not (
                     -180 <= loc.x <= 180 and -90 <= loc.y <= 90
                 ):
                     raise ValueError(
-                        f"{loc.label()} needs x = longitude in [-180, 180] and y = latitude in [-90, 90] for the haversine metric"
+                        f"{loc.label()} needs x = longitude in [-180, 180] and y = latitude in [-90, 90] for the {self.distance_metric} metric"
                     )
-            self._check_distance_precision()
+            if self.distance_metric == DistanceMetric.ROADS:
+                self._check_roads()
+            else:
+                self._check_distance_precision()
 
         if self.time_matrix is not None:
             check_square("time_matrix", self.time_matrix)
@@ -444,6 +482,20 @@ class RoutingConfig(_Model):
         self._check_totals()
         return self
 
+    def _check_roads(self) -> None:
+        if len(self.locations) > MAX_ROAD_LOCATIONS:
+            raise ValueError(
+                f"real roads work with up to {MAX_ROAD_LOCATIONS} locations "
+                f"(got {len(self.locations)}); use haversine for straight lines"
+            )
+        if any(item.speed is not None for item in (self, *self.vehicles)):
+            raise ValueError("real roads come with their own travel times; remove speed")
+        if self.time_matrix is None and self._road_time_unit() is None and self.uses_time():
+            raise ValueError(
+                "real roads need road_options.time_unit (seconds, minutes or hours) "
+                "when times are used"
+            )
+
     def _check_totals(self) -> None:
         scale = self.distance_scale
         if self.distance_metric == DistanceMetric.MATRIX:
@@ -451,6 +503,9 @@ class RoutingConfig(_Model):
             longest = float(max(map(max, self.distance_matrix or [[0]])))
         elif self.distance_metric == DistanceMetric.HAVERSINE:
             longest = math.pi * EARTH_RADIUS_M
+        elif self.distance_metric == DistanceMetric.ROADS:
+            scale = 1.0
+            longest = 2 * math.pi * EARTH_RADIUS_M
         else:
             xs = [loc.x or 0.0 for loc in self.locations]
             ys = [loc.y or 0.0 for loc in self.locations]
