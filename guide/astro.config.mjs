@@ -58,6 +58,14 @@ export default defineConfig({
           ],
         },
         { label: "Reference", items: ["reference/fields", "reference/words"] },
+        {
+          label: "For developers",
+          items: [
+            "developers/backend",
+            "developers/frontend",
+            "developers/development",
+          ],
+        },
       ],
     }),
   ],
