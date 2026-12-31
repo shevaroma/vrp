@@ -1,0 +1,27 @@
+---
+title: Custom limits
+description: A second limit besides capacity, such as weight.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+[Capacity](../capacity/) covers one thing. When there is a second one, such as weight besides the number of crates, add a **resource**.
+
+- **`usage`**: how much each location uses, **in the order of your locations**. The first number belongs to the first location, usually the depot, so it's often 0.
+- **`capacities`**: how much each vehicle has, **in the order of your vehicles**.
+- **`name`**: any name you like, except `Time`, `Distance`, `Capacity`, `Load` and `Route duration`.
+
+## Example
+
+Both vehicles have room for 20 crates, but may carry only 350 kg. The Harbour's order is heavy (200 kg), so vehicle 1 can't take as many stops as its space would allow.
+
+<Plan example="custom-limit" mark={['"usage"', '"capacities"']} />
+
+Vehicle 1 carries 310 kg and vehicle 2 carries 340 kg.
+
+## Good to know
+
+- In the app, this is **Resource constraint** under **Advanced constraints**.
+- There must be one `usage` number for each location and one capacity for each vehicle. When you add a stop, add a number here too.
+- A negative number gives something back. If the resource is fuel, a stop with `-40` is a place to refuel.
+- Only one resource is possible.

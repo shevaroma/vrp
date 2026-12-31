@@ -1,0 +1,59 @@
+---
+title: Writing the data
+description: The few rules of JSON, and what the error messages mean.
+---
+
+The app reads your data as **JSON**, a simple way to write lists as text. There are only a few rules, and the app tells you which line is wrong.
+
+## The rules
+
+```json
+[
+  {"id": 1, "name": "Bakery", "x": 10, "y": 10},
+  {"id": 2, "name": "Station", "x": 4, "y": 14, "demand": 4}
+]
+```
+
+- **Square brackets** `[ ]` hold a list. Every list starts and ends with one.
+- **Curly brackets** `{ }` hold one item, such as one place.
+- **Commas** go *between* items, but not after the last one.
+- **Names of fields** are always in double quotes: `"id"`.
+- **Text** is in double quotes too: `"Bakery"`. **Numbers** are not: `10`.
+- **Decimals** use a point: `3.5`, not `3,5`.
+
+Line breaks and spaces don't matter, but one item per line is the easiest to read.
+
+:::tip[Start from an example]
+Load an example and change its lines instead of typing everything yourself.
+:::
+
+## Many stops? Use a spreadsheet
+
+Keep the stops in Excel or Google Sheets, with the number, name, x and y in columns A to D. Put this in column E, and copy it down:
+
+```text
+="{""id"": "&A2&", ""name"": """&B2&""", ""x"": "&C2&", ""y"": "&D2&"},"
+```
+
+Then copy column E into the **Locations** box, add `[` before it and `]` after it, and remove the last comma. If your spreadsheet shows decimals with a comma, switch it to the English (United States) format first.
+
+## When something is wrong
+
+The message under the box usually names the line. These are the common ones, as Chrome and Edge word them:
+
+| The message says | What happened | Fix |
+|---|---|---|
+| `Expected ',' or ']' after array element` | A comma is missing, usually at the end of the line above | Add it |
+| `Unexpected token ']'` | There is a comma after the last item | Remove it |
+| `Expected property name or '}'` | A field name has no quotes, or has single ones | Write `"id"` |
+| `Expected double-quoted property name` | Often a decimal comma, as in `3,5` | Write `3.5` |
+| `expected number, received string` | A number is in quotes, or a time is written as `"09:00"` | Remove the quotes. For times, see [Time windows](../data/time-windows/) |
+| `Unrecognized key` | The name of the field is misspelled | Compare it with [All fields](../reference/fields/) |
+| `expected number, received undefined` | A required field, usually `id`, is missing | Add it |
+| `expected array, received object` | A whole file was pasted into one box | Use **Load JSON** for whole files |
+
+## Ids
+
+Locations and vehicles each have an `id`. It can be any whole number, as long as it's used once in the list. The numbers don't have to follow each other, so you can use your own customer numbers.
+
+Other settings use the `id` to point at a place. For example, `"depot_id": 1` means "the depot is the location with id 1".

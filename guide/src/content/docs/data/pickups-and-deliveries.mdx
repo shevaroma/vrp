@@ -1,0 +1,26 @@
+---
+title: Pickups and deliveries
+description: Collect something at one place and bring it to another.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Use this when goods don't come from the depot, but from another customer: couriers, moving jobs or taxi rides.
+
+Each pair says where to pick up and where to deliver. The **same vehicle** does both, and the pickup always **comes first**.
+
+## Example
+
+Three jobs: Station to Harbour, Old Town to Museum, and Park to University. The vehicle can hold 5.
+
+<Plan example="pickups-deliveries" mark={['"pickup_id"', '"delivery_id"', '"demand"']} />
+
+It takes the first two loads together (3 + 2 = 5), and picks up the third one after delivering both.
+
+## Good to know
+
+- In the app, put the pairs in **Pickup & delivery pairs** under **Advanced constraints**.
+- Write the same `demand` on both halves of a pair. If they differ, the larger one counts for both.
+- With capacity turned on, every location with a demand must be in a pair. You can't mix pairs and normal deliveries from the depot.
+- A location can be in only one pair. If you collect two things at one place, enter the place twice with different ids.
+- If one half may be [skipped](../skipping-stops/), the whole pair is skipped with it.

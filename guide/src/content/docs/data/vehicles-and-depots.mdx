@@ -1,0 +1,33 @@
+---
+title: Vehicles and depots
+description: Different vehicles, and more than one starting point.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+A vehicle needs only an `id`. Everything else is optional:
+
+```json
+{"id": 1}
+```
+
+List every vehicle you *could* use. The plan uses only as many as it needs, and the others stay at their depot.
+
+## More than one depot
+
+Give a vehicle a `start_id` and an `end_id` to start and end somewhere else. Here, vehicle 1 belongs to the Bakery and vehicle 2 to the Warehouse. Each serves the stops around it.
+
+<Plan example="two-depots" mark={['"start_id"', '"end_id"']} />
+
+- Vehicles without these fields use the [depot](../locations/#the-depot).
+- `start_id` and `end_id` can differ, for example when the driver finishes at home. Add the home as a location then.
+
+## What else a vehicle can have
+
+| Field | Meaning |
+|---|---|
+| `capacity` | How much it can carry, see [Vehicle capacity](../capacity/) |
+| `skills` | What it can do, see [Skills](../skills/) |
+| `max_route_distance`, `max_route_time` | Its own limits, see [Route limits](../route-limits/) |
+| `speed` | Its own speed, if it is slower or faster than the others. Not with real roads |
+| `fixed_cost` | What it costs to use it at all, see [Goals](../../solving/goals/) |

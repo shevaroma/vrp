@@ -1,0 +1,26 @@
+---
+title: Skills
+description: Stops that need a certain vehicle.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Use this when not every vehicle can do every job: a fridge for frozen goods, a tail lift, or a driver with a certificate.
+
+There are two ways:
+
+- **`skills`**: the location lists what it needs, and vehicles list what they have. Use any words you like.
+- **`allowed_vehicle_ids`**: the location names the vehicles that may come.
+
+## Example
+
+Three stops need a fridge, which only vehicle 1 has. The Museum lets in only vehicle 2.
+
+<Plan example="skills" mark={['"skills":', '"allowed_vehicle_ids"']} />
+
+## Good to know
+
+- A vehicle needs **all** the skills that a stop lists.
+- Spelling matters, and so do capital letters: `"Fridge"` and `"fridge"` are different.
+- A vehicle with a skill can still do normal stops.
+- If no vehicle fits, you get an error with the name of the stop, for example `No vehicles meet skill/allow-list constraints for location 3 (Old Town)`. If the stop [may be skipped](../skipping-stops/), it is skipped instead.

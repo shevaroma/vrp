@@ -1,0 +1,44 @@
+---
+title: Time windows
+description: Opening hours, appointments and time spent at each stop.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Use this when a stop can be served only at certain hours.
+
+## Times are plain numbers
+
+Clock times such as `"09:00"` aren't accepted. Pick a moment that counts as 0, and count from there. In this guide, 0 is 8:00 in the morning and times are in minutes:
+
+| Clock | Number |
+|---|---|
+| 08:00 | 0 |
+| 09:00 | 60 |
+| 10:30 | 150 |
+| 12:00 | 240 |
+
+You can also count in seconds or hours. What matters is that **every time in your data uses the same unit**. Times are whole numbers and can't be below 0, so let 0 be the earliest moment in your plan.
+
+## What to fill in
+
+- **`time_window`**: the earliest and latest moment to *start* at the stop. `[60, 120]` means between 9:00 and 10:00.
+- **`service_time`**: how long the stop takes, for example 10 minutes to unload. The time under a stop is when service *starts*; the vehicle then stays this long before leaving.
+- **`speed`**: how far a vehicle gets in one time unit. Here it is 0.5, which is half a kilometer a minute, or 30 km/h. With [real coordinates](../real-coordinates/), you enter km/h instead, or let real roads set the times.
+
+## Example
+
+<Plan example="time-windows" mark={['"time_window"', '"service_time"', '"speed": 0.5']} />
+
+The vehicle that goes to the Station gets there after 14 minutes (8:14) and must be at Old Town no earlier than 120 (10:00), so it waits.
+
+## Good to know
+
+- A vehicle that comes too early waits. One that would come too late can't serve the stop.
+- Stops without a `time_window` can be served at any time.
+- A window on the **depot** is the working day: vehicles leave and return within it. Here, everyone is back by 240 (12:00).
+- In the app, the **Time windows** switch turns on by itself once a location has a `time_window`. In a file, `"constraints": {"time_windows": true}` is needed.
+
+## Being late is sometimes fine
+
+By default, a window is strict. If being a little late is better than having no plan, raise **Late arrivals** under **Objective weights**. Windows may then be missed, but every minute late counts as extra distance. With a weight of 5, a minute late is as bad as driving 5 km more.

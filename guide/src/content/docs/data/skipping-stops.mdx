@@ -1,0 +1,29 @@
+---
+title: Skipping stops
+description: What to do when not every stop is worth it, or possible.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Normally, every stop must be served. If that's impossible, there is no plan at all. There are two ways to allow skipping.
+
+## A price for skipping
+
+Give a stop a **penalty**. The plan skips the stop only if serving it costs more than that.
+
+<Plan example="skipping-stops" mark={['"penalties"', '"penalty": 20']} />
+
+Both the Museum and the Airport may be skipped for 20:
+
+- The Museum adds only 4 to the route. That's less than 20, so it is served.
+- The Airport would add 25. That's more than 20, so it is skipped, shown as a red cross.
+
+A penalty is compared with distance, so choose it as "how far would I drive for this customer?". With real coordinates, that's in meters: 5000 is 5 km. It must be a whole number above 0. Stops without a penalty are always served.
+
+In the app, put these in **Penalties** under **Advanced constraints**.
+
+## Skip only if there is no other way
+
+Turn on **Allow partial solutions** under **Solver & objective** (`allow_partial_solution` in a file). Any stop may then be skipped, but only as a last resort. Use it on days when there is simply too much work.
+
+It's also the best way to find out [why a plan is impossible](../../solving/no-solution/).

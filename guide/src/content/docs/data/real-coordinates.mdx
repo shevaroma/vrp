@@ -1,0 +1,69 @@
+---
+title: Real coordinates
+description: Plan with real roads, or with straight lines between real places.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+For real places, use their longitude and latitude. **Distance metric** then decides how the app measures the way between them:
+
+| Distance metric | Distances | Travel times |
+|---|---|---|
+| **Real roads (lon/lat, m)** | Along the streets | For a car, a bike or on foot |
+| **Haversine (lon/lat, m)** | Straight lines | From your average speed |
+
+[Real roads](#real-roads) are closer to reality. [Straight lines](#straight-lines) work without the internet and with more than 100 places.
+
+## Finding the coordinates
+
+In Google Maps on a computer, right-click a place. The first line of the menu shows two numbers, for example `48.8584, 2.2945`. Click them to copy them.
+
+:::caution[Swap them]
+Google Maps puts the **latitude first**. Here, `x` is the longitude and `y` is the latitude, so the second number comes first:
+
+```json
+{"id": 4, "name": "Eiffel Tower", "x": 2.2945, "y": 48.8584}
+```
+
+If the map in the app looks mirrored or stretched, they are probably the wrong way round.
+:::
+
+## Example
+
+Two bike couriers in Paris need 5 minutes at each stop, and must be back within two hours. The plan uses only streets where bikes may go.
+
+<Plan example="real-coordinates" mark={['"distance_metric": "roads"', '"road_options": {"travel_by": "bike", "time_unit": "minutes"}']} />
+
+## Real roads
+
+Choose how your vehicles travel under **Travel by**, and the unit of your times under **Times are in**. You don't need a speed.
+
+- **There is no traffic in the times.** In a busy city, a car needs longer, so leave some room in your limits and opening hours.
+- **A plan can have up to 100 locations.**
+- **It needs the internet.** The app sends the coordinates of your places to `routing.openstreetmap.de`, a free public server, which keeps them in its log. Names and everything else stay on your computer.
+- **It's for light use.** Volunteers run the server, and it can be slow or down at times. Its [rules](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) don't allow heavy use, or a business that depends on it.
+- The way there and the way back can differ, because of one-way streets.
+- **A place can be off the road**, for example the middle of a park. The vehicle then stops at the nearest road it may use, and a dotted line on the map shows the rest. That part isn't in the distance or the time, and above 500 m you also get a yellow message. To avoid it, use the entrance.
+
+## Straight lines
+
+With **Haversine**, named after the formula for distances on a globe, the app needs no internet. Real trips are longer than the result says.
+
+### Speed
+
+As soon as anything depends on time, such as opening hours, the plan needs an average speed. In the app, enter it in **km/h** and choose the unit of your times under **Times are in**. It starts at 35 km/h, a usual average in a city with traffic.
+
+In a file, `speed` is in **meters per time unit**:
+
+| Times are in | 35 km/h is | Formula |
+|---|---|---|
+| seconds | 9.72 | km/h ÷ 3.6 |
+| minutes | 583 | km/h × 1000 ÷ 60 |
+| hours | 35000 | km/h × 1000 |
+
+To make up for the longer roads, choose a somewhat lower speed than you really drive.
+
+## Good to know
+
+- Results are shown in kilometers, or in meters below 1 km, but **Max route distance** is entered in **meters**: 20000 is 20 km.
+- Times are whole numbers, like [distances](../locations/#short-distances). For short trips in a city, use minutes or seconds, not hours. If too many trips would round to 0, you get an error.

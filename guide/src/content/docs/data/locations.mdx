@@ -1,0 +1,42 @@
+---
+title: Locations
+description: The places to visit, and the depot.
+---
+
+A location is any place a vehicle goes to: a customer, a shop or your own depot.
+
+```json
+{"id": 2, "name": "Station", "x": 4, "y": 14}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | A whole number, different for every location |
+| `name` | Shown on the map and in the routes. Without it, you see the `id` |
+| `x`, `y` | The position |
+
+## Which position to use
+
+| You have | Use | In the app, **Distance metric** is |
+|---|---|---|
+| Real addresses | Longitude and latitude, see [Real coordinates](../real-coordinates/) | Real roads (lon/lat, m), or Haversine (lon/lat, m) for straight lines |
+| A sketch or a floor plan | Any `x` and `y`, like on squared paper | Euclidean (coord) |
+| Known distances between places | No positions, but a [table](../distance-and-time-tables/) | Matrix |
+
+On a sketch, you decide what one unit means. In this guide, it is one kilometer.
+
+## The depot
+
+Vehicles start and end at the **depot**. This is the first location in the list, unless you choose another one under **Depot** in the app, or with `depot_id` in the file:
+
+```json
+"depot_id": 5
+```
+
+A depot isn't a stop: it has no demand, can't be skipped and can't be part of a pickup.
+
+## Short distances
+
+The solver only accepts **whole numbers**, so distances and times are rounded. When your places are close together, that matters: 0.6 and 1.4 would both count as 1. Set **Distance scale** to 10 to keep one decimal, or to 100 to keep two. The results are then 10 or 100 times larger: a distance of 579 means 57.9. Times stay the same. If you need them more exact, count in a smaller unit, such as seconds.
+
+If two places are so close that their distance would round to 0, the app asks you to do this.

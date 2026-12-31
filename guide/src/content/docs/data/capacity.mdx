@@ -1,0 +1,37 @@
+---
+title: Vehicle capacity
+description: Vehicles that can only carry so much.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Use this when one vehicle can't take everything at once.
+
+- Give each location a **`demand`**: how much it receives.
+- Give each vehicle a **`capacity`**: how much it can hold.
+
+The unit is up to you: crates, pallets or kilograms. Just use the same one everywhere, in whole numbers.
+
+## Example
+
+The seven stops need 28 crates together, and a vehicle holds 12. So one vehicle isn't enough, and the work is split over three.
+
+<Plan example="capacity" mark={['"demand"', '"capacity":']} />
+
+## Good to know
+
+- In the app, the **Vehicle capacity** switch turns on by itself once a vehicle has a `capacity`. In a file, `"constraints": {"capacity": true}` is needed.
+- A vehicle without a `capacity` can carry any amount.
+- Each vehicle makes **one trip**. It doesn't come back to load again. For a second trip, add another vehicle to the list.
+- Demand at the depot is ignored.
+
+## A stop that is too big
+
+If one stop needs more than any vehicle can hold, there is no solution. Enter the place twice, with different ids and part of the demand each:
+
+```json
+{"id": 4, "name": "Harbour", "x": 16, "y": 18, "demand": 12},
+{"id": 9, "name": "Harbour (rest)", "x": 16, "y": 18, "demand": 8}
+```
+
+To limit two things at once, such as crates and weight, add a [custom limit](../custom-limits/).

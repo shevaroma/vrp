@@ -1,0 +1,28 @@
+---
+title: Route limits
+description: The longest distance or time for a route.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Use this for shifts, driving-time rules or the range of an electric vehicle.
+
+- **`max_route_time`**: the longest time from start to end. It includes driving, stops, waiting and loading.
+- **`max_route_distance`**: the longest distance.
+
+Set them for all vehicles together, or for one vehicle only.
+
+## Example
+
+Nobody may be away for more than 100 minutes. Vehicle 3 is electric and may drive only 20 km.
+
+<Plan example="route-limits" mark={['"max_route_time": 100', '"max_route_distance": 20']} />
+
+The last time of each route is when the vehicle is back: 97, 84 and 38 minutes, all within 100.
+
+## Good to know
+
+- The limits for all vehicles are **Max route distance** and **Max route time** under **Constraints**. An empty box or 0 means no limit.
+- A limit on a vehicle replaces the common one. A 0 there means that this vehicle has no limit.
+- A time limit needs a [speed](../time-windows/#what-to-fill-in), [real roads](../real-coordinates/#real-roads) or a [table of travel times](../distance-and-time-tables/).
+- With real coordinates, the distance is in **meters**: 20000 is 20 km.

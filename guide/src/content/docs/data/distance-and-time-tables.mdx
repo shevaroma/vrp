@@ -1,0 +1,35 @@
+---
+title: Distance and time tables
+description: Use your own distances or travel times.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+The app can look up [real roads](../real-coordinates/#real-roads) by itself. Use a table when you have better numbers, such as travel times with traffic, or more places than it can look up.
+
+## How to read a table
+
+There is one row and one column for each location, **in the same order as your locations**. A row is where you leave from, and a column is where you go to.
+
+| From ↓ To → | Bakery | Station | Harbour | Market |
+|---|---|---|---|---|
+| **Bakery** | 0 | 9 | 14 | 8 |
+| **Station** | 9 | 0 | 16 | 7 |
+| **Harbour** | 12 | 16 | 0 | 21 |
+| **Market** | 8 | 7 | 21 | 0 |
+
+From the Bakery to the Harbour it is 14, but the way back is only 12. That can happen with one-way streets, and straight lines can't show it.
+
+## Example
+
+This plan uses one table for distances and another for travel times in minutes.
+
+<Plan example="tables" mark={['"distance_matrix"', '"time_matrix"', '"distance_metric": "matrix"']} />
+
+## Good to know
+
+- Set **Distance metric** to **Matrix**, and a box for the distances appears. Travel times go under **Advanced constraints**, in **Travel time matrix**.
+- All numbers are whole numbers, and there is a 0 from each place to itself.
+- Locations need no `x` and `y`, but then there is no map.
+- You can use only the travel times, together with normal coordinates. Then leave out `speed`, because the table replaces it. With real roads, it replaces their times.
+- When you add a location, add a row *and* a column.

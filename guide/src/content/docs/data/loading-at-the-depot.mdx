@@ -1,0 +1,28 @@
+---
+title: Loading at the depot
+description: Loading time, and only a few places to load at once.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Use this when loading takes time, and not everyone can load at once.
+
+- **`loading_time`**: how long it takes to load a vehicle before it leaves.
+- **`unloading_time`**: how long it takes after the vehicle returns.
+- **`loading_slots`**: how many vehicles can load or unload at the same time.
+
+These fields go on the depot.
+
+## Example
+
+The Bakery has one loading bay. Loading takes 15 minutes and unloading takes 5.
+
+<Plan example="loading" mark={['"loading_slots": 1', '"loading_time": 15', '"unloading_time": 5']} />
+
+The first time of each route is when loading starts: 0, 15 and 30 minutes. The vehicles load one after another, and nobody waits for the bay on the way back.
+
+## Good to know
+
+- Without `loading_slots`, there is no queue: all vehicles can load at the same time. The loading time then counts only if something else uses times, such as [time windows](../time-windows/) or a [time limit](../route-limits/).
+- Vehicles that aren't used don't take a place.
+- Only locations where a vehicle starts or ends can have these fields.
