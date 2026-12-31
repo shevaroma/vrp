@@ -1,7 +1,13 @@
 import { labelsById, locationLabel, locationTitle } from "@/lib/locations";
-import { fitToView, type PlotView, type Point } from "@/lib/route-plot";
+import {
+  fitToView,
+  plotRoutes,
+  type PlotView,
+  type Point,
+  type RouteLine,
+} from "@/lib/route-plot";
 
-import type { Location, SolveRoute, SolveSuccess } from "@/api/schemas";
+import type { Location, SolveSuccess } from "@/api/schemas";
 import type { ReactNode } from "react";
 
 const DEPOT_COLOR = "var(--foreground)";
@@ -128,6 +134,45 @@ export function StopsPlot({
   );
 }
 
+const joined = (points: Point[]) =>
+  points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+
+/** A route, with dots from its stops off the road to where the vehicle stops. */
+function RouteLines({
+  line,
+  gaps,
+  color,
+  strokeWidth,
+  opacity,
+  title,
+}: RouteLine & {
+  color?: string;
+  strokeWidth: number;
+  opacity?: number;
+  title?: string;
+}) {
+  return (
+    <g
+      fill="none"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      opacity={opacity}
+    >
+      <polyline points={joined(line)}>
+        {title ? <title>{title}</title> : null}
+      </polyline>
+      {gaps.length > 0 ? (
+        <path
+          d={gaps.map((gap) => `M${joined(gap)}`).join("")}
+          strokeDasharray="0 5"
+        />
+      ) : null}
+    </g>
+  );
+}
+
 interface RoutesPlotProps {
   locations: Location[];
   /** Plane coordinates per location, from `projectLocations`. */
@@ -138,7 +183,7 @@ interface RoutesPlotProps {
   highlighted?: number | null;
 }
 
-/** Locations as points and one polyline per used vehicle; depots are squares, dropped nodes crosses. */
+/** Locations as points and one line per used vehicle, along the roads if known; depots are squares, dropped nodes crosses. */
 export function RoutesPlot({
   locations,
   coordinates,
@@ -146,7 +191,9 @@ export function RoutesPlot({
   colors,
   highlighted,
 }: RoutesPlotProps) {
-  const view = fitToView(coordinates);
+  const usedRoutes = result.routes.filter((route) => route.used);
+  const view = plotRoutes(locations, coordinates, usedRoutes);
+  const hasGaps = view.lines.some(({ gaps }) => gaps.length > 0);
   const label = labelsById(locations);
   const nodeOf = new Map(locations.map(({ id }, node) => [id, node]));
   const at = (id: number): Point => view.points[nodeOf.get(id) ?? -1] ?? [0, 0];
@@ -165,10 +212,7 @@ export function RoutesPlot({
       route.location_ids.slice(1, -1).forEach((id) => visitedBy.set(id, color));
     }
   }
-  const usedRoutes = result.routes.filter((route) => route.used);
   const radius = view.points.length > 200 ? 2.5 : 4;
-  const pathOf = (route: SolveRoute) =>
-    route.location_ids.map((id) => at(id).join(",")).join(" ");
   const front = usedRoutes.find((route) => route.vehicle_index === highlighted);
 
   return (
@@ -178,19 +222,15 @@ export function RoutesPlot({
         label={`Route map: ${plural(usedRoutes.length, "route")} over ${plural(view.points.length, "location")}`}
       >
         <g className="transition-opacity" opacity={front ? 0.2 : 1}>
-          {usedRoutes.map((route) => (
-            <polyline
+          {usedRoutes.map((route, i) => (
+            <RouteLines
               key={route.vehicle_index}
-              points={pathOf(route)}
-              fill="none"
-              stroke={colors.get(route.vehicle_index)}
+              {...view.lines[i]}
+              color={colors.get(route.vehicle_index)}
               strokeWidth={2.5}
-              strokeLinejoin="round"
-              strokeLinecap="round"
               opacity={0.85}
-            >
-              <title>{`Vehicle ${route.vehicle_id.toString()}: ${route.location_ids.map(label).join(" → ")}`}</title>
-            </polyline>
+              title={`Vehicle ${route.vehicle_id.toString()}: ${route.location_ids.map(label).join(" → ")}`}
+            />
           ))}
           {locations.map((location, node) => {
             const [x, y] = view.points[node] ?? [0, 0];
@@ -229,13 +269,10 @@ export function RoutesPlot({
         </g>
         {front ? (
           <g pointerEvents="none">
-            <polyline
-              points={pathOf(front)}
-              fill="none"
-              stroke={colors.get(front.vehicle_index)}
+            <RouteLines
+              {...view.lines[usedRoutes.indexOf(front)]}
+              color={colors.get(front.vehicle_index)}
               strokeWidth={3.5}
-              strokeLinejoin="round"
-              strokeLinecap="round"
             />
             {front.location_ids.map((id, stop) => {
               const [x, y] = at(id);
@@ -286,6 +323,20 @@ export function RoutesPlot({
             Vehicle {route.vehicle_id}
           </span>
         ))}
+        {hasGaps ? (
+          <span className="flex items-center gap-1.5">
+            <svg viewBox="0 0 16 4" className="h-1 w-4" aria-hidden="true">
+              <path
+                d="M2 2h13"
+                stroke="currentColor"
+                strokeWidth={3}
+                strokeLinecap="round"
+                strokeDasharray="0 6"
+              />
+            </svg>
+            Off the road, not counted
+          </span>
+        ) : null}
       </figcaption>
     </figure>
   );

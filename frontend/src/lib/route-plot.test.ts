@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   fitToView,
+  plotRoutes,
   projectLocations,
   ROUTE_COLORS,
   routeColors,
@@ -52,8 +53,7 @@ describe("fitToView", () => {
         [10, 0],
         [10, 5],
       ],
-      640,
-      20,
+      { width: 640, padding: 20 },
     );
 
     // 600 px for 10 units wide -> 60 px per unit, 300 px tall
@@ -71,8 +71,7 @@ describe("fitToView", () => {
         [0, 0],
         [0, 100],
       ],
-      640,
-      20,
+      { width: 640, padding: 20 },
     );
 
     expect(view.height).toBe(480);
@@ -83,9 +82,68 @@ describe("fitToView", () => {
   });
 
   it("centers a single point", () => {
-    const view = fitToView([[3, 3]], 640, 20);
+    const view = fitToView([[3, 3]], { width: 640, padding: 20 });
 
     expect(view.points).toEqual([[320, 100]]);
+  });
+});
+
+describe("plotRoutes", () => {
+  const stops = [
+    { id: 7, x: 10, y: 60 },
+    { id: 8, x: 12, y: 60 },
+  ];
+  const points = projectLocations(stops, "roads") ?? [];
+  const location_ids = [7, 8, 7];
+  const plot = (path: [number, number][][] | null) => {
+    const view = plotRoutes(stops, points, [{ location_ids, path }]);
+    return { view, ...view.lines[0] };
+  };
+
+  it("draws straight lines without roads", () => {
+    const { view, line, gaps } = plot(null);
+    expect(line).toEqual([view.points[0], view.points[1], view.points[0]]);
+    expect(gaps).toEqual([]);
+  });
+
+  it("follows roads around the stops and keeps them in view", () => {
+    const there: [number, number][] = [
+      [10, 60],
+      [11, 63],
+      [12, 60],
+    ];
+    const { view, line, gaps } = plot([there, there.toReversed()]);
+    expect(line).toHaveLength(6);
+    expect(line[0]).toEqual(view.points[0]);
+    expect(gaps).toEqual([]);
+    for (const [x, y] of line) {
+      expect(x).toBeGreaterThanOrEqual(23.9);
+      expect(x).toBeLessThanOrEqual(view.width - 23.9);
+      expect(y).toBeGreaterThanOrEqual(23.9);
+      expect(y).toBeLessThanOrEqual(view.height - 23.9);
+    }
+  });
+
+  it("links a stop off the road to where the vehicle stops", () => {
+    const { view, line, gaps } = plot([
+      [
+        [10, 60],
+        [11.5, 60],
+      ],
+      [
+        [11.5, 60],
+        [10, 60],
+      ],
+    ]);
+    expect(gaps).toEqual([[view.points[1], line[1]]]);
+  });
+
+  it("fits very long roads", () => {
+    const leg = Array.from({ length: 300_000 }, (_, i): [number, number] => [
+      i / 3000,
+      60,
+    ]);
+    expect(plot([leg]).line).toHaveLength(leg.length);
   });
 });
 

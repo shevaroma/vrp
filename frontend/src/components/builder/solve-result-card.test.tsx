@@ -178,6 +178,51 @@ describe("SolveResultCard", () => {
     },
   );
 
+  it("draws roads, credits their source and shows km", () => {
+    const [route, unused] = SUCCESS.routes;
+    const path: [number, number][][] = [
+      [
+        [0, 0],
+        [5, 3],
+        [10, 0],
+      ],
+      [
+        [10, 0],
+        [10, 7],
+      ],
+      [
+        [10, 7],
+        [0, 0],
+      ],
+    ];
+    renderDone(
+      { ...SUCCESS, routes: [{ ...route, distance: 17505, path }, unused] },
+      { distance_metric: "roads" },
+    );
+
+    const line = document.querySelector("svg polyline");
+    expect(line?.getAttribute("points")?.split(" ")).toHaveLength(7);
+    expect(
+      within(screen.getByRole("table")).getByText("17.5 km"),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "OpenStreetMap contributors" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Fix the map" })).toBeVisible();
+    // The road ends before stop 1, at [10, 10].
+    expect(
+      document.querySelectorAll("path[stroke-dasharray='0 5']"),
+    ).toHaveLength(1);
+    expect(screen.getByText("Off the road, not counted")).toBeVisible();
+  });
+
+  it("draws straight lines when the roads' lines are missing", () => {
+    renderDone(SUCCESS, { distance_metric: "roads" });
+    const line = document.querySelector("svg polyline");
+    expect(line?.getAttribute("points")?.split(" ")).toHaveLength(4);
+    expect(screen.queryByText(/Off the road/)).not.toBeInTheDocument();
+  });
+
   it("lists the routes without a map for a distance matrix", () => {
     renderDone(SUCCESS, {
       distance_metric: "matrix",
