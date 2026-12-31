@@ -159,8 +159,10 @@ describe("SolveResultCard", () => {
     [1, 17505, "17.5 km"],
     [10, 175050, "17.5 km"], // the scale only adds precision
     [1, 1234, "1.23 km"],
+    [10, 8504, "850 m"],
+    [10, 9996, "1 km"], // 999.6 m
   ])(
-    "shows real distances in km (scale %i, distance %i)",
+    "shows real distances in meters or km (scale %i, distance %i)",
     (distance_scale, distance, text) => {
       const routes = SUCCESS.routes.map((route) =>
         route.used ? { ...route, distance } : route,

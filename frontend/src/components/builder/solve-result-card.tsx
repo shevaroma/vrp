@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { RouteMark } from "@/components/builder/route-mark";
 import { RoutesPlot, StopsPlot } from "@/components/builder/routes-plot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatMeters, isInMeters } from "@/lib/format-meters";
 import { labelsById } from "@/lib/locations";
 import { projectLocations, routeColors } from "@/lib/route-plot";
 
@@ -19,12 +20,6 @@ import type { SolveState } from "@/types/builder-models";
 const TIMED_OUT = 4;
 
 const formatNumber = (value: number) => value.toLocaleString("en-US");
-
-const formatKm = (meters: number) => {
-  const km = meters / 1000;
-  const maximumFractionDigits = km < 10 ? 2 : 1;
-  return `${km.toLocaleString("en-US", { maximumFractionDigits })} km`;
-};
 
 interface StopsMapProps {
   locations: Location[];
@@ -191,11 +186,10 @@ function SolveSuccessView({
   const used = result.routes.filter((route) => route.used);
   const unused = result.routes.filter((route) => !route.used);
 
-  // Only real coordinates have a known unit: meters, times the scale.
-  const inKm = metric === "haversine";
+  const inKm = isInMeters(metric); // times the scale
   const formatDistance = (distance: number) =>
     inKm
-      ? formatKm(distance / (payload.distance_scale ?? 1))
+      ? formatMeters(distance / (payload.distance_scale ?? 1))
       : formatNumber(distance);
 
   const metrics = [
