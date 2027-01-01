@@ -20,7 +20,7 @@ CI fails if either generated file is out of date.
 
 CI (`.github/workflows/ci.yml`) runs on every push to `main` and on pull requests:
 
-- backend: `ruff check`, `ruff format --check`, `pytest`
+- backend: `ruff check app tests`, `ruff format --check app tests`, `pytest`
 - frontend: generated schema check, `npm run lint`, `npm run typecheck`, `npm test` (unit and component tests, compiled with the React Compiler), `npm run build`
 
 [This guide](#this-guide) has its own workflow.
