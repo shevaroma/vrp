@@ -442,6 +442,29 @@ def test_allow_partial_solution_drops_only_what_does_not_fit(
     assert len(served(result)) == 2
 
 
+@pytest.mark.parametrize(
+    ("places", "demands", "capacities"),
+    [
+        ([(5, -8), (-1, 4), (-10, -5)], [5, 4, 3], [7, 5]),
+        ([(-7, 9), (2, 2), (6, -8)], [4, 5, 4], [5, 8]),
+    ],
+)
+def test_partial_solution_looks_twice_before_skipping(
+    places: list[tuple[int, int]], demands: list[int], capacities: list[int]
+) -> None:
+    stops = zip(places, demands, strict=True)
+    result = solve({
+        "locations": [
+            {"id": 0, "x": 0, "y": 0},
+            *({"id": i, "x": x, "y": y, "demand": d} for i, ((x, y), d) in enumerate(stops, 1)),
+        ],
+        "vehicles": [{"id": i, "capacity": c} for i, c in enumerate(capacities)],
+        "constraints": {"capacity": True},
+        "allow_partial_solution": True,
+    })
+    assert result["dropped_location_ids"] == []
+
+
 def test_partial_solution_serves_every_node_when_feasible_despite_costly_objectives() -> None:
     locations = line_locations([0, 10, 20])
     locations[1]["time_window"] = [0, 15]

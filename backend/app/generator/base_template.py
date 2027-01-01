@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
+from ortools.util import optional_boolean_pb2
 
 EARTH_RADIUS_M = 6_371_008.8  # mean Earth radius
 # Entries allowed in transit matrices besides the distance matrix.
@@ -99,8 +100,12 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
 # Build the model and search it.
 # `deadline` is set on another attempt. With `skip_first`, every stop may be skipped at first and
 # the search goes on until none is; the result is only `{"routes": ...}`, for the caller to use.
+# With `start_routes`, it looks for room for the stops that they skip.
 def _solve(
-    data: dict[str, Any], deadline: float | None = None, skip_first: bool = False
+    data: dict[str, Any],
+    deadline: float | None = None,
+    skip_first: bool = False,
+    start_routes: list[list[int]] | None = None,
 ) -> dict[str, Any]:
     started = time.monotonic()
     locations, vehicles = data["locations"], data["vehicles"]
@@ -404,13 +409,15 @@ __BLOCKS__
         routing_enums_pb2.LocalSearchMetaheuristic, "local_search_metaheuristic", "AUTOMATIC"
     )
 
+    stops_by_itself = search_params.local_search_metaheuristic in (
+        routing_enums_pb2.LocalSearchMetaheuristic.AUTOMATIC,
+        routing_enums_pb2.LocalSearchMetaheuristic.GREEDY_DESCENT,
+    )
+
     time_limit_seconds = _coerce_int(solver_options.get("time_limit_seconds"), default=10)
     if time_limit_seconds > 0:
         search_params.time_limit.FromSeconds(time_limit_seconds)
-    elif search_params.local_search_metaheuristic not in (
-        routing_enums_pb2.LocalSearchMetaheuristic.AUTOMATIC,
-        routing_enums_pb2.LocalSearchMetaheuristic.GREEDY_DESCENT,
-    ):
+    elif not stops_by_itself:
         raise ValueError("local_search_metaheuristic needs a time_limit_seconds above 0.")
     search_params.log_search = bool(solver_options.get("log_search", False))
     if weight("tardiness") > 0 and weight("minimize_max_route") > 0:
@@ -431,7 +438,17 @@ __BLOCKS__
     routing.AddSearchMonitor(
         solver.CustomLimit(lambda: not found and solver.Failures() > STUCK_AFTER_FAILURES)
     )
-    solution = routing.SolveWithParameters(search_params)
+    if start_routes is None:
+        solution = routing.SolveWithParameters(search_params)
+    else:
+        # Too slow for every search: takes part of a route apart to fit skipped stops in.
+        search_params.local_search_operators.use_inactive_lns = optional_boolean_pb2.BOOL_TRUE
+        routing.CloseModelWithParameters(search_params)
+        plan = routing.ReadAssignmentFromRoutes(start_routes, True)
+        if plan is None:
+            solution = routing.SolveWithParameters(search_params)
+        else:
+            solution = routing.SolveFromAssignmentWithParameters(plan, search_params)
     status = int(routing.status())
 
     # The search goes on from a plan that was already found.
@@ -442,7 +459,9 @@ __BLOCKS__
 
     path_cheapest_arc = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
     has_time = time.monotonic() < deadline - 0.05
-    if status == STATUS_CUT_SHORT and has_time:  # CHRISTOFIDES may stop at its first plan
+    if start_routes is not None:
+        pass  # the caller has a plan already
+    elif status == STATUS_CUT_SHORT and has_time:  # CHRISTOFIDES may stop at its first plan
         solution, status = search_from(solution)
     elif solution is None and status in (STATUS_FAIL, STATUS_TIMEOUT):
         stuck = status == STATUS_TIMEOUT or solver.Failures() > STUCK_AFTER_FAILURES
@@ -459,6 +478,32 @@ __BLOCKS__
                 solution, status = search_from(routing.ReadAssignmentFromRoutes(plan, True))
     if solution is None:
         return {"status": "no_solution", "solver_status": status}
+
+    skips = any(
+        solution.Value(routing.NextVar(index)) == index
+        for index in map(manager.NodeToIndex, default_penalties)
+    )
+    if (
+        skips
+        and start_routes is None
+        and status != STATUS_CUT_SHORT
+        and stops_by_itself
+        and time.monotonic() < deadline - 0.05
+    ):
+        # Skipping is only a last resort, so search a little longer.
+        seconds = time_limit_seconds or RETRY_SECONDS
+        options = {
+            **solver_options,
+            "local_search_metaheuristic": "GUIDED_LOCAL_SEARCH",
+            "time_limit_seconds": seconds,
+        }
+        better = _solve(
+            {**data, "solver_options": options},
+            min(deadline, time.monotonic() + seconds / 10),
+            start_routes=_stops_by_route(routing, solution),
+        )
+        if better["status"] == "success":
+            return better
 
     time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") else None
     total_distance = instant_trips = 0
@@ -504,11 +549,12 @@ __BLOCKS__
     dropped_location_ids = [locations[node]["id"] for node in dropped_nodes]
 
     warnings: list[str] = []
-    if status == STATUS_CUT_SHORT and dropped_location_ids:
+    if status == STATUS_CUT_SHORT and dropped_location_ids and start_routes is None:
         if not any(route["used"] for route in routes):
             return {"status": "no_solution", "solver_status": STATUS_TIMEOUT}
         warnings.append(
-            f"Time ran out with {len(dropped_location_ids)} stops skipped; "
+            f"Time ran out with {len(dropped_location_ids)} "
+            f"{'stop' if len(dropped_location_ids) == 1 else 'stops'} skipped; "
             "a longer time limit may serve more of them."
         )
     if instant_trips:
@@ -553,6 +599,11 @@ def _serve_all(routing: Any, search_params: Any, needed: list[int]) -> list[list
     solution = routing.SolveWithParameters(search_params)
     if solution is None or any(solution.Value(routing.NextVar(i)) == i for i in needed):
         return None
+    return _stops_by_route(routing, solution)
+
+
+# The stops of each vehicle as solver indices, without its start and end.
+def _stops_by_route(routing: Any, solution: Any) -> list[list[int]]:
     routes = []
     for vehicle_id in range(routing.vehicles()):
         index, route = solution.Value(routing.NextVar(routing.Start(vehicle_id))), []
