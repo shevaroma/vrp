@@ -261,6 +261,44 @@ def test_server_trouble_is_a_502(monkeypatch: pytest.MonkeyPatch) -> None:
     assert response.json()["detail"]["error"] == "The road server could not be reached."
 
 
+BROKEN_TABLES: list[Callable[[dict[str, Any]], object]] = [
+    lambda reply: reply.pop("sources"),
+    lambda reply: reply.pop("durations"),
+    lambda reply: reply.update(distances=None),
+    lambda reply: reply["distances"].pop(),
+    lambda reply: reply["durations"][1].pop(),
+    lambda reply: reply["distances"][0].__setitem__(1, "far"),
+]
+
+
+@pytest.mark.usefixtures("server")
+@pytest.mark.parametrize("damage", BROKEN_TABLES)
+def test_an_incomplete_table_is_server_trouble_and_not_remembered(
+    monkeypatch: pytest.MonkeyPatch, damage: Callable[[dict[str, Any]], object]
+) -> None:
+    with monkeypatch.context() as broken:
+        broken.setattr(roads, "ask_road_server", replying(lambda reply: damage(reply)))
+        response = client.post("/model/solve", json=config())
+        assert response.status_code == 502
+        assert "sent no usable answer" in response.json()["detail"]["error"]
+    assert client.post("/model/solve", json=config()).json()["status"] == "success"
+
+
+@pytest.mark.usefixtures("server")
+def test_incomplete_lines_keep_the_plan(monkeypatch: pytest.MonkeyPatch) -> None:
+    def ask(service: str, *request: Any) -> dict[str, Any]:
+        return (
+            {"code": "Ok", "routes": []}
+            if service == "route"
+            else fake_roads.ask(service, *request)
+        )
+
+    monkeypatch.setattr(roads, "ask_road_server", ask)
+    result = client.post("/model/solve", json=config()).json()
+    assert result["status"] == "success"
+    assert any("didn't send the lines" in warning for warning in result["warnings"])
+
+
 @pytest.mark.usefixtures("server")
 def test_bad_places_are_a_422(monkeypatch: pytest.MonkeyPatch) -> None:
     ask = replying(lambda reply: reply["sources"][0].update(distance=50_000))

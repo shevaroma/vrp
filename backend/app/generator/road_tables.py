@@ -82,7 +82,16 @@ def road_tables(
         "table", travel_by, tuple(points), "annotations=distance,duration"
     )
     # The server moves each point to a road that connects to the others, however far away.
-    offsets = [source["distance"] for source in reply["sources"]]
+    try:
+        offsets = [float(source["distance"]) for source in reply["sources"]]
+        tables = [reply["distances"], reply["durations"]]
+        sizes = {len(offsets), *map(len, tables), *(len(row) for table in tables for row in table)}
+        cells = {type(cell) for table in tables for row in table for cell in row}
+        usable = sizes == {len(points)} and cells <= {int, float, type(None)}
+    except (KeyError, TypeError, ValueError):
+        usable = False
+    if not usable:
+        raise RoadServerError(f"The road server ({ROAD_SERVER}) sent no usable answer.")
     farthest = max(range(len(offsets)), key=offsets.__getitem__)
     if offsets[farthest] > 10_000:
         raise ValueError(
@@ -90,9 +99,10 @@ def road_tables(
             "leads to the other places. Check that x is the longitude and y the latitude, and "
             "that no sea lies in between."
         )
-    for a, row in enumerate(reply["distances"]):
-        if None in row:
-            raise ValueError(f"There is no road from {label(a)} to {label(row.index(None))}.")
+    for table in tables:
+        for a, row in enumerate(table):
+            if None in row:
+                raise ValueError(f"There is no road from {label(a)} to {label(row.index(None))}.")
     return {
         "distance_matrix": [[round(d) for d in row] for row in reply["distances"]],
         "time_matrix": [[round(t / seconds[unit]) for t in row] for row in reply["durations"]]

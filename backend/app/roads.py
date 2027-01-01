@@ -9,7 +9,7 @@ from functools import lru_cache
 from itertools import accumulate, pairwise
 from typing import TYPE_CHECKING, Any
 
-from app.generator.road_tables import ask_road_server, road_tables
+from app.generator.road_tables import RoadServerError, ask_road_server, road_tables
 
 if TYPE_CHECKING:
     from app.models import RoutingConfig, SolveSuccess
@@ -32,7 +32,11 @@ def _ask(service: str, travel_by: str, points: tuple[Point, ...], options: str) 
 
 
 def tables(config: dict[str, Any]) -> dict[str, Any]:
-    return road_tables(config, _ask)
+    try:
+        return road_tables(config, _ask)
+    except RoadServerError:
+        _ask.cache_clear()  # don't remember a bad answer
+        raise
 
 
 def add_lines(cfg: RoutingConfig, result: SolveSuccess) -> None:
@@ -50,8 +54,14 @@ def add_lines(cfg: RoutingConfig, result: SolveSuccess) -> None:
         # Vehicles may turn around at a stop, as in the table.
         "overview=full&geometries=geojson&annotations=distance&continue_straight=false",
     )
-    line = [(x, y) for x, y in reply["routes"][0]["geometry"]["coordinates"]]
-    steps = [len(leg["annotation"]["distance"]) for leg in reply["routes"][0]["legs"]]
+    try:
+        line = [(float(x), float(y)) for x, y in reply["routes"][0]["geometry"]["coordinates"]]
+        steps = [len(leg["annotation"]["distance"]) for leg in reply["routes"][0]["legs"]]
+    except (KeyError, IndexError, TypeError, ValueError):
+        line, steps = [], []
+    if not line or len(steps) != len(chain) - 1:
+        _ask.cache_clear()
+        raise RoadServerError("The road server sent no usable lines.")
 
     detail = _extent(line) / 1000
     ends = [0, *accumulate(steps)]
