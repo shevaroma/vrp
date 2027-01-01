@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 Data = dict[str, Any]
 
+LUNCH = {"duration": 5, "time_window": [6, 15]}
 # Each breakage below needs its feature active here.
 CONFIG: Data = {
     "locations": [
@@ -26,7 +27,10 @@ CONFIG: Data = {
         {"id": 3, "x": 0, "y": 10, "skills": ["cold"]},
         {"id": 4, "x": 0, "y": 20, "allowed_vehicle_ids": [2]},
     ],
-    "vehicles": [{"id": 1, "capacity": 5, "skills": ["cold"]}, {"id": 2, "capacity": 5}],
+    "vehicles": [
+        {"id": 1, "capacity": 5, "skills": ["cold"], "breaks": [LUNCH]},
+        {"id": 2, "capacity": 5, "breaks": [LUNCH]},
+    ],
     "constraints": {
         "capacity": True,
         "time_windows": True,
@@ -143,6 +147,29 @@ def loading_slots(_cfg: Data, result: Data) -> None:
     second[0] = first[0]
 
 
+def break_skipped(_cfg: Data, result: Data) -> None:
+    result["routes"][0]["breaks"] = []
+
+
+def break_late(cfg: Data, _result: Data) -> None:
+    cfg["vehicles"][0]["breaks"][0]["time_window"] = [0, 1]
+
+
+def break_cut_short(_cfg: Data, result: Data) -> None:
+    result["routes"][0]["breaks"][0]["duration"] = 1
+
+
+def break_during_work(cfg: Data, result: Data) -> None:
+    route = result["routes"][0]
+    route["breaks"][0]["start"] = route["arrival_times"][1]
+    cfg["locations"][route["location_ids"][1]]["service_time"] = 1
+
+
+def breaks_at_once(cfg: Data, result: Data) -> None:
+    cfg["vehicles"][0]["breaks"] *= 2
+    result["routes"][0]["breaks"] *= 2
+
+
 def objective(_cfg: Data, result: Data) -> None:
     result["objective"] += 1
 
@@ -168,6 +195,11 @@ BREAKAGES: list[tuple[str, Callable[[Data, Data], None]]] = [
     ("skills", skills),
     ("skills", allowed_vehicles),
     ("loading slots", loading_slots),
+    ("break", break_skipped),
+    ("break", break_late),
+    ("break", break_cut_short),
+    ("break: vehicle 0 is busy", break_during_work),
+    ("break: vehicle 0 takes two", breaks_at_once),
     ("objective", objective),
 ]
 

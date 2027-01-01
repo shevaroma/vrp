@@ -58,6 +58,21 @@ def test_time_window_must_be_ordered() -> None:
     assert_invalid(cfg, "start must be <= end")
 
 
+def breaks(*items: tuple[int, list[int]]) -> dict[str, Any]:
+    listed = [{"duration": duration, "time_window": window} for duration, window in items]
+    return {"vehicles": [{"id": 1, "breaks": listed}]}
+
+
+def test_breaks_are_checked() -> None:
+    RoutingConfig.model_validate(base_cfg(**breaks((10, [0, 20]), (10, [0, 20]))))
+    assert_invalid(base_cfg(**breaks((10, [20, 10]))), "start must be <= end")
+    assert_invalid(base_cfg(**breaks((0, [10, 20]))), "greater than 0")
+    assert_invalid(
+        base_cfg(**breaks((11, [10, 20]), (11, [10, 20]))),
+        "vehicle 1 has two breaks that always overlap",
+    )
+
+
 @pytest.mark.parametrize("field", ["locations", "vehicles"])
 def test_locations_and_vehicles_are_required(field: str) -> None:
     assert_invalid(base_cfg(**{field: []}), "at least 1 item")
@@ -208,6 +223,8 @@ def test_real_coordinates_need_a_speed_when_times_are_used() -> None:
     assert_invalid(
         {**cfg, "vehicles": [{"id": 1, "speed": 500}, {"id": 2}]}, "need an average speed"
     )
+
+    assert_invalid({**cfg, "constraints": {}, **breaks((30, [0, 60]))}, "need an average speed")
 
     RoutingConfig.model_validate({**cfg, "speed": 583})
     RoutingConfig.model_validate({**cfg, "vehicles": [{"id": 1, "speed": 500}]})
@@ -395,6 +412,9 @@ def test_too_large_location_numbers_are_rejected(field: str, value: object) -> N
     assert_invalid(cfg, "(less|greater) than or equal to")
 
 
+LONG_BREAK = {"breaks": [{"duration": MAX_NUMBER, "time_window": [0, 0]}]}
+
+
 @pytest.mark.parametrize(
     ("label", "overrides"),
     [
@@ -417,6 +437,7 @@ def test_too_large_location_numbers_are_rejected(field: str, value: object) -> N
                 "vehicles": [{"id": i} for i in range(600)],
             },
         ),
+        ("times", {"vehicles": [{"id": i, **LONG_BREAK} for i in range(600)]}),
         ("demands", {"locations": line_locations(list(range(0, 6000, 10)), demand=MAX_NUMBER)}),
         (
             "costs",

@@ -17,6 +17,7 @@ interface Route {
   location_ids: number[];
   distance: number;
   arrival_times?: number[] | null;
+  breaks?: { start: number; duration: number }[];
   path?: Point[][] | null;
 }
 

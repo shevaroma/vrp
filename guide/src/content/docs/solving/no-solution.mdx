@@ -23,6 +23,7 @@ Your rules contradict each other somewhere. To find the place:
    | One stop needs more than any vehicle holds | [Split it in two](../../data/capacity/#a-stop-that-is-too-big) |
    | The `time_window` closes before anyone can get there | Open it longer, or start earlier |
    | The working day at the depot is too short | Widen the `time_window` of the depot |
+   | A [driver's break](../../data/driver-breaks/) leaves too little time for the stop | Allow the break to start earlier or later |
    | The way there and back is longer than the route limit | Raise the [limit](../../data/route-limits/) for one vehicle |
 
 4. Turn **Allow partial solutions** off again when every stop is served.
@@ -48,6 +49,7 @@ The data itself has a mistake, so **Solve** is off until it's fixed.
 | `... has demand but is not in a pickup/delivery pair` | With pairs, every demand must [belong to a pair](../../data/pickups-and-deliveries/) |
 | `... must be square with size == number of locations` | A [table](../../data/distance-and-time-tables/) needs one row and one column for each location |
 | `resource usage length 7 must match number of locations 8` | A number is missing in the [custom limit](../../data/custom-limits/) |
+| `... has two breaks that always overlap` | A driver can't take two [breaks](../../data/driver-breaks/) at once. Change the times of one |
 | `real coordinates need an average speed` | Enter a [speed](../../data/real-coordinates/#speed) |
 | `... which rounds to 0 with distance_scale=1` | Two places are very close together. Raise the [distance scale](../../data/locations/#short-distances) |
 | `use either time_matrix or speed, not both` | Remove one of them |

@@ -5,6 +5,7 @@ description: Short explanations of the terms in the app and in this guide.
 
 | Word | Meaning |
 |---|---|
+| **Break** | Time for a driver to rest, see [Driver breaks](../../data/driver-breaks/) |
 | **Capacity** | How much a vehicle can carry |
 | **Constraint** | A rule that a plan must follow, such as a route limit |
 | **Demand** | How much a stop receives |

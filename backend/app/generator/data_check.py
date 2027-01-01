@@ -191,6 +191,21 @@ def checked_data(data: dict[str, Any], rules: dict[str, Any]) -> dict[str, Any]:
             if loc.get(name) is not None and loc["id"] not in ends:
                 raise ValueError(f"{label(loc)} has {name}, but no vehicle starts or ends there.")
 
+    for vehicle in vehicles:
+        breaks = vehicle.get("breaks") or []
+        for index, item in enumerate(breaks):
+            start, end = item["time_window"]
+            if start > end:
+                raise ValueError(
+                    f"The time_window of a break of vehicle {vehicle['id']} ends before it starts."
+                )
+            for other in breaks[:index]:
+                if (
+                    start + item["duration"] > other["time_window"][1]
+                    and other["time_window"][0] + other["duration"] > end
+                ):
+                    raise ValueError(f"Two breaks of vehicle {vehicle['id']} always overlap.")
+
     size = len(locations)
     if metric != "matrix":
         data["distance_matrix"] = None

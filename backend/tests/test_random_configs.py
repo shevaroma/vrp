@@ -26,6 +26,7 @@ MAIN_FEATURES = (
     "resources",
     "max_route_time",
     "max_route_distance",
+    "breaks",
     "service_time",
     "haversine",
     "matrix",
@@ -122,6 +123,17 @@ def random_config(seed: int) -> dict[str, Any]:
     if rnd.random() < 0.1:
         rnd.choice(vehicles)["max_route_time"] = round(rnd.uniform(1, 4) * trip)
     cfg["constraints"] = constraints
+    more = random.Random(-1000 - seed)  # keeps the rest of each config as it was
+    if more.random() < 0.35:
+        for vehicle in vehicles:
+            starts = sorted(more.randint(0, 4 * trip) for _ in range(more.randint(0, 2)))
+            vehicle["breaks"] = [
+                {
+                    "duration": more.randint(1, max(1, trip // 2)),
+                    "time_window": [start, start + more.randint(number * trip, 3 * trip)],
+                }
+                for number, start in enumerate(starts)
+            ]
 
     if rnd.random() < 0.25:
         for node in depots:
@@ -217,6 +229,7 @@ def features(raw: dict[str, Any]) -> set[str]:
         or any(v.max_route_time for v in cfg.vehicles),
         "max_route_distance": cfg.constraints.max_route_distance
         or any(v.max_route_distance for v in cfg.vehicles),
+        "breaks": any(v.breaks for v in cfg.vehicles),
         "service_time": any(loc.service_time for loc in cfg.locations),
         "haversine": cfg.distance_metric == "haversine",
         "matrix": cfg.distance_metric == "matrix",

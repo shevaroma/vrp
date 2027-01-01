@@ -237,6 +237,42 @@
         ],
         "title": "DistanceMetric"
       },
+      "DriverBreak": {
+        "properties": {
+          "duration": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Duration"
+          },
+          "time_window": {
+            "prefixItems": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Time Window",
+            "description": "Earliest and latest time to start the break."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "duration",
+          "time_window"
+        ],
+        "title": "DriverBreak"
+      },
       "ErrorDetail": {
         "properties": {
           "id": {
@@ -665,6 +701,15 @@
             "title": "Arrival Times",
             "description": "When the vehicle starts at each location, after any wait; present when times are modeled."
           },
+          "breaks": {
+            "items": {
+              "$ref": "#/components/schemas/RouteBreak"
+            },
+            "type": "array",
+            "title": "Breaks",
+            "description": "Breaks taken on the way, in the order of their times.",
+            "default": []
+          },
           "path": {
             "anyOf": [
               {
@@ -703,6 +748,24 @@
           "distance"
         ],
         "title": "Route"
+      },
+      "RouteBreak": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "duration"
+        ],
+        "title": "RouteBreak"
       },
       "RoutingConfig": {
         "properties": {
@@ -1168,6 +1231,21 @@
             ],
             "title": "Speed",
             "description": "Distance units per time unit; overrides the global speed."
+          },
+          "breaks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DriverBreak"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Breaks",
+            "description": "Breaks on the way: they interrupt driving or waiting, not the work at a stop. One that fits before the route starts or after it ends is left out."
           }
         },
         "additionalProperties": false,

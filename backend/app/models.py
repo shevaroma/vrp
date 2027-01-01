@@ -4,6 +4,7 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -81,6 +82,15 @@ Quantity = Annotated[int, Field(ge=0, le=MAX_NUMBER)]
 Coordinate = Annotated[float, Field(ge=-MAX_NUMBER, le=MAX_NUMBER)]
 
 
+def _ordered(window: tuple[int, int]) -> tuple[int, int]:
+    if window[0] > window[1]:
+        raise ValueError("time_window start must be <= end")
+    return window
+
+
+TimeWindow = Annotated[tuple[Quantity, Quantity], AfterValidator(_ordered)]
+
+
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
@@ -146,7 +156,7 @@ class Location(_Model):
     y: Coordinate | None = None
     demand: Quantity | None = 0
     service_time: Quantity | None = 0
-    time_window: tuple[Quantity, Quantity] | None = None
+    time_window: TimeWindow | None = None
     skills: list[str] | None = None
     allowed_vehicle_ids: list[int] | None = Field(
         default=None, description="Vehicle `id` values allowed to serve this location."
@@ -163,12 +173,6 @@ class Location(_Model):
         default=None,
         description="Unloading time at the end of each route returning to this depot.",
     )
-
-    @field_validator("time_window")
-    def window_is_ordered(cls, value: tuple[int, int] | None) -> tuple[int, int] | None:
-        if value is not None and value[0] > value[1]:
-            raise ValueError("time_window start must be <= end")
-        return value
 
     def label(self) -> str:
         return f"location {self.id} ({self.name})" if self.name else f"location {self.id}"
@@ -240,6 +244,18 @@ class SolverOptions(_Model):
         return self
 
 
+class DriverBreak(_Model):
+    duration: int = Field(gt=0, le=MAX_NUMBER)
+    time_window: TimeWindow = Field(description="Earliest and latest time to start the break.")
+
+    def fits_with(self, other: Self) -> bool:
+        """Whether one of the two can end before the other starts."""
+        return (
+            self.time_window[0] + self.duration <= other.time_window[1]
+            or other.time_window[0] + other.duration <= self.time_window[1]
+        )
+
+
 class Vehicle(_Model):
     id: int
     capacity: Quantity | None = None
@@ -251,6 +267,11 @@ class Vehicle(_Model):
     skills: list[str] | None = None
     speed: PositiveFloat | None = Field(
         default=None, description="Distance units per time unit; overrides the global speed."
+    )
+    breaks: list[DriverBreak] | None = Field(
+        default=None,
+        description="Breaks on the way: they interrupt driving or waiting, not the work at a stop. "
+        "One that fits before the route starts or after it ends is left out.",
     )
 
 
@@ -343,7 +364,7 @@ class RoutingConfig(_Model):
         return bool(
             self.constraints.time_windows
             or self.constraints.max_route_time
-            or any(v.max_route_time for v in self.vehicles)
+            or any(v.max_route_time or v.breaks for v in self.vehicles)
             or weights.get("total_time")
             or (weights.get("minimize_max_route") and has_time_data)
             or any(
@@ -370,6 +391,14 @@ class RoutingConfig(_Model):
         vehicle_ids = {v.id for v in self.vehicles}
         if len(vehicle_ids) != len(self.vehicles):
             raise ValueError("vehicle ids must be unique")
+
+        for vehicle in self.vehicles:
+            for first, second in itertools.combinations(vehicle.breaks or [], 2):
+                if not first.fits_with(second):
+                    raise ValueError(
+                        f"vehicle {vehicle.id} has two breaks that always overlap; "
+                        "give them different times"
+                    )
 
         def check_square(name: str, matrix: list[list[int]]) -> None:
             if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
@@ -518,9 +547,12 @@ class RoutingConfig(_Model):
         weights = {name.value: value for name, value in (self.objective.weights or {}).items()}
         arcs = len(self.locations) + len(self.vehicles)
         distances = longest * arcs
+        breaks = [item for vehicle in self.vehicles for item in vehicle.breaks or []]
+        windows = [item.time_window for item in (*self.locations, *breaks) if item.time_window]
         times = (
             slowest * arcs
-            + max((loc.time_window[1] for loc in self.locations if loc.time_window), default=0)
+            + max((end for _, end in windows), default=0)
+            + sum(item.duration for item in breaks)
             + sum(loc.service_time or 0 for loc in self.locations)
             + sum((loc.loading_time or 0) + (loc.unloading_time or 0) for loc in self.locations)
             * len(self.vehicles)
@@ -588,6 +620,11 @@ class RoutingConfig(_Model):
 _WARNINGS = "Settings without effect, and other things worth knowing about this result."
 
 
+class RouteBreak(BaseModel):
+    start: int
+    duration: int
+
+
 class Route(BaseModel):
     vehicle_id: int = Field(description="The vehicle's `id`.")
     vehicle_index: int = Field(description="The vehicle's position in `vehicles`.")
@@ -597,6 +634,9 @@ class Route(BaseModel):
     arrival_times: list[int] | None = Field(
         default=None,
         description="When the vehicle starts at each location, after any wait; present when times are modeled.",
+    )
+    breaks: list[RouteBreak] = Field(
+        default=[], description="Breaks taken on the way, in the order of their times."
     )
     path: list[list[tuple[float, float]]] | None = Field(
         default=None,

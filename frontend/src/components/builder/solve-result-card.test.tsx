@@ -37,6 +37,7 @@ const SUCCESS: SolveSuccess = {
       location_ids: [100, 0, 1, 100],
       distance: 34,
       arrival_times: [0, 10, 20, 34],
+      breaks: [],
     },
     {
       vehicle_id: 8,
@@ -44,6 +45,7 @@ const SUCCESS: SolveSuccess = {
       used: false,
       location_ids: [100, 100],
       distance: 0,
+      breaks: [],
     },
   ],
   dropped_location_ids: [2],
@@ -80,6 +82,28 @@ const renderDone = (
   );
 
 describe("SolveResultCard", () => {
+  it("shows breaks between the stops", () => {
+    const [route, unused] = SUCCESS.routes;
+    const breaks = [{ start: 12, duration: 5 }];
+    renderDone(
+      { ...SUCCESS, routes: [{ ...route, breaks }, unused] },
+      {},
+      false,
+      "minutes",
+    );
+
+    const table = within(screen.getByRole("table"));
+    expect(
+      table.getAllByRole("listitem").map((step) => step.textContent),
+    ).toEqual([
+      "Warehouse0 min",
+      "→Anna10 min",
+      "→Break12–17 min",
+      "→120 min",
+      "→Warehouse34 min",
+    ]);
+  });
+
   it("shows the totals, a route table and a map of the routes", () => {
     renderDone(SUCCESS);
 

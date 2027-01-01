@@ -23,6 +23,14 @@ export const zDistanceMetric = z.enum([
 ]);
 
 /**
+ * DriverBreak
+ */
+export const zDriverBreak = z.strictObject({
+    duration: z.int().gt(0).lte(9007199254740991),
+    time_window: z.tuple([z.int().gte(0).lte(9007199254740991), z.int().gte(0).lte(9007199254740991)])
+});
+
+/**
  * ErrorDetail
  */
 export const zErrorDetail = z.object({
@@ -134,6 +142,14 @@ export const zResourceConstraint = z.strictObject({
 });
 
 /**
+ * RouteBreak
+ */
+export const zRouteBreak = z.object({
+    start: z.int(),
+    duration: z.int()
+});
+
+/**
  * Route
  */
 export const zRoute = z.object({
@@ -143,6 +159,7 @@ export const zRoute = z.object({
     location_ids: z.array(z.int()),
     distance: z.int(),
     arrival_times: z.array(z.int()).nullish(),
+    breaks: z.array(zRouteBreak).optional().default([]),
     path: z.array(z.array(z.tuple([z.number(), z.number()]))).nullish()
 });
 
@@ -224,7 +241,8 @@ export const zVehicle = z.strictObject({
     max_route_distance: z.number().gte(0).nullish(),
     max_route_time: z.int().gte(0).lte(9007199254740991).nullish(),
     skills: z.array(z.string()).nullish(),
-    speed: z.number().gt(0).nullish()
+    speed: z.number().gt(0).nullish(),
+    breaks: z.array(zDriverBreak).nullish()
 });
 
 /**

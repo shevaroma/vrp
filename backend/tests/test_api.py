@@ -207,6 +207,17 @@ def test_solve_returns_the_routes() -> None:
     assert_feasible(cfg, result)
 
 
+def test_solve_returns_the_breaks() -> None:
+    item = {"duration": 10, "time_window": [5, 9]}
+    cfg = payload(vehicles=[{"id": 1, "breaks": [item]}, {"id": 2}])
+    routes = client.post("/model/solve", json=cfg).json()["routes"]
+
+    assert [route["breaks"] for route in routes if not route["used"]] == [[]]
+    cfg["vehicles"].pop()
+    [route] = client.post("/model/solve", json=cfg).json()["routes"]
+    assert route["breaks"] == [{"start": 5, "duration": 10}]
+
+
 def test_solve_warns_about_settings_without_effect() -> None:
     cfg = payload(vehicles=[{"id": 1, "capacity": 5}])
     warnings = client.post("/model/solve", json=cfg).json()["warnings"]

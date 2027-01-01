@@ -210,6 +210,92 @@ def test_max_route_time_limits_duration_not_clock_time() -> None:
     assert solve(cfg)["status"] == "no_solution"
 
 
+# --- driver breaks --------------------------------------------------------
+
+
+def with_breaks(
+    locations: list[dict[str, Any]], *breaks: tuple[int, list[int]], **settings: Any
+) -> dict[str, Any]:
+    """One vehicle with breaks, each given as its length and window."""
+    items = [{"duration": duration, "time_window": window} for duration, window in breaks]
+    return {"locations": locations, "vehicles": [{"id": 1, "breaks": items}], **settings}
+
+
+def test_break_interrupts_driving() -> None:
+    route = solve(with_breaks(line_locations([0, 100]), (10, [20, 30])))["routes"][0]
+
+    assert route["breaks"] == [{"start": 20, "duration": 10}]
+    assert route["arrival_times"] == [0, 110, 210]
+
+
+def test_break_comes_before_or_after_the_work_at_a_stop() -> None:
+    locations = line_locations([0, 10])
+    locations[1]["service_time"] = 50
+    route = solve(with_breaks(locations, (10, [20, 30])))["routes"][0]
+
+    assert route["breaks"] == [{"start": 20, "duration": 10}]
+    assert route["arrival_times"] == [0, 30, 90]  # the vehicle waits for the break
+
+
+def test_break_does_not_interrupt_unloading() -> None:
+    locations = line_locations([0, 50])
+    locations[0]["unloading_time"] = 20  # from 100 to 120 without the break
+    route = solve(with_breaks(locations, (10, [105, 110])))["routes"][0]
+
+    assert route["breaks"] == [{"start": 105, "duration": 10}]
+    assert route["arrival_times"] == [0, 50, 135]
+
+
+def test_two_breaks_are_never_at_once() -> None:
+    breaks = ((10, [10, 30]), (10, [10, 30]))
+    route = solve(with_breaks(line_locations([0, 100]), *breaks))["routes"][0]
+
+    first, second = route["breaks"]
+    assert second["start"] >= first["start"] + 10
+    assert route["arrival_times"] == [0, 120, 220]
+
+
+def test_break_after_the_route_is_left_out() -> None:
+    route = solve(with_breaks(line_locations([0, 100]), (10, [150, 199])))["routes"][0]
+    assert route["breaks"] == [{"start": 150, "duration": 10}]
+    assert route["arrival_times"] == [0, 100, 210]
+
+    # The vehicle is back at 200, in time for the break.
+    route = solve(with_breaks(line_locations([0, 100]), (10, [150, 200])))["routes"][0]
+    assert route["breaks"] == []
+    assert route["arrival_times"] == [0, 100, 200]
+
+
+def test_break_counts_toward_the_route_time() -> None:
+    cfg = with_breaks(line_locations([0, 100]), (10, [20, 30]), constraints={"max_route_time": 205})
+    route = solve(cfg)["routes"][0]
+
+    assert route["breaks"] == []  # it is over when the route starts, which is no later than needed
+    assert route["arrival_times"] == [30, 130, 230]
+
+
+def test_break_can_make_a_time_window_impossible() -> None:
+    locations = line_locations([0, 100])
+    locations[1]["time_window"] = [0, 105]
+    windows = {"constraints": {"time_windows": True}}
+
+    assert solve(with_breaks(locations, (5, [20, 30]), **windows))["status"] == "success"
+    assert solve(with_breaks(locations, (10, [20, 30]), **windows))["status"] == "no_solution"
+
+
+def test_unused_vehicle_needs_no_break() -> None:
+    locations = line_locations([0, 10, 20])
+    locations[0]["time_window"] = [0, 50]
+    cfg = with_breaks(locations, (60, [0, 0]), constraints={"time_windows": True})
+    cfg["vehicles"][0]["end_id"] = 2  # its break would be neither before nor after this trip
+    cfg["vehicles"].append({"id": 2, "end_id": 2})
+    idle, used = solve(cfg)["routes"]
+
+    assert not idle["used"]
+    assert "breaks" not in idle
+    assert used["location_ids"] == [0, 1, 2]
+
+
 def test_per_vehicle_max_route_distance(line5: list[dict[str, Any]]) -> None:
     cfg = {
         "locations": line5,
@@ -829,6 +915,21 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
         "reversed time window",
         lambda c: c["locations"][1].update(time_window=[20, 10]),
         "The time_window of location 1 ends before it starts",
+    ),
+    (
+        "reversed break",
+        lambda c: c["vehicles"][0].update(breaks=[{"duration": 5, "time_window": [20, 10]}]),
+        "The time_window of a break of vehicle 1 ends before it starts",
+    ),
+    (
+        "break without a length",
+        lambda c: c["vehicles"][0].update(breaks=[{"time_window": [10, 20]}]),
+        "vehicle 1 breaks[0] needs duration",
+    ),
+    (
+        "breaks at the same time",
+        lambda c: c["vehicles"][0].update(breaks=[{"duration": 15, "time_window": [10, 20]}] * 2),
+        "Two breaks of vehicle 1 always overlap",
     ),
     (
         "half a time window",

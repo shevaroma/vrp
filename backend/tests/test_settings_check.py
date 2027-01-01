@@ -79,6 +79,12 @@ def test_uneven_pair_demands_get_a_warning() -> None:
     assert solve(cfg)["warnings"] == []
 
 
+def test_breaks_use_times() -> None:
+    cfg = with_location(1, service_time=5)
+    cfg["vehicles"][0]["breaks"] = [{"duration": 5, "time_window": [0, 9]}]
+    assert solve(cfg)["warnings"] == []
+
+
 def test_settings_turned_off_on_purpose_get_no_warning() -> None:
     cfg = with_location(1, time_window=[0, 9], demand=3)
     cfg["vehicles"][0]["capacity"] = 1

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMeters, isInMeters } from "@/lib/format-meters";
 import { labelsById } from "@/lib/locations";
 import { projectLocations, routeColors } from "@/lib/route-plot";
+import { routeSteps } from "@/lib/route-steps";
 import { formatTime } from "@/lib/speed";
 
 import type {
@@ -187,25 +188,34 @@ interface RouteStopsProps {
   timeUnit: TimeUnit | null;
 }
 
-/** The stops in order, each with its time underneath. */
+/** The stops and breaks in order, each with its time underneath. */
 function RouteStops({ route, label, timeUnit }: RouteStopsProps) {
   return (
     <ol className="flex flex-wrap gap-y-1.5 font-mono text-xs">
-      {route.location_ids.map((id, stop) => (
-        <li key={stop} className="flex">
-          {stop > 0 ? (
+      {routeSteps(route).map((step, position) => (
+        <li key={position} className="flex">
+          {position > 0 ? (
             <span aria-hidden="true" className="px-1.5 text-muted-foreground">
               →
             </span>
           ) : null}
-          <span>
-            {label(id)}
-            {route.arrival_times ? (
-              <span className="block text-muted-foreground">
-                {formatTime(route.arrival_times[stop], timeUnit)}
+          {step.kind === "break" ? (
+            <span className="text-muted-foreground">
+              Break
+              <span className="block">
+                {step.start}–{formatTime(step.end, timeUnit)}
               </span>
-            ) : null}
-          </span>
+            </span>
+          ) : (
+            <span>
+              {label(step.id)}
+              {step.time === null ? null : (
+                <span className="block text-muted-foreground">
+                  {formatTime(step.time, timeUnit)}
+                </span>
+              )}
+            </span>
+          )}
         </li>
       ))}
     </ol>

@@ -3,6 +3,7 @@ import { Code } from "@astrojs/starlight/components";
 
 import { formatMeters, isInMeters } from "../../../frontend/src/lib/format-meters";
 import { routeColors } from "../../../frontend/src/lib/route-plot";
+import { routeSteps } from "../../../frontend/src/lib/route-steps";
 import { formatTime } from "../../../frontend/src/lib/speed";
 import { getExample } from "../examples";
 import RouteMap from "./RouteMap.astro";
@@ -48,14 +49,21 @@ const distance = (value: number) =>
             </th>
             <td>
               <ol>
-                {route.location_ids.map((id, stop) => (
-                  <li>
-                    {label(id)}
-                    {route.arrival_times && (
-                      <small>{formatTime(route.arrival_times[stop] ?? 0, "minutes")}</small>
-                    )}
-                  </li>
-                ))}
+                {routeSteps(route).map((step) =>
+                  step.kind === "break" ? (
+                    <li class="break">
+                      Break
+                      <small>{step.start}–{formatTime(step.end, "minutes")}</small>
+                    </li>
+                  ) : (
+                    <li>
+                      {label(step.id)}
+                      {step.time !== null && (
+                        <small>{formatTime(step.time, "minutes")}</small>
+                      )}
+                    </li>
+                  ),
+                )}
               </ol>
             </td>
             <td>{distance(route.distance)}</td>

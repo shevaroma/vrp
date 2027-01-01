@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from .base_template import BASE_TEMPLATE
 from .blocks.capacity import generate_capacity_block
 from .blocks.depot_loading import generate_depot_loading_block
+from .blocks.driver_breaks import generate_driver_breaks_block
 from .blocks.max_route_distance import generate_max_route_distance_block
 from .blocks.max_route_time import generate_max_route_time_block
 from .blocks.objectives import generate_objectives_block
@@ -33,6 +34,7 @@ BLOCK_GENERATORS: tuple[Callable[[RoutingConfig], str], ...] = (
     generate_pdp_capacity_block,
     generate_resource_constraints_block,
     generate_time_window_block,
+    generate_driver_breaks_block,
     generate_max_route_time_block,
     generate_max_route_distance_block,
     generate_depot_loading_block,

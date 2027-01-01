@@ -33,7 +33,7 @@ Rows and columns of tables follow the order of `locations`.
 
 - **Most numbers are whole numbers.** Decimals are allowed only in `x`, `y`, `speed`, `distance_scale`, `max_route_distance`, `fixed_cost`, and the weights `distance` and `fixed_costs`.
 - **Most numbers are 0 or more.** Only `x`, `y`, an `id` and the `usage` of a resource can be negative.
-- **Some must be above 0:** `penalty`, `loading_slots`, `speed` and `distance_scale`.
+- **Some must be above 0:** `penalty`, `loading_slots`, `speed`, `distance_scale` and the `duration` of a break.
 
 ## A location
 
@@ -62,6 +62,7 @@ Rows and columns of tables follow the order of `locations`.
 | `max_route_distance`, `max_route_time` | Its own limits, instead of the common ones. 0 means no limit |
 | `speed` | Its own speed, instead of the common one. Not allowed with `roads` or a `time_matrix` |
 | `fixed_cost` | The cost of using it, for the `fixed_costs` goal |
+| `breaks` | List of `{"duration", "time_window"}`: the length of a [break](../../data/driver-breaks/), and the `[earliest, latest]` time to start it. Both are required |
 
 Limits apply only to vehicles that are used.
 
@@ -91,7 +92,7 @@ Limits apply only to vehicles that are used.
 | `resource_usage` | Whole number. Needs `resources` |
 | `tardiness` | Whole number. Needs `time_windows`, and allows late visits |
 
-`minimize_max_route` uses each route's time when there is any time data (a speed, a time matrix, a `time_unit` for roads, service or loading times), otherwise its distance.
+`minimize_max_route` uses each route's time when there is any time data (a speed, a time matrix, a `time_unit` for roads, service times, loading times or breaks), otherwise its distance.
 
 ## resources
 
@@ -119,7 +120,7 @@ This is what a downloaded script prints and what the API returns.
 | `status` | `success`, `no_solution` or `error` |
 | `objective` | The sum of all costs, multiplied by `distance_scale`. The internal cost of `allow_partial_solution` isn't included |
 | `total_distance` | Distance of all routes, multiplied by `distance_scale` |
-| `routes` | One for each vehicle: `vehicle_id`, `vehicle_index` (its position in the list), `used`, `location_ids` in the order they are visited, `distance`, and `arrival_times` if times are used. With real roads, the API also returns `path`: for each leg, the `[longitude, latitude]` points of its line on the map |
+| `routes` | One for each vehicle: `vehicle_id`, `vehicle_index` (its position in the list), `used`, `location_ids` in the order they are visited, `distance`, `arrival_times` if times are used, and the `breaks` taken on the way, each with its `start` and `duration`. With real roads, the API also returns `path`: for each leg, the `[longitude, latitude]` points of its line on the map |
 | `dropped_location_ids` | Skipped stops |
 | `warnings` | Settings that have no effect, and other things worth knowing |
 | `solver_status` | Only with `no_solution`. 4 means that time ran out. Any other number means that no plan fits the limits |

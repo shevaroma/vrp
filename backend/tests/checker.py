@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from itertools import pairwise
+from itertools import pairwise, permutations
 from typing import TYPE_CHECKING, Any
 
 from app.models import EARTH_RADIUS_M, RoutingConfig
@@ -232,7 +232,7 @@ class _Check:
             (self.weights.get("minimize_max_route") and has_time_data)
             or self.limits["time_windows"]
             or self.limits["max_route_time"]
-            or any(v["max_route_time"] for v in self.vehicles)
+            or any(v["max_route_time"] or v["breaks"] for v in self.vehicles)
             or self.weights.get("total_time")
             or any(
                 loc["loading_slots"] is not None and (loc["loading_time"] or loc["unloading_time"])
@@ -261,8 +261,13 @@ class _Check:
                 complete = False
                 continue
             travel = travel_time(self.cfg, self.vehicles[k])
+            breaks = [(item["start"], item["duration"]) for item in route.get("breaks") or []]
+            free = []  # when breaks may be taken: between two visits
             for (a, at_a), (b, at_b) in pairwise(zip(nodes, times, strict=True)):
-                earliest = at_a + service[a] + travel(a, b) + unloading[b]
+                leave, arrive = at_a + service[a], at_b - unloading[b]
+                free.append((leave, arrive))
+                resting = sum(length for start, length in breaks if leave <= start < arrive)
+                earliest = at_a + service[a] + travel(a, b) + unloading[b] + resting
                 if at_b < earliest:
                     self.fail(
                         f"travel time: vehicle {k} reaches node {b} at {at_b}, {earliest} at the earliest"
@@ -276,6 +281,7 @@ class _Check:
                         self.fail(
                             f"time window: vehicle {k} is at node {node} at {at}, window {window}"
                         )
+            self.check_breaks(k, breaks, free, times)
             limit = self.route_time_limit(self.vehicles[k])
             if limit and times[-1] - times[0] > limit:
                 self.fail(
@@ -283,6 +289,40 @@ class _Check:
                 )
         if complete:
             self.check_loading_slots()
+
+    def check_breaks(
+        self, k: int, taken: list[tuple[int, int]], free: list[tuple[int, int]], times: list[int]
+    ) -> None:
+        for start, length in taken:
+            if not any(leave <= start and start + length <= arrive for leave, arrive in free):
+                self.fail(f"break: vehicle {k} is busy during its break at {start}")
+        if any(a + length > b for (a, length), (b, _) in pairwise(taken)):
+            self.fail(f"break: vehicle {k} takes two breaks at once: {taken}")
+        planned = [
+            (item["duration"], *item["time_window"]) for item in self.vehicles[k]["breaks"] or []
+        ]
+        if not any(self.breaks_match(list(order), taken, times) for order in permutations(planned)):
+            self.fail(f"break: vehicle {k} takes {taken} instead of {planned}")
+
+    def breaks_match(
+        self, planned: list[tuple[int, int, int]], taken: list[tuple[int, int]], times: list[int]
+    ) -> bool:
+        """Whether the breaks, in this order, fit before the route, as taken, and after it."""
+        for before in range(len(planned) - len(taken) + 1):
+            now, fits = 0, True
+            for position, (length, earliest, latest) in enumerate(planned):
+                on_the_way = before <= position < before + len(taken)
+                if on_the_way:
+                    start, taken_length = taken[position - before]
+                    fits &= length == taken_length and earliest <= start
+                else:
+                    start = max(now, earliest, times[-1] if position >= before else 0)
+                    fits &= position >= before or start + length <= times[0]
+                fits &= start <= latest
+                now = start + length
+            if fits:
+                return True
+        return False
 
     def route_time_limit(self, vehicle: Data) -> int:
         own = vehicle["max_route_time"]

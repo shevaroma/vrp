@@ -26,6 +26,7 @@ const PAGES = [
   "data/real-coordinates",
   "data/distance-and-time-tables",
   "data/route-limits",
+  "data/driver-breaks",
   "data/pickups-and-deliveries",
   "data/skills",
   "data/skipping-stops",

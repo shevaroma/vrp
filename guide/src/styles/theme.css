@@ -226,6 +226,9 @@
     display: grid;
     grid-template-columns: auto auto;
   }
+  & .break {
+    color: var(--sl-color-gray-3);
+  }
   & small {
     grid-row: 2;
     font-size: var(--sl-text-xs);

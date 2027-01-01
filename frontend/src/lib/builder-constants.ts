@@ -64,7 +64,8 @@ export const DATA_PLACEHOLDERS = {
     "max_route_distance": 300,
     "max_route_time": 480,
     "skills": ["technician"],
-    "speed": 1
+    "speed": 1,
+    "breaks": [{ "duration": 30, "time_window": [240, 300] }]
   }
 ]`,
   distanceMatrix: `[

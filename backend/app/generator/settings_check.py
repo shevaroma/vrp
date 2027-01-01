@@ -21,6 +21,7 @@ def used_settings(data: dict[str, Any]) -> list[str]:
         "skills or allowed_vehicle_ids": any(
             loc.get("skills") or loc.get("allowed_vehicle_ids") for loc in locations
         ),
+        "breaks": any(v.get("breaks") for v in vehicles),
         "loading_slots": any(
             loc.get("loading_slots") and (loc.get("loading_time") or loc.get("unloading_time"))
             for loc in locations
@@ -73,7 +74,7 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
     if data.get("road_options") and metric != "roads":
         warnings.append("road_options have no effect unless distance_metric is roads.")
 
-    time_users = {"time_windows", "max_route_time", "loading_slots"}
+    time_users = {"time_windows", "breaks", "max_route_time", "loading_slots"}
     time_users |= {"total_time weight", "minimize_max_route weight"}
     if not time_users & set(used):
         times = [

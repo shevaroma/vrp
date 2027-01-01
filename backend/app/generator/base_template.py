@@ -194,6 +194,8 @@ def _solve(
     window_ends = [
         _coerce_int(loc["time_window"][1]) for loc in locations if loc.get("time_window")
     ]
+    breaks = [item for vehicle in vehicles for item in vehicle.get("breaks") or []]
+    window_ends += [item["time_window"][1] for item in breaks]
     # Upper bound on any route's duration, so the horizon never cuts a feasible route.
     horizon = max(
         1,
@@ -202,6 +204,7 @@ def _solve(
         # Vehicles may load and unload one after another.
         + sum(service_times[node] for node in starts)
         + sum(unloading_times[node] for node in ends)
+        + sum(item["duration"] for item in breaks)
         + max_travel * (num_locations + num_vehicles),
     )
     distance_horizon = max(1, max_arc * (num_locations + num_vehicles))
@@ -307,6 +310,7 @@ def _solve(
         return name in routing.GetAllDimensionNames()
 
     time_transits: list[int] = []  # one per vehicle, once the Time dimension exists
+    break_intervals: list[list[Any]] = [[] for _ in vehicles]  # one per break of each vehicle
     drop_penalties: dict[int, int] = {}  # optional stop -> cost of skipping it
     default_penalties: dict[int, int] = {}  # the ones allow_partial_solution adds
     refill_savings: dict[int, int] = {}  # stop with negative usage -> resource cost it saves
@@ -420,8 +424,9 @@ __BLOCKS__
     elif not stops_by_itself:
         raise ValueError("local_search_metaheuristic needs a time_limit_seconds above 0.")
     search_params.log_search = bool(solver_options.get("log_search", False))
-    if weight("tardiness") > 0 and weight("minimize_max_route") > 0:
-        # OR-Tools' time optimizer shortens the longest route without seeing how late stops get.
+    # OR-Tools' time optimizer shortens the longest route without seeing how late stops get,
+    # and starts routes with breaks at any time that fits, often much too late.
+    if breaks or (weight("tardiness") > 0 and weight("minimize_max_route") > 0):
         search_params.disable_scheduling_beware_this_may_degrade_performance = True
 
     if deadline is None:
@@ -539,6 +544,13 @@ __BLOCKS__
         }
         if arrival_times:
             route["arrival_times"] = arrival_times
+        if used and break_intervals[vehicle_id]:
+            taken = [
+                {"start": solution.StartValue(item), "duration": solution.DurationValue(item)}
+                for item in break_intervals[vehicle_id]
+                if arrival_times[0] <= solution.StartValue(item) < arrival_times[-1]
+            ]
+            route["breaks"] = sorted(taken, key=lambda item: item["start"])
         routes.append(route)
 
     dropped_nodes = [
