@@ -432,6 +432,9 @@ __BLOCKS__
     ):
         raise ValueError("local_search_metaheuristic needs a time_limit_seconds above 0.")
     search_params.log_search = bool(solver_options.get("log_search", False))
+    if weight("tardiness") > 0 and weight("minimize_max_route") > 0:
+        # OR-Tools' time optimizer shortens the longest route without seeing how late stops get.
+        search_params.disable_scheduling_beware_this_may_degrade_performance = True
 
     if deadline is None:
         deadline = started + (time_limit_seconds or RETRY_SECONDS)

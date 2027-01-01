@@ -348,6 +348,22 @@ def test_minimize_max_route_balances_routes(line5: list[dict[str, Any]]) -> None
     assert all(r["used"] for r in result["routes"])
 
 
+def test_minimize_max_route_waits_instead_of_being_late() -> None:
+    cfg = {
+        "locations": [
+            {"id": 1, "x": 0, "y": 0},
+            {"id": 2, "x": 10, "y": 0, "time_window": [60, 65]},
+            {"id": 3, "x": 10, "y": 0, "time_window": [20, 25]},
+        ],
+        "vehicles": [{"id": 1}],
+        "constraints": {"time_windows": True},
+        "objective": {"weights": {"distance": 1, "tardiness": 20, "minimize_max_route": 1}},
+    }
+    result = solve(cfg)
+    assert result["objective"] == 75
+    assert result["routes"][0]["arrival_times"] == [15, 25, 60, 70]
+
+
 def test_minimize_max_route_ignores_when_routes_start() -> None:
     locations = line_locations([0, 10, 11])
     locations[1]["time_window"] = [0, 20]
