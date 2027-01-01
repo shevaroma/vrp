@@ -19,4 +19,5 @@ npm run dev                  # http://localhost:3000
 
 - Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 - `src/api/generated/` comes from the backend's [API schema](../development/#api-schema). Don't edit it by hand.
+- Messages mark the names of fields and values with backticks, as in Markdown. The form shows them as code.
 - The page URL is shareable: changed fields go in the query string, the editors (compressed) in the `#data=` hash.

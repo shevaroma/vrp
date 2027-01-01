@@ -40,25 +40,27 @@ The search stopped before it found any plan. That doesn't mean that there is non
 - Try another **First solution strategy**, such as `PARALLEL_CHEAPEST_INSERTION`.
 - Loosen the tightest limits.
 
-## Red text next to the Solve button
+## Red text above the Solve button
 
-The data itself has a mistake, so **Solve** is off until it's fixed.
+The data itself has a mistake, so **Solve** is off until it's fixed. Click **Show** next to the message to jump to it. The wrong line is red.
+
+For mistakes in the way the data is written, such as a missing comma, see [When something is wrong](../../writing-the-data/#when-something-is-wrong). These are the others:
 
 | The message says | What to do |
 |---|---|
-| `... is not the id of any location` or `no location has id ...` | A setting points at an `id` that doesn't exist. Correct the number |
-| `location ids must be unique` | Two locations have the same `id` |
-| `... has demand but is not in a pickup/delivery pair` | With pairs, every demand must [belong to a pair](../../data/pickups-and-deliveries/) |
-| `... must be square with size == number of locations` | A [table](../../data/distance-and-time-tables/) needs one row and one column for each location |
-| `resource usage length 7 must match number of locations 8` | A number is missing in the [custom limit](../../data/custom-limits/) |
-| `... has two breaks that always overlap` | A driver can't take two [breaks](../../data/driver-breaks/) at once. Change the times of one |
-| `... have goods that are kept apart` | A pickup and its delivery share a vehicle, so they can't have [goods kept apart](../../data/goods-kept-apart/). Correct the `goods` of one |
-| `keep_apart needs two different goods` | The same word is there twice. Correct one of them |
-| `real coordinates need an average speed` | Enter a [speed](../../data/real-coordinates/#speed) |
-| `... which rounds to 0 with distance_scale=1` | Two places are very close together. Raise the [distance scale](../../data/locations/#short-distances) |
-| `use either time_matrix or speed, not both` | Remove one of them |
-| `real roads come with their own travel times; remove speed` | Remove every `speed`, also from the vehicles |
-| `real roads work with up to 100 locations` | Use [straight lines](../../data/real-coordinates/#straight-lines), or plan fewer stops at once |
+| `start_id` 9 is not the `id` of any location | A setting points at an `id` that doesn't exist. Correct the number |
+| Two locations have the `id` 5 | Give one of them another number |
+| Location 3 has a `demand`, but is not in a pickup/delivery pair | With pairs, every demand must [belong to a pair](../../data/pickups-and-deliveries/) |
+| `distance_matrix` needs one row for each location | A [table](../../data/distance-and-time-tables/) needs one row and one column for each location |
+| `usage` needs one value for each location | A number is missing in the [custom limit](../../data/custom-limits/) |
+| Vehicle 1 has two breaks that always overlap | A driver can't take two [breaks](../../data/driver-breaks/) at once. Change the times of one |
+| The pickup at location 2 and its delivery at location 3 have goods that are kept apart | They share a vehicle, so they can't have [goods kept apart](../../data/goods-kept-apart/). Correct the `goods` of one |
+| `keep_apart` needs two different goods | The same word is there twice. Correct one of them |
+| Real coordinates need an average speed | Enter a [speed](../../data/real-coordinates/#speed) |
+| Location 3 and location 4 are 0.0001 apart, which rounds to 0 | They are very close together. Raise the [distance scale](../../data/locations/#short-distances) |
+| Use either `time_matrix` or `speed`, not both | Remove one of them |
+| Real roads come with their own travel times | Remove every `speed`, also from the vehicles |
+| Real roads work with up to 100 locations | Use [straight lines](../../data/real-coordinates/#straight-lines), or plan fewer stops at once |
 
 ## "The road server could not be reached"
 

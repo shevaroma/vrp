@@ -39,18 +39,22 @@ Then copy column E into the **Locations** box, add `[` before it and `]` after i
 
 ## When something is wrong
 
-The message under the box usually names the line. These are the common ones, as Chrome and Edge word them:
+The line with the mistake turns red, and the wrong value is marked in a darker red. The message under the box says what is wrong. Click **Line 34** in it, or **Show** at the bottom of the page, to jump there.
 
-| The message says | What happened | Fix |
-|---|---|---|
-| `Expected ',' or ']' after array element` | A comma is missing, usually at the end of the line above | Add it |
-| `Unexpected token ']'` | There is a comma after the last item | Remove it |
-| `Expected property name or '}'` | A field name has no quotes, or has single ones | Write `"id"` |
-| `Expected double-quoted property name` | Often a decimal comma, as in `3,5` | Write `3.5` |
-| `expected number, received string` | A number is in quotes, or a time is written as `"09:00"` | Remove the quotes. For times, see [Time windows](../data/time-windows/) |
-| `Unrecognized key` | The name of the field is misspelled | Compare it with [All fields](../reference/fields/) |
-| `expected number, received undefined` | A required field, usually `id`, is missing | Add it |
-| `expected array, received object` | A whole file was pasted into one box | Use **Load JSON** for whole files |
+These are the common messages:
+
+| The message says | What to do |
+|---|---|
+| A comma is missing after `}` | Add one at the end of the red line |
+| Remove the last comma | There is no comma after the last item of a list |
+| Names of fields need double quotes | Write `"id"`, not `id` or `'id'` |
+| Use straight quotes | Word processors write curly quotes, such as `“id”`. Type them again in the box |
+| Decimals need a point | Write `3.5`, not `3,5` |
+| `demand` must be a number, not `"5"` | Remove the quotes |
+| Write times as whole numbers | Count minutes instead of writing `09:00`. See [Time windows](../data/time-windows/) |
+| There is no field `demnad` | The name is misspelled. Compare it with [All fields](../reference/fields/) |
+| `id` is missing | Add it. Every location and vehicle needs one |
+| This must be a list in square brackets, not fields in curly brackets | You may have pasted a whole file into one box. Use **Load JSON** for whole files |
 
 ## Ids
 
