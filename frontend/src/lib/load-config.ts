@@ -5,7 +5,7 @@ import { constraintAvailability } from "@/lib/builder";
 import { cloneFormDefaults } from "@/lib/builder-defaults";
 import { toEditorText } from "@/lib/editor-text";
 import { upgradeConfig } from "@/lib/legacy-positions";
-import { describeJsonError } from "@/lib/payload-utils";
+import { findMistakes, listMistakes } from "@/lib/problems";
 import { toKmh } from "@/lib/speed";
 
 import type { RoutingConfigPayload } from "@/api/schemas";
@@ -55,7 +55,7 @@ const zConfigFile = zRoutingConfig
     (config) =>
       config.distance_metric !== "matrix" || config.distance_matrix != null,
     {
-      error: "The matrix metric needs a distance_matrix",
+      error: "The `matrix` metric needs a `distance_matrix`.",
       path: ["distance_metric"],
     },
   );
@@ -94,7 +94,9 @@ export const parseConfig = (
     raw = upgradeConfig(JSON.parse(text)) as RoutingConfigPayload;
     config = zConfigFile.parse(raw);
   } catch (error) {
-    throw new Error(describeJsonError(error, text).trim(), { cause: error });
+    throw new Error(listMistakes(findMistakes(error, text, false)), {
+      cause: error,
+    });
   }
 
   const defaults = cloneFormDefaults();

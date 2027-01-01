@@ -105,15 +105,19 @@ describe("parseOptionalJSON", () => {
       parseOptionalJSON("pickupsDeliveries", "[{", schema),
     );
     expect(error).toBeInstanceOf(PayloadError);
-    expect((error as PayloadError).editor).toBe("pickupsDeliveries");
-    expect((error as PayloadError).message).toMatch(
-      /^Invalid pickup & delivery pairs JSON/,
+    expect((error as PayloadError).problem).toMatchObject({
+      place: "pickupsDeliveries",
+      mistakes: [{ line: 1, start: 2, end: 2 }],
+      hidden: 0,
+    });
+    expect((error as PayloadError).message).toBe(
+      "Pickup & delivery pairs, line 1: A `}` is missing at the end.",
     );
   });
 
   it("names the editor when JSON is malformed", () => {
     expect(() => parseOptionalJSON("penalties", "[{", schema)).toThrow(
-      /^Invalid penalties JSON/,
+      /^Penalties, line 1: /,
     );
   });
 
@@ -124,14 +128,14 @@ describe("parseOptionalJSON", () => {
         '[{"location_id": 2, "penalty": 0}]',
         schema,
       ),
-    ).toThrow(/Invalid penalties JSON/);
+    ).toThrow(/^Penalties, line 1: `penalty` must be above 0, got `0`\.$/);
   });
 });
 
 describe("parseRequiredArray", () => {
   it("requires a value", () => {
     expect(() => parseRequiredArray("vehicles", "", zVehicle)).toThrow(
-      "Vehicles cannot be empty",
+      "Vehicles cannot be empty.",
     );
   });
 
@@ -146,9 +150,9 @@ describe("parseRequiredArray", () => {
       parseRequiredArray("vehicles", '[{"id": "one"}]', zVehicle),
     );
     expect(caught).toBeInstanceOf(PayloadError);
-    expect((caught as PayloadError).editor).toBe("vehicles");
+    expect((caught as PayloadError).problem.place).toBe("vehicles");
     expect((caught as PayloadError).message).toBe(
-      "Invalid Vehicles JSON:\nLine 1, [0].id: Invalid input: expected number, received string",
+      'Vehicles, line 1: `id` must be a number, not `"one"`.',
     );
   });
 
@@ -159,9 +163,7 @@ describe("parseRequiredArray", () => {
         '\n[\n{"id": 1,\n"colour": "red"}]',
         zVehicle,
       ),
-    ).toThrow(
-      'Invalid Vehicles JSON:\nLine 4, [0].colour: Unrecognized key: "colour"',
-    );
+    ).toThrow("Vehicles, line 4: There is no field `colour`.");
   });
 
   it("lists only the first few problems", () => {
@@ -172,8 +174,9 @@ describe("parseRequiredArray", () => {
         zVehicle,
       ),
     );
-    const lines = (caught as PayloadError).message.split("\n");
-    expect(lines).toHaveLength(7);
-    expect(lines.at(-1)).toBe("…and 3 more");
+    const { problem, message } = caught as PayloadError;
+    expect(problem.mistakes).toHaveLength(5);
+    expect(problem.hidden).toBe(3);
+    expect(message).toBe("Vehicles, line 1: `id` is missing. And 7 more.");
   });
 });

@@ -9,6 +9,7 @@ import { AdvancedConstraintsCard } from "@/components/builder/advanced-constrain
 import { ConstraintsCard } from "@/components/builder/constraints-card";
 import { DataBlocksCard } from "@/components/builder/data-blocks-card";
 import { DownloadToast } from "@/components/builder/download-toast";
+import { ProblemSummary } from "@/components/builder/problem-summary";
 import { RequestPreviewCard } from "@/components/builder/request-preview-card";
 import { RouteMark } from "@/components/builder/route-mark";
 import { ScenarioBasicsCard } from "@/components/builder/scenario-basics-card";
@@ -24,6 +25,7 @@ import { useSolve } from "@/hooks/use-solve";
 import { useBuilderStore } from "@/lib/builder";
 import { cloneEditorDefaults, cloneFormDefaults } from "@/lib/builder-defaults";
 import { parseConfig } from "@/lib/load-config";
+import { isEditor, locateRejection, summarize } from "@/lib/problems";
 import { formValuesToParams } from "@/lib/share-state";
 import { cn } from "@/lib/utils";
 import { builderFormSchema } from "@/schemas/builder-form";
@@ -88,15 +90,17 @@ export default function BuilderPage() {
   );
   const { solve, isSolving, onSolve } = useSolve(editors);
   const rejection = useConfigCheck(preview.json);
-  const canSubmit = preview.isValid && rejection === null;
+  const problems = rejection
+    ? [locateRejection(rejection, editors, preview.values.distance_metric)]
+    : preview.problems;
+  const problem = problems.at(0) ?? null;
+  const previewProblem = preview.problems.at(0);
 
   useShareableUrl(form, initialValues, preview.values, editors, setEditor);
 
   const isBlank =
     Object.values(editors).every((text: string) => !text.trim()) &&
     formValuesToParams(preview.values, initialValues).size === 0;
-
-  const problem = isBlank ? null : (preview.error ?? rejection);
 
   const replaceWith = (after: Snapshot) => {
     form.reset(after.values);
@@ -140,6 +144,12 @@ export default function BuilderPage() {
     void handleLoadFile(file);
   });
 
+  // An empty editor isn't a mistake yet.
+  const isUnfinished =
+    problem?.place != null &&
+    isEditor(problem.place) &&
+    !editors[problem.place].trim();
+
   const canUndo =
     undo !== null && isSame(undo.after, { values: preview.values, editors });
 
@@ -159,7 +169,7 @@ export default function BuilderPage() {
         >
           <DataBlocksCard
             editors={editors}
-            editorErrors={preview.errors}
+            problems={problems}
             distanceMetric={preview.values.distance_metric}
             onEditorChange={(key, value) => {
               setLoadError(null);
@@ -174,13 +184,14 @@ export default function BuilderPage() {
             form={form}
             locations={preview.locations}
             timeMatrixProvided={editors.timeMatrix.trim() !== ""}
+            problem={problem}
           />
           <ConstraintsCard form={form} availability={preview.availability} />
 
           <AdvancedConstraintsCard
             key={resetCount}
             editors={editors}
-            editorErrors={preview.errors}
+            problems={problems}
             onEditorChange={setEditor}
           />
 
@@ -191,8 +202,13 @@ export default function BuilderPage() {
           />
 
           <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-md">
-            {canUndo ? (
-              <div className="min-w-0 flex-1 basis-44 text-sm break-words text-muted-foreground">
+            <div
+              className={cn(
+                "min-w-0 flex-1 basis-44 text-sm break-words text-muted-foreground",
+                problem && !isUnfinished && "basis-full",
+              )}
+            >
+              {canUndo ? (
                 <p>
                   {undo.message}{" "}
                   <button
@@ -206,23 +222,16 @@ export default function BuilderPage() {
                     Undo
                   </button>
                 </p>
-                {problem ? (
-                  <p className="whitespace-pre-line text-red-600">{problem}</p>
-                ) : null}
-              </div>
-            ) : (
-              <p
-                className={cn(
-                  "min-w-0 flex-1 basis-44 truncate text-sm text-muted-foreground",
-                  Object.keys(preview.errors).length > 0 && "text-red-600",
-                  rejection && "break-words whitespace-pre-line text-red-600",
-                )}
-              >
-                {preview.error ??
-                  rejection ??
-                  `${count(preview.locations.length, "location")}, ${count(preview.vehicleCount, "vehicle")}`}
-              </p>
-            )}
+              ) : null}
+              {problem && !(canUndo && isBlank) ? (
+                <ProblemSummary problem={problem} isQuiet={isUnfinished} />
+              ) : null}
+              {problem || canUndo ? null : (
+                <p>
+                  {`${count(preview.locations.length, "location")}, ${count(preview.vehicleCount, "vehicle")}`}
+                </p>
+              )}
+            </div>
             <div className="ml-auto flex justify-end gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
               <Button
                 type="button"
@@ -236,7 +245,7 @@ export default function BuilderPage() {
                 type="button"
                 variant="outline"
                 className="gap-2"
-                disabled={isGenerating || !canSubmit}
+                disabled={isGenerating || problem !== null}
                 onClick={() => {
                   void form.handleSubmit(onSubmit)();
                 }}
@@ -251,7 +260,7 @@ export default function BuilderPage() {
               <Button
                 type="button"
                 className="gap-2"
-                disabled={isSolving || !canSubmit}
+                disabled={isSolving || problem !== null}
                 onClick={() => {
                   void form.handleSubmit(onSolve)();
                 }}
@@ -279,9 +288,9 @@ export default function BuilderPage() {
           />
           <RequestPreviewCard
             payload={preview.payload}
-            error={preview.error}
+            error={previewProblem ? summarize(previewProblem) : null}
             onDownloadJson={handleDownloadJson}
-            disableDownload={!preview.isValid}
+            disableDownload={previewProblem !== undefined}
           />
         </div>
       </div>

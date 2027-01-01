@@ -1,3 +1,4 @@
+import { readError } from "@/lib/api-errors";
 import {
   abortWhenReplaced,
   buildPayload,
@@ -51,7 +52,7 @@ export const useBuilderSubmission = (
         signal,
       }).catch((error: unknown) => {
         throw new Error(
-          `Could not reach the backend: ${(error as Error).message}`,
+          `Could not reach the backend (${(error as Error).message}).`,
         );
       });
 
@@ -65,8 +66,8 @@ export const useBuilderSubmission = (
         setSubmission({
           status: "error",
           message:
-            extractErrorDetail(details) ??
-            `Request failed with status ${response.status.toString()}`,
+            readError(details) ??
+            `The request failed with status ${response.status.toString()}.`,
           operationId,
         });
         return;
@@ -84,7 +85,7 @@ export const useBuilderSubmission = (
 
       setSubmission({
         status: "success",
-        message: `Downloaded ${filename}`,
+        message: `Downloaded ${filename}.`,
       });
     } catch (error) {
       if (isCurrent()) {
@@ -104,44 +105,6 @@ export const useBuilderSubmission = (
     onSubmit,
   };
 };
-
-export const extractErrorDetail = (details: unknown): string | null => {
-  if (!isRecord(details)) {
-    return null;
-  }
-  const detail = details.detail;
-  if (typeof detail === "string") {
-    return detail;
-  }
-  if (!isRecord(detail)) {
-    return null;
-  }
-  if (typeof detail.error === "string") {
-    return detail.error;
-  }
-  if (Array.isArray(detail.errors)) {
-    return detail.errors.map(formatValidationError).join("\n");
-  }
-  return null;
-};
-
-/** `{loc: ["body", "vehicles", 0, "id"], msg}` -> "vehicles.0.id: msg" */
-const formatValidationError = (error: unknown): string => {
-  if (!isRecord(error)) {
-    return String(error);
-  }
-  const msg =
-    typeof error.msg === "string"
-      ? error.msg.replace(/^Value error, /, "")
-      : "Invalid value";
-  const loc = Array.isArray(error.loc)
-    ? error.loc.filter((part) => part !== "body").map(String)
-    : [];
-  return loc.length ? `${loc.join(".")}: ${msg}` : msg;
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 const sanitizeFilenameBase = (name: string): string =>
   name.trim().replace(/\s+/g, "_") || "vrp-builder";

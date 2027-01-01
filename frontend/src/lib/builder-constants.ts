@@ -28,14 +28,14 @@ export const TRAVEL_MODES = [
 ];
 
 export const editorLabels: Record<EditorKey, string> = {
-  locations: "locations",
-  vehicles: "vehicles",
-  distanceMatrix: "distance matrix",
-  pickupsDeliveries: "pickup & delivery pairs",
-  keepApart: "goods kept apart",
-  penalties: "penalties",
-  resources: "resources",
-  timeMatrix: "travel time matrix",
+  locations: "Locations",
+  vehicles: "Vehicles",
+  distanceMatrix: "Distance matrix",
+  pickupsDeliveries: "Pickup & delivery pairs",
+  keepApart: "Goods kept apart",
+  penalties: "Penalties",
+  resources: "Resource constraint",
+  timeMatrix: "Travel time matrix",
 };
 
 export const DATA_PLACEHOLDERS = {

@@ -27,7 +27,10 @@ import type {
   BuilderFormValues,
   BuilderStore,
   ConstraintAvailability,
+  EditorKey,
+  Problem,
 } from "@/types/builder-models";
+import type { z } from "zod";
 
 /** Which constraints the parsed data can support. */
 export const constraintAvailability = (
@@ -79,7 +82,10 @@ export const buildPayload = (
 
   const { depot_id } = values;
   if (depot_id !== null && !locations.some(({ id }) => id === depot_id)) {
-    throw new Error(`Depot: no location has id ${depot_id.toString()}`);
+    throw new PayloadError(
+      "depot_id",
+      `The depot has the \`id\` ${depot_id.toString()}, but no location does.`,
+    );
   }
 
   let distance_matrix: number[][] | null = null;
@@ -87,7 +93,7 @@ export const buildPayload = (
     if (!editors.distanceMatrix.trim()) {
       throw new PayloadError(
         "distanceMatrix",
-        "distance matrix cannot be empty",
+        "Distance matrix cannot be empty.",
       );
     }
     distance_matrix = parseEditorJSON(
@@ -171,6 +177,36 @@ export const buildPayload = (
     allow_partial_solution: values.allow_partial_solution,
   } satisfies RoutingConfigPayload;
 };
+
+const EDITOR_SCHEMAS: Record<EditorKey, z.ZodType> = {
+  locations: zLocation.array(),
+  vehicles: zVehicle.array(),
+  distanceMatrix: zDistanceMatrix,
+  pickupsDeliveries: zPickupDeliveryPair.array(),
+  keepApart: zKeepApart,
+  penalties: zPenaltyNode.array(),
+  resources: zResourceConstraint,
+  timeMatrix: zTimeMatrix,
+};
+
+/** The mistakes in all editors; `buildPayload` stops at the first. */
+export const findEditorProblems = (
+  values: BuilderFormValues,
+  editors: BuilderEditors,
+): Problem[] =>
+  (Object.keys(EDITOR_SCHEMAS) as EditorKey[]).flatMap((editor) => {
+    const isUsed =
+      editor !== "distanceMatrix" || values.distance_metric === "matrix";
+    if (!isUsed || !editors[editor].trim()) {
+      return [];
+    }
+    try {
+      parseEditorJSON(editor, editors[editor], EDITOR_SCHEMAS[editor]);
+      return [];
+    } catch (error) {
+      return [(error as PayloadError).problem];
+    }
+  });
 
 export const useBuilderStore = create<BuilderStore>((set) => ({
   editors: cloneEditorDefaults(),

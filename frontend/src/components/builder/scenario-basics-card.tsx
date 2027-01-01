@@ -21,7 +21,7 @@ import { TIME_UNIT_OPTIONS } from "@/lib/speed";
 import { cn } from "@/lib/utils";
 
 import type { Location } from "@/api/schemas";
-import type { BuilderFormValues } from "@/types/builder-models";
+import type { BuilderFormValues, Problem } from "@/types/builder-models";
 
 type NumberInputProps = Omit<
   ComponentProps<typeof Input>,
@@ -70,12 +70,14 @@ interface ScenarioBasicsCardProps {
   form: UseFormReturn<BuilderFormValues>;
   locations: Location[];
   timeMatrixProvided?: boolean;
+  problem: Problem | null;
 }
 
 export function ScenarioBasicsCard({
   form,
   locations,
   timeMatrixProvided = false,
+  problem,
 }: ScenarioBasicsCardProps) {
   const [metric, timeUnit] = useWatch({
     control: form.control,
@@ -147,6 +149,11 @@ export function ScenarioBasicsCard({
                 to a free public server, routing.openstreetmap.de.
               </p>
             ) : null}
+            <FieldError
+              control={form.control}
+              name="distance_metric"
+              problem={problem}
+            />
           </div>
         </div>
         <div
@@ -223,7 +230,11 @@ export function ScenarioBasicsCard({
                 <p className="text-xs text-muted-foreground">
                   10 keeps one decimal in distances and costs.
                 </p>
-                <FieldError control={form.control} name="distance_scale" />
+                <FieldError
+                  control={form.control}
+                  name="distance_scale"
+                  problem={problem}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor={speed.name}>{speed.label}</Label>
@@ -248,7 +259,11 @@ export function ScenarioBasicsCard({
                     : speed.hint}
                 </p>
                 {timeMatrixProvided ? null : (
-                  <FieldError control={form.control} name={speed.name} />
+                  <FieldError
+                    control={form.control}
+                    name={speed.name}
+                    problem={problem}
+                  />
                 )}
               </div>
             </>
@@ -288,6 +303,11 @@ export function ScenarioBasicsCard({
                   ? "Every time in your data."
                   : `Every time in your data. A vehicle's own speed is in meters per ${timeUnit.slice(0, -1)}.`}
               </p>
+              <FieldError
+                control={form.control}
+                name="time_unit"
+                problem={problem}
+              />
             </div>
           ) : null}
         </div>

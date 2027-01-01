@@ -323,14 +323,12 @@ describe("SolveResultCard", () => {
     renderDone({
       status: "error",
       error_type: "ValueError",
-      message: "speed must be positive.",
+      message: "`speed` must be above 0.",
     });
 
-    expect(
-      screen.getByText(
-        "The solver rejected the configuration: ValueError: speed must be positive.",
-      ),
-    ).toBeInTheDocument();
+    const name = screen.getByText("speed");
+    expect(name.tagName).toBe("CODE");
+    expect(name.parentElement).toHaveTextContent(/^speed must be above 0\.$/);
   });
 
   it("warns when the configuration changed after the solve", () => {
@@ -355,7 +353,7 @@ describe("SolveResultCard", () => {
 
     expect(
       screen.getByText(
-        "Solve failed: The solver did not finish within 70 s and was stopped.",
+        "The solver did not finish within 70 s and was stopped.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("op-9")).toBeInTheDocument();

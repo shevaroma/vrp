@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { Message } from "@/components/builder/message";
 import { RouteMark } from "@/components/builder/route-mark";
 import { RoutesPlot, StopsPlot } from "@/components/builder/routes-plot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -96,7 +97,9 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
         ) : null}
         {solve.status === "error" ? (
           <p className="whitespace-pre-line text-red-600">
-            Solve failed: {solve.message}
+            <span className="font-medium">Solve failed</span>
+            {"\n"}
+            <Message text={solve.message} />
           </p>
         ) : null}
         {solve.status === "done" ? (
@@ -121,7 +124,9 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
                 className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800"
               >
                 {solve.result.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
+                  <li key={warning}>
+                    <Message text={warning} />
+                  </li>
                 ))}
               </ul>
             ) : null}
@@ -134,8 +139,13 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
             ) : null}
             {solve.result.status === "error" ? (
               <p className="text-red-600">
-                The solver rejected the configuration: {solve.result.error_type}
-                : {solve.result.message}
+                <Message
+                  text={
+                    solve.result.error_type === "ValueError"
+                      ? solve.result.message
+                      : `The solver rejected the configuration (${solve.result.error_type}): ${solve.result.message}`
+                  }
+                />
               </p>
             ) : null}
           </>

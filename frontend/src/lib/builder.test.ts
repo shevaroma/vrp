@@ -89,14 +89,14 @@ describe("buildPayload", () => {
   it("requires the depot to be one of the locations", () => {
     expect(buildPayload(values({ depot_id: 1 }), editors()).depot_id).toBe(1);
     expect(() => buildPayload(values({ depot_id: 5 }), editors())).toThrow(
-      "Depot: no location has id 5",
+      "The depot has the `id` 5, but no location does.",
     );
   });
 
   it("requires a distance matrix in matrix mode", () => {
     expect(() =>
       buildPayload(values({ distance_metric: "matrix" }), editors()),
-    ).toThrow("distance matrix cannot be empty");
+    ).toThrow("Distance matrix cannot be empty.");
 
     const payload = buildPayload(
       values({ distance_metric: "matrix" }),
@@ -114,19 +114,19 @@ describe("buildPayload", () => {
   });
 
   it.each([
-    ["fractional", 1.5],
-    ["negative", -1],
-    ["string", '"5"'],
-  ])("rejects a %s demand", (_label, demand) => {
+    ["fractional", 1.5, "`demand` must be a whole number, not `1.5`."],
+    ["negative", -1, "`demand` cannot be negative, got `-1`."],
+    ["string", '"5"', '`demand` must be a number, not `"5"`.'],
+  ])("rejects a %s demand", (_label, demand, message) => {
     const locations = `[{"id": 0, "x": 0, "y": 0, "demand": ${String(demand)}}]`;
     expect(() => buildPayload(values(), editors({ locations }))).toThrow(
-      /Invalid Locations JSON/,
+      `Locations, line 1: ${message}`,
     );
   });
 
   it("reports which editor is missing", () => {
     expect(() => buildPayload(values(), editors({ vehicles: " " }))).toThrow(
-      "Vehicles cannot be empty",
+      "Vehicles cannot be empty.",
     );
   });
 });
@@ -206,7 +206,7 @@ describe("travel model", () => {
   it("ties time matrix errors to its editor", () => {
     expect(() =>
       buildPayload(values(), editors({ timeMatrix: "[[0, -1]]" })),
-    ).toThrow(expect.objectContaining({ editor: "timeMatrix" }) as unknown);
+    ).toThrow("Travel time matrix, line 1: This cannot be negative, got `-1`.");
   });
 });
 

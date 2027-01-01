@@ -52,7 +52,35 @@ export interface BuilderStore {
   setSolve: (solve: SolveState) => void;
 }
 
-export type EditorErrorMap = Partial<Record<EditorKey, string>>;
+/** Fields of the form that can have a mistake only the whole request shows; also their ids. */
+export type FormField =
+  | "depot_id"
+  | "distance_metric"
+  | "distance_scale"
+  | "speed"
+  | "speed_kmh"
+  | "time_unit";
+
+/** Where a mistake can be fixed; also the id of its element. */
+export type Place = EditorKey | FormField;
+
+/** A mistake in the text of an editor, from `start` to `end`. */
+export interface Mistake {
+  message: string;
+  line: number;
+  start: number;
+  end: number;
+}
+
+/** What keeps the request from being sent. Messages mark `code` with backticks. */
+export interface Problem {
+  place: Place | null;
+  message: string;
+  /** Where it is in the editor; empty outside of editors. */
+  mistakes: Mistake[];
+  /** How many more mistakes there are. */
+  hidden: number;
+}
 
 export interface ConstraintAvailability {
   capacity: boolean;

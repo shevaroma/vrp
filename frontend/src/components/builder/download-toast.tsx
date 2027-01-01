@@ -1,6 +1,7 @@
 import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Message } from "@/components/builder/message";
 import { useBuilderStore } from "@/lib/builder";
 
 import type { FinishedSubmission } from "@/types/builder-models";
@@ -42,7 +43,9 @@ function Toast({ submission }: { submission: FinishedSubmission }) {
         {failed ? (
           <p className="font-medium text-red-600">Script download failed</p>
         ) : null}
-        <p className="break-words whitespace-pre-line">{submission.message}</p>
+        <p className="break-words whitespace-pre-line">
+          <Message text={submission.message} />
+        </p>
         {failed && submission.operationId ? (
           <p className="text-xs break-words text-muted-foreground">
             Operation ID: <code>{submission.operationId}</code>

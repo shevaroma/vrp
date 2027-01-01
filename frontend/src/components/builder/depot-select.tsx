@@ -1,5 +1,6 @@
 import { ChevronDownIcon } from "lucide-react";
 
+import { Message } from "@/components/builder/message";
 import { locationTitle } from "@/lib/locations";
 
 import type { Location } from "@/api/schemas";
@@ -53,7 +54,7 @@ export function DepotSelect({
       </div>
       {value !== null && !isListed && first ? (
         <p className="text-sm text-red-600">
-          No location has id {value.toString()}
+          <Message text={`No location has the \`id\` ${value.toString()}.`} />
         </p>
       ) : null}
     </>

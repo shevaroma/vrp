@@ -2,6 +2,7 @@ import { FolderOpen } from "lucide-react";
 import { useRef } from "react";
 
 import { DataEditor } from "@/components/builder/data-editor";
+import { Message } from "@/components/builder/message";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
@@ -10,12 +11,12 @@ import type {
   BuilderEditors,
   BuilderFormValues,
   EditorKey,
-  EditorErrorMap,
+  Problem,
 } from "@/types/builder-models";
 
 interface DataBlocksCardProps {
   editors: BuilderEditors;
-  editorErrors: EditorErrorMap;
+  problems: Problem[];
   distanceMetric: BuilderFormValues["distance_metric"];
   onEditorChange: (key: EditorKey, value: string) => void;
   onLoadFile: (file: File) => void;
@@ -25,7 +26,7 @@ interface DataBlocksCardProps {
 
 export function DataBlocksCard({
   editors,
-  editorErrors,
+  problems,
   distanceMetric,
   onEditorChange,
   onLoadFile,
@@ -69,38 +70,41 @@ export function DataBlocksCard({
             role="alert"
             className="text-sm break-words whitespace-pre-line text-red-600"
           >
-            {loadError}
+            <Message text={loadError} />
           </p>
         ) : null}
         <DataEditor
+          id="locations"
           label="Locations"
           value={editors.locations}
           onChange={(value) => {
             onEditorChange("locations", value);
           }}
           rows={13}
-          error={editorErrors.locations}
+          problems={problems}
           structureExample={DATA_PLACEHOLDERS.locations}
         />
         <DataEditor
+          id="vehicles"
           label="Vehicles"
           value={editors.vehicles}
           onChange={(value) => {
             onEditorChange("vehicles", value);
           }}
           rows={7}
-          error={editorErrors.vehicles}
+          problems={problems}
           structureExample={DATA_PLACEHOLDERS.vehicles}
         />
         {distanceMetric === "matrix" ? (
           <DataEditor
+            id="distanceMatrix"
             label="Distance matrix"
             value={editors.distanceMatrix}
             onChange={(value) => {
               onEditorChange("distanceMatrix", value);
             }}
             rows={6}
-            error={editorErrors.distanceMatrix}
+            problems={problems}
             structureExample={DATA_PLACEHOLDERS.distanceMatrix}
           />
         ) : null}

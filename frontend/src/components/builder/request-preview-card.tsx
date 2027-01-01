@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
 
+import { Message } from "@/components/builder/message";
 import { Button } from "@/components/ui/button";
 
 import type { RoutingConfigPayload } from "@/api/schemas";
@@ -9,7 +10,8 @@ const MAX_SHOWN_CHARS = 1_000_000;
 
 interface RequestPreviewCardProps {
   payload: RoutingConfigPayload | null;
-  error?: string | null;
+  /** Why there is no payload. */
+  error: string | null;
   onDownloadJson: () => void;
   disableDownload: boolean;
 }
@@ -36,7 +38,9 @@ export function RequestPreviewCard({
       <div className="space-y-3 pb-5">
         <div className="max-h-[40vh] overflow-auto rounded-md bg-muted p-3 text-xs">
           {error ? (
-            <p className="whitespace-pre-line">{error}</p>
+            <p>
+              <Message text={error} />
+            </p>
           ) : (
             <pre className="whitespace-pre-wrap">
               {json.length > MAX_SHOWN_CHARS

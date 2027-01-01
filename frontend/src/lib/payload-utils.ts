@@ -1,63 +1,46 @@
-import { z } from "zod";
-
 import { editorLabels } from "@/lib/builder-constants";
-import { lineAtPath } from "@/lib/json-line";
+import { findMistakes, summarize } from "@/lib/problems";
 
 import type { Objective, ObjectiveName } from "@/api/schemas";
-import type { BuilderFormValues, EditorKey } from "@/types/builder-models";
+import type {
+  BuilderFormValues,
+  EditorKey,
+  Place,
+  Problem,
+} from "@/types/builder-models";
+import type { z } from "zod";
 
-/** A payload problem tied to the data editor that caused it. */
+/** Why the request can't be built from the form. */
 export class PayloadError extends Error {
-  constructor(
-    readonly editor: EditorKey,
-    message: string,
-  ) {
-    super(message);
+  readonly problem: Problem;
+
+  constructor(place: Place, problem: string | Omit<Problem, "place">) {
+    const details =
+      typeof problem === "string"
+        ? { message: problem, mistakes: [], hidden: 0 }
+        : problem;
+    super(summarize({ place, ...details }));
     this.name = "PayloadError";
+    this.problem = { place, ...details };
   }
 }
-
-const MAX_LISTED_ISSUES = 5;
-
-/** What is wrong with `raw`: the parser's message, or one line per schema issue. */
-export const describeJsonError = (error: unknown, raw: string): string => {
-  if (!(error instanceof z.ZodError)) {
-    return ` ${(error as Error).message}`;
-  }
-  const lines = error.issues.slice(0, MAX_LISTED_ISSUES).map((issue) => {
-    const path =
-      issue.code === "unrecognized_keys"
-        ? [...issue.path, issue.keys[0]]
-        : issue.path;
-    const place = path.length > 0 ? `, ${z.core.toDotPath(path)}` : "";
-    return `Line ${lineAtPath(raw, path).toString()}${place}: ${issue.message}`;
-  });
-  const hidden = error.issues.length - lines.length;
-  if (hidden > 0) {
-    lines.push(`…and ${hidden.toString()} more`);
-  }
-  return `\n${lines.join("\n")}`;
-};
-
-const capitalize = (text: string) =>
-  text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Validates an editor's JSON and returns it as written; the backend fills in defaults. */
 export const parseEditorJSON = <S extends z.ZodType>(
   editor: EditorKey,
   raw: string,
   schema: S,
-  label: string = editorLabels[editor],
 ): z.input<S> => {
   try {
     const value = JSON.parse(raw) as unknown;
     schema.parse(value);
     return value as z.input<S>;
   } catch (error) {
-    throw new PayloadError(
-      editor,
-      `Invalid ${label} JSON:${describeJsonError(error, raw)}`,
-    );
+    const found = findMistakes(error, raw);
+    throw new PayloadError(editor, {
+      message: found.mistakes[0].message,
+      ...found,
+    });
   }
 };
 
@@ -74,11 +57,10 @@ export const parseRequiredArray = <S extends z.ZodType>(
   raw: string,
   schema: S,
 ): z.input<S>[] => {
-  const label = capitalize(editorLabels[editor]);
   if (!raw.trim()) {
-    throw new PayloadError(editor, `${label} cannot be empty`);
+    throw new PayloadError(editor, `${editorLabels[editor]} cannot be empty.`);
   }
-  return parseEditorJSON(editor, raw, schema.array(), label);
+  return parseEditorJSON(editor, raw, schema.array());
 };
 
 interface ObjectiveContext {

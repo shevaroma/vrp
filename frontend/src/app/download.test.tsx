@@ -74,7 +74,7 @@ describe("Download script", () => {
     await user.click(button);
 
     expect(
-      await screen.findByText("Downloaded Morning_run.py"),
+      await screen.findByText("Downloaded Morning_run.py."),
     ).toBeInTheDocument();
     expect(await downloaded(click)).toEqual({
       name: "Morning_run.py",
@@ -96,7 +96,7 @@ describe("Download script", () => {
       errors: [
         {
           loc: ["body", "vehicles", 0, "capacity"],
-          msg: "Input should be greater than or equal to 0",
+          msg: "Value error, Vehicle 1 is too small.",
         },
       ],
     };
@@ -111,9 +111,7 @@ describe("Download script", () => {
     await user.click(button);
 
     expect(
-      await screen.findByText(
-        "vehicles.0.capacity: Input should be greater than or equal to 0",
-      ),
+      await screen.findByText("Vehicle 1 is too small."),
     ).toBeInTheDocument();
     expect(screen.getByText("Script download failed")).toBeInTheDocument();
     expect(screen.getByText("op-4")).toBeInTheDocument();
@@ -127,7 +125,7 @@ describe("Download script", () => {
     await user.click(button);
 
     expect(
-      await screen.findByText("Request failed with status 502"),
+      await screen.findByText("The request failed with status 502."),
     ).toBeInTheDocument();
   });
 
@@ -167,7 +165,7 @@ describe("Download script", () => {
     await user.click(button);
 
     expect(
-      await screen.findByText("Could not reach the backend: Failed to fetch"),
+      await screen.findByText("Could not reach the backend (Failed to fetch)."),
     ).toBeInTheDocument();
   });
 });

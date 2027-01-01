@@ -120,17 +120,20 @@ describe("parseConfig", () => {
   });
 
   it.each([
-    ["{", /JSON/],
-    ["[]", /Line 1: .*expected object/],
-    ['{\n"locations": [{"id": 0}]}', /vehicles/],
-    [JSON.stringify({ ...MINIMAL, extra: 1 }), /extra/],
+    ["{", /^Line 1: A `}` is missing at the end\.$/],
+    ["[]", /^Line 1: This must be fields in curly brackets, not a list\.$/],
+    ['{\n"locations": [{"id": 0}]}', /^Line 1: `vehicles` is missing\.$/],
+    [
+      JSON.stringify({ ...MINIMAL, extra: 1 }),
+      /^Line 1: There is no field `extra`\.$/,
+    ],
     [
       JSON.stringify({ ...MINIMAL, objective: { weights: { speed: 1 } } }),
-      /objective\.weights\.speed/,
+      /^Line 1: There is no field `speed`\.$/,
     ],
     [
       JSON.stringify({ ...MINIMAL, distance_metric: "matrix" }),
-      /needs a distance_matrix/,
+      /needs a `distance_matrix`/,
     ],
   ])("explains what is wrong with %s", (text, message) => {
     expect(() => parseConfig(text)).toThrow(message);

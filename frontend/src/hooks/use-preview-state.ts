@@ -1,7 +1,11 @@
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
 import { zLocation, zResourceConstraint, zVehicle } from "@/api/schemas";
-import { buildPayload, constraintAvailability } from "@/lib/builder";
+import {
+  buildPayload,
+  constraintAvailability,
+  findEditorProblems,
+} from "@/lib/builder";
 import {
   parseOptionalJSON,
   parseRequiredArray,
@@ -12,7 +16,7 @@ import type {
   BuilderEditors,
   BuilderFormValues,
   ConstraintAvailability,
-  EditorErrorMap,
+  Problem,
 } from "@/types/builder-models";
 
 const tryParse = <T>(fn: () => T): T | null => {
@@ -29,15 +33,23 @@ const buildPreview = (values: BuilderFormValues, editors: BuilderEditors) => {
     return {
       payload,
       json: JSON.stringify(payload),
-      error: null,
-      cause: null,
+      problems: [],
     };
   } catch (error) {
+    const problem: Problem =
+      error instanceof PayloadError
+        ? error.problem
+        : {
+            place: null,
+            message: (error as Error).message,
+            mistakes: [],
+            hidden: 0,
+          };
+    const inEditors = findEditorProblems(values, editors);
     return {
       payload: null,
       json: "",
-      error: (error as Error).message,
-      cause: error,
+      problems: inEditors.length > 0 ? inEditors : [problem],
     };
   }
 };
@@ -49,13 +61,6 @@ export const usePreviewState = (
 ) => {
   const values = useWatch({ control: form.control }) as BuilderFormValues;
   const preview = buildPreview(values, editors);
-
-  // An empty editor isn't a mistake yet, so it isn't flagged.
-  const errors: EditorErrorMap =
-    preview.cause instanceof PayloadError &&
-    editors[preview.cause.editor].trim()
-      ? { [preview.cause.editor]: preview.cause.message }
-      : {};
 
   // Parse these on their own so an error in another editor doesn't gray out controls.
   const locations =
@@ -92,9 +97,7 @@ export const usePreviewState = (
     values,
     payload: preview.payload,
     json: preview.json,
-    error: preview.error,
-    isValid: !preview.error,
-    errors,
+    problems: preview.problems,
     availability,
     timeWindowsActive,
     resourcesProvided,

@@ -49,7 +49,23 @@ const setup = () => {
   return { user, editors, preview, fillData };
 };
 
+/** The highlighted lines of all editors. */
+const highlighted = () =>
+  Array.from(document.querySelectorAll("[data-line]"), (line) =>
+    line.getAttribute("data-line"),
+  );
+
+/** The problem in the bar at the bottom. */
+const summary = () =>
+  screen.getByRole("button", { name: "Show" }).parentElement;
+
+const selection = (editor: HTMLElement) => {
+  const { value, selectionStart, selectionEnd } = editor as HTMLTextAreaElement;
+  return value.slice(selectionStart, selectionEnd);
+};
+
 beforeEach(() => {
+  Element.prototype.scrollIntoView = () => undefined; // jsdom has none
   stubFetch(fetch);
   window.history.replaceState(null, "", "/");
   useBuilderStore.setState(useBuilderStore.getInitialState());
@@ -100,7 +116,7 @@ describe("BuilderPage", () => {
     await user.type(screen.getByLabelText("Travel speed"), "0");
     await user.tab();
     expect(
-      await screen.findByText("Speed must be greater than 0"),
+      await screen.findByText("Speed must be greater than 0."),
     ).toBeInTheDocument();
 
     const name = "Travel time matrix";
@@ -108,7 +124,7 @@ describe("BuilderPage", () => {
     await user.click(screen.getByRole("textbox", { name }));
     await user.paste("[[0, 5], [5, 0]]");
     expect(
-      screen.queryByText("Speed must be greater than 0"),
+      screen.queryByText("Speed must be greater than 0."),
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Solve" }));
 
@@ -154,13 +170,13 @@ describe("BuilderPage", () => {
     await user.clear(scale);
     await user.tab();
 
-    expect(await screen.findByText("Enter a number")).toBeInTheDocument();
+    expect(await screen.findByText("Enter a number.")).toBeInTheDocument();
     expect(screen.queryByText(/received NaN/)).not.toBeInTheDocument();
 
     await user.type(scale, "10");
     await user.tab();
     await waitFor(() => {
-      expect(screen.queryByText("Enter a number")).not.toBeInTheDocument();
+      expect(screen.queryByText("Enter a number.")).not.toBeInTheDocument();
     });
   });
 
@@ -172,6 +188,110 @@ describe("BuilderPage", () => {
     await user.paste("[{");
 
     expect(editors()[0]).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("leads from an empty editor's message to the editor, without red", async () => {
+    const { user, editors } = setup();
+    expect(summary()).toHaveTextContent("Locations cannot be empty.");
+    expect(summary()).not.toHaveClass("text-red-600");
+
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    expect(editors()[0]).toHaveFocus();
+  });
+
+  it("highlights the lines with mistakes and leads to them", async () => {
+    const { user, editors, fillData } = setup();
+    const items = Array.from(
+      { length: 40 },
+      (_, id) =>
+        `{"id": ${id.toString()}, "x": ${id.toString()}, "y": 0, "demand": ${id === 32 ? "-7" : "1"}}`,
+    );
+    await fillData(`[\n${items.join(",\n")}\n]`);
+
+    expect(highlighted()).toEqual(["34"]);
+    expect(editors()[0]).toHaveAccessibleDescription(
+      "Line 34 : demand cannot be negative, got -7.",
+    );
+    expect(summary()).toHaveTextContent(
+      "Locations, line 34: demand cannot be negative, got -7.",
+    );
+    expect(summary()).toHaveClass("text-red-600");
+
+    for (const name of ["Line 34", "Show"]) {
+      act(() => {
+        editors()[1].focus();
+      });
+      await user.click(screen.getByRole("button", { name }));
+      expect(editors()[0]).toHaveFocus();
+      expect(selection(editors()[0])).toBe("-7");
+    }
+  });
+
+  it("marks the mistakes of all editors at once", async () => {
+    const { user, fillData } = setup();
+    await fillData(
+      '[\n{"id": 0, "x": 0 "y": 0}\n]',
+      '[{"id": 1},\n{"id": "2"}]',
+    );
+
+    expect(highlighted()).toEqual(["2", "2"]);
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByLabelText("Locations")).toHaveFocus();
+  });
+
+  it("shows what the backend rejects at its line", async () => {
+    stubFetch(fetch, () =>
+      Promise.resolve(
+        Response.json(
+          {
+            detail: {
+              id: "op",
+              errors: [
+                {
+                  loc: ["body", "vehicles", 1, "start_id"],
+                  msg: "Value error, `start_id` 9 is not the `id` of any location.",
+                },
+              ],
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const { user, editors, fillData } = setup();
+    await fillData(LOCATIONS, '[\n{"id": 1},\n{"id": 2, "start_id": 9}\n]');
+
+    const line = await screen.findByRole("button", { name: "Line 3" });
+    expect(highlighted()).toEqual(["3"]);
+    await user.click(line);
+    expect(selection(editors()[1])).toBe("9");
+  });
+
+  it("shows what the backend rejects next to its field", async () => {
+    stubFetch(fetch, () =>
+      Promise.resolve(
+        Response.json(
+          {
+            detail: {
+              id: "op",
+              errors: [
+                {
+                  loc: ["body", "distance_scale"],
+                  msg: "Value error, Raise the scale.",
+                },
+              ],
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const { user, fillData } = setup();
+    await fillData();
+
+    expect(await screen.findAllByText("Raise the scale.")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByLabelText("Distance scale")).toHaveFocus();
   });
 
   it("loads a request file and can undo it", async () => {
@@ -213,7 +333,7 @@ describe("BuilderPage", () => {
           {
             detail: {
               id: "op",
-              errors: [{ msg: "Value error, remove speed" }],
+              errors: [{ msg: "Value error, The plan is odd." }],
             },
           },
           { status: 422 },
@@ -229,7 +349,9 @@ describe("BuilderPage", () => {
       ),
     );
 
-    expect(await screen.findByText("remove speed")).toHaveClass("text-red-600");
+    expect(await screen.findByText("The plan is odd.")).toHaveClass(
+      "text-red-600",
+    );
     expect(screen.getByText("Loaded a.json.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Solve" })).toBeDisabled();
 
@@ -280,7 +402,9 @@ describe("BuilderPage", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Couldn't load bad.json");
-    expect(alert).toHaveTextContent("Line 3, vehicles:");
+    expect(alert).toHaveTextContent(
+      "Line 3: vehicles must be a list in square brackets, not 5.",
+    );
     expect(editors()[0]).toHaveValue(LOCATIONS);
   });
 
@@ -344,7 +468,13 @@ describe("BuilderPage", () => {
     await user.paste('[{"id": 8, "x": 0, "y": 0}]');
 
     expect(screen.getByLabelText("Depot")).toHaveDisplayValue("Location 1");
-    expect(screen.getByText("No location has id 1")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, element) => element?.textContent === "No location has the id 1.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByLabelText("Depot")).toHaveFocus();
     expect(document.querySelector("svg rect title")).toBeNull();
     expect(screen.getByRole("button", { name: "Solve" })).toBeDisabled();
   });

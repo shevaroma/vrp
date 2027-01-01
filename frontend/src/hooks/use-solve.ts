@@ -1,5 +1,5 @@
 import { zSolveResult } from "@/api/schemas";
-import { extractErrorDetail } from "@/hooks/use-builder-submission";
+import { readError } from "@/lib/api-errors";
 import {
   abortWhenReplaced,
   buildPayload,
@@ -49,7 +49,7 @@ export const useSolve = (editors: BuilderEditors) => {
       if (isCurrent()) {
         setSolve({
           status: "error",
-          message: `Could not reach the backend: ${(error as Error).message}`,
+          message: `Could not reach the backend (${(error as Error).message}).`,
         });
       }
       return;
@@ -64,8 +64,8 @@ export const useSolve = (editors: BuilderEditors) => {
       setSolve({
         status: "error",
         message:
-          extractErrorDetail(body) ??
-          `Request failed with status ${response.status.toString()}`,
+          readError(body) ??
+          `The request failed with status ${response.status.toString()}.`,
         operationId,
       });
       return;

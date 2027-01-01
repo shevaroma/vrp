@@ -1,5 +1,5 @@
-import { useId } from "react";
-
+import { CodeTextarea } from "@/components/builder/code-textarea";
+import { Message } from "@/components/builder/message";
 import {
   Accordion,
   AccordionContent,
@@ -7,29 +7,36 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { show } from "@/lib/problems";
+
+import type { EditorKey, Problem } from "@/types/builder-models";
 
 interface DataEditorProps {
+  id: EditorKey;
   label: string;
   /** Label for screen readers only. */
   hideLabel?: boolean;
   value: string;
   onChange: (value: string) => void;
   rows: number;
-  error?: string;
+  /** All problems of the form; some may be in other places. */
+  problems: Problem[];
   structureExample: string;
 }
 
 export function DataEditor({
+  id,
   label,
   hideLabel = false,
   value,
   onChange,
   rows,
-  error,
+  problems,
   structureExample,
 }: DataEditorProps) {
-  const id = useId();
+  const problem = problems.find(({ place }) => place === id);
+  const mistakes = problem?.mistakes ?? [];
+  const hasMistakes = mistakes.length > 0;
   const errorId = `${id}-error`;
   return (
     <div className="space-y-1">
@@ -46,24 +53,37 @@ export function DataEditor({
           </AccordionContent>
         </AccordionItem>
       </Accordion>
-      <Textarea
+      <CodeTextarea
         id={id}
         aria-label={hideLabel ? label : undefined}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-invalid={hasMistakes || undefined}
+        aria-describedby={hasMistakes ? errorId : undefined}
         value={value}
+        mistakes={mistakes}
         placeholder="Start typing..."
         onChange={(event) => {
           onChange(event.target.value);
         }}
         rows={rows}
-        spellCheck={false}
-        className="font-mono text-xs"
       />
-      {error ? (
-        <p id={errorId} className="whitespace-pre-line text-xs text-red-600">
-          {error}
-        </p>
+      {hasMistakes ? (
+        <ul id={errorId} className="space-y-1 pt-1 text-xs text-red-600">
+          {mistakes.map((mistake) => (
+            <li key={`${mistake.start.toString()} ${mistake.message}`}>
+              <button
+                type="button"
+                className="cursor-pointer font-medium underline underline-offset-2"
+                onClick={() => {
+                  show(id, mistake);
+                }}
+              >
+                Line {mistake.line}
+              </button>
+              : <Message text={mistake.message} />
+            </li>
+          ))}
+          {problem?.hidden ? <li>And {problem.hidden} more.</li> : null}
+        </ul>
       ) : null}
     </div>
   );

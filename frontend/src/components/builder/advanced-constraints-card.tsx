@@ -8,13 +8,13 @@ import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
 import type {
   BuilderEditors,
   EditorKey,
-  EditorErrorMap,
+  Problem,
 } from "@/types/builder-models";
 import type { ReactNode } from "react";
 
 interface AdvancedConstraintsCardProps {
   editors: BuilderEditors;
-  editorErrors: EditorErrorMap;
+  problems: Problem[];
   onEditorChange: (key: EditorKey, value: string) => void;
 }
 
@@ -52,7 +52,7 @@ const SECTIONS = [
 
 export function AdvancedConstraintsCard({
   editors,
-  editorErrors,
+  problems,
   onEditorChange,
 }: AdvancedConstraintsCardProps) {
   // Sections the user opened or edited; a section with content is always open.
@@ -77,6 +77,7 @@ export function AdvancedConstraintsCard({
             }}
           >
             <DataEditor
+              id={key}
               label={title}
               hideLabel
               value={editors[key]}
@@ -86,7 +87,7 @@ export function AdvancedConstraintsCard({
                 onEditorChange(key, value);
               }}
               rows={6}
-              error={editorErrors[key]}
+              problems={problems}
               structureExample={example}
             />
           </ConstraintToggleSection>

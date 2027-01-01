@@ -10,11 +10,11 @@ import { SELF_STOPPING_METAHEURISTICS } from "@/lib/builder-constants";
 import { TIME_UNIT_OPTIONS } from "@/lib/speed";
 
 // Empty or unparsable number inputs are NaN; replace zod's "received NaN" message.
-const number = z.number({ error: "Enter a number" });
-const numberOrNull = number.nonnegative("Must be 0 or more").nullable();
+const number = z.number({ error: "Enter a number." });
+const numberOrNull = number.nonnegative("Must be 0 or more.").nullable();
 const intOrNull = number
-  .int("Must be a whole number")
-  .nonnegative("Must be 0 or more")
+  .int("Must be a whole number.")
+  .nonnegative("Must be 0 or more.")
   .nullable();
 
 const formFields = z.object({
@@ -22,10 +22,10 @@ const formFields = z.object({
   description: z.string().default(""),
   depot_id: z.number().int().nullable(),
   distance_metric: zDistanceMetric,
-  distance_scale: number.positive("Distance scale must be greater than 0"),
-  speed: number.positive("Speed must be greater than 0").nullable(),
+  distance_scale: number.positive("Distance scale must be greater than 0."),
+  speed: number.positive("Speed must be greater than 0.").nullable(),
   // Used instead of `speed` with real coordinates.
-  speed_kmh: number.positive("Speed must be greater than 0").nullable(),
+  speed_kmh: number.positive("Speed must be greater than 0.").nullable(),
   time_unit: z.enum(TIME_UNIT_OPTIONS).nullable(),
   travel_by: zTravelBy,
   constraints: z.object({
@@ -40,7 +40,7 @@ const formFields = z.object({
       local_search_metaheuristic: zLocalSearchMetaheuristic,
       time_limit_seconds: intOrNull.refine(
         (value) => value === null || value <= 3600,
-        "Search time can be at most 3600 seconds",
+        "Search time can be at most 3600 seconds.",
       ),
       log_search: z.boolean(),
     })
@@ -51,7 +51,7 @@ const formFields = z.object({
           options.local_search_metaheuristic,
         ),
       {
-        error: "This metaheuristic never stops on its own; set a search time",
+        error: "This metaheuristic never stops on its own. Set a search time.",
         path: ["time_limit_seconds"],
       },
     ),

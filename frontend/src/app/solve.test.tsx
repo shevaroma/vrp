@@ -125,7 +125,7 @@ describe("Solve", () => {
               errors: [
                 {
                   loc: ["body"],
-                  msg: "Value error, vehicle ids must be unique",
+                  msg: "Value error, The numbers are too large.",
                 },
               ],
             },
@@ -138,7 +138,7 @@ describe("Solve", () => {
     const { user, solveButton } = await setup();
 
     expect(
-      await screen.findByText("vehicle ids must be unique"),
+      await screen.findByText("The numbers are too large."),
     ).toBeInTheDocument();
     expect(solveButton).toBeDisabled();
     expect(
@@ -182,7 +182,7 @@ describe("Solve", () => {
 
     expect(
       await screen.findByText(
-        "Solve failed: The solver did not finish within 70 s and was stopped.",
+        "The solver did not finish within 70 s and was stopped.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("op-1")).toBeInTheDocument();
@@ -196,9 +196,7 @@ describe("Solve", () => {
     await user.click(solveButton);
 
     expect(
-      await screen.findByText(
-        "Solve failed: Could not reach the backend: Failed to fetch",
-      ),
+      await screen.findByText("Could not reach the backend (Failed to fetch)."),
     ).toBeInTheDocument();
   });
 

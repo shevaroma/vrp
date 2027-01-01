@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
 
-import { extractErrorDetail } from "@/hooks/use-builder-submission";
+import { readError, readRejections } from "@/lib/api-errors";
 import { API_BASE_URL } from "@/lib/utils";
+
+import type { Rejection } from "@/lib/api-errors";
 
 const CHECK_DELAY_MS = 500;
 
-/** What the backend would reject in the request `json`, or null. */
-export const useConfigCheck = (json: string): string | null => {
-  const [rejected, setRejected] = useState({ json: "", message: "" });
+/** The first thing the backend would reject in the request `json`, or null. */
+export const useConfigCheck = (json: string): Rejection | null => {
+  const [rejected, setRejected] = useState<{
+    json: string;
+    rejection: Rejection | null;
+  }>({ json: "", rejection: null });
 
   useEffect(() => {
     if (!json) {
@@ -24,9 +29,13 @@ export const useConfigCheck = (json: string): string | null => {
           signal: controller.signal,
         });
         if (response.status === 422 || response.status === 413) {
-          const message = extractErrorDetail(await response.json());
-          if (message && !controller.signal.aborted) {
-            setRejected({ json, message });
+          const body = (await response.json()) as unknown;
+          const message = readError(body);
+          const rejection =
+            readRejections(body).at(0) ??
+            (message ? { path: [], message } : null);
+          if (rejection && !controller.signal.aborted) {
+            setRejected({ json, rejection });
           }
         }
       } catch {
@@ -43,5 +52,5 @@ export const useConfigCheck = (json: string): string | null => {
     };
   }, [json]);
 
-  return json && rejected.json === json ? rejected.message : null;
+  return json && rejected.json === json ? rejected.rejection : null;
 };

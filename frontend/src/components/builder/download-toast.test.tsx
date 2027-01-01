@@ -31,18 +31,18 @@ afterEach(() => {
 
 describe("DownloadToast", () => {
   it("shows a finished download for six seconds", () => {
-    show({ status: "success", message: "Downloaded plan.py" });
+    show({ status: "success", message: "Downloaded plan.py." });
     wait(5900);
-    expect(screen.getByText("Downloaded plan.py")).toBeInTheDocument();
+    expect(screen.getByText("Downloaded plan.py.")).toBeInTheDocument();
     wait(200);
-    expect(screen.queryByText("Downloaded plan.py")).not.toBeInTheDocument();
+    expect(screen.queryByText("Downloaded plan.py.")).not.toBeInTheDocument();
   });
 
   it("stays open while hovered", () => {
-    show({ status: "success", message: "Downloaded plan.py" });
-    fireEvent.mouseEnter(screen.getByText("Downloaded plan.py"));
+    show({ status: "success", message: "Downloaded plan.py." });
+    fireEvent.mouseEnter(screen.getByText("Downloaded plan.py."));
     wait(20000);
-    expect(screen.getByText("Downloaded plan.py")).toBeInTheDocument();
+    expect(screen.getByText("Downloaded plan.py.")).toBeInTheDocument();
   });
 
   it("keeps an error until it is closed", () => {
