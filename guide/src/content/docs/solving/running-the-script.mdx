@@ -27,6 +27,6 @@ With [real roads](../../data/real-coordinates/#real-roads), the program looks th
 
 ## New data, same script
 
-You can change the stops and vehicles in the JSON file and run the same script again.
+You can change the stops and vehicles in the JSON file and run the same script again. If the file has a mistake, such as a misspelled field or a missing coordinate, the script says where it is and ends with exit code 1, so a scheduled run can notice it.
 
 If you start using a *new kind of rule*, such as time windows, download the script again. The program contains only the rules that your plan used when you downloaded it, and warns you if one is missing.

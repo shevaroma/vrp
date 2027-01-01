@@ -152,6 +152,15 @@ def test_download_name_keeps_one_py_extension(name: str, filename: str) -> None:
     assert response.headers["content-disposition"] == f'attachment; filename="{filename}"'
 
 
+def test_solve_returns_the_script_error() -> None:
+    cfg = payload()
+    cfg["locations"][1]["skills"] = ["crane"]
+    response = client.post("/model/solve", json=cfg)
+    assert response.status_code == 200
+    assert response.json()["status"] == "error"
+    assert "No vehicles meet skill" in response.json()["message"]
+
+
 def test_openapi_documents_the_request_body() -> None:
     spec = client.get("/openapi.json").json()
     body = spec["paths"]["/model/generate"]["post"]["requestBody"]

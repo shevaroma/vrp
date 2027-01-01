@@ -54,10 +54,13 @@ async def run_solver_script(script: str, config: dict[str, Any], timeout: float)
                 await process.wait()
 
     stderr_tail = stderr.decode(errors="replace")[-STDERR_TAIL_CHARS:]
-    if process.returncode != 0:
-        raise SolverProcessError(f"solver exited with code {process.returncode}", stderr_tail)
     try:
         result = json.loads(stdout)
     except ValueError:
-        raise SolverProcessError("solver printed invalid JSON", stderr_tail) from None
+        result = None
+    # The script exits with 1 after printing an error result, too.
+    if process.returncode != 0 and not (isinstance(result, dict) and result["status"] == "error"):
+        raise SolverProcessError(f"solver exited with code {process.returncode}", stderr_tail)
+    if result is None:
+        raise SolverProcessError("solver printed invalid JSON", stderr_tail)
     return result

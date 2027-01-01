@@ -16,6 +16,7 @@ from .blocks.pickup_delivery import generate_pickup_delivery_block
 from .blocks.resource_constraints import generate_resource_constraints_block
 from .blocks.skills import generate_skills_block
 from .blocks.time_windows import generate_time_window_block
+from .data_check import SOURCE as DATA_FUNCTIONS, field_rules, rules_source
 from .road_tables import SOURCE as ROAD_FUNCTIONS
 from .settings_check import SOURCE as SETTINGS_FUNCTIONS, used_settings
 
@@ -62,6 +63,8 @@ def build_script(cfg: RoutingConfig, filename: str = "generated_vrp.py") -> str:
         "__ENTRY_FILENAME__": filename,
         "__BLOCKS__": body,
         "__INCLUDED_SETTINGS__": repr(used_settings(cfg.model_dump(mode="json"))),
+        "__FIELD_RULES__": rules_source(field_rules(type(cfg).model_json_schema())),
+        "__DATA_FUNCTIONS__": DATA_FUNCTIONS,
         "__SETTINGS_FUNCTIONS__": SETTINGS_FUNCTIONS,
         "__ROAD_FUNCTIONS__": ROAD_FUNCTIONS,
     }

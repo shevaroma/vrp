@@ -85,7 +85,7 @@ def test_negative_string_demand_in_raw_config_is_rejected(line5: list[dict[str, 
     result = solve(cfg, raw_cfg=raw)
 
     assert result["status"] == "error"
-    assert "Negative demand" in result["message"]
+    assert "demand cannot be negative" in result["message"]
 
 
 # --- depots ---------------------------------------------------------------
@@ -720,7 +720,7 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
     ("list demand", lambda c: c["locations"][1].update(demand=[1]), "Expected an integer, got [1]"),
     ("no locations", lambda c: c.update(locations=[]), "at least one location"),
     ("no vehicles", lambda c: c.update(vehicles=[]), "at least one vehicle"),
-    ("location without id", lambda c: c["locations"][1].pop("id"), "Every location needs an id"),
+    ("location without id", lambda c: c["locations"][1].pop("id"), "locations[1] needs id"),
     ("repeated id", lambda c: c["locations"][1].update(id=0), "Location ids must be unique"),
     ("unknown depot", lambda c: c.update(depot_id=9), "depot_id 9 is not the id"),
     ("unknown start", lambda c: c["vehicles"][0].update(start_id=9), "start_id 9 is not the id"),
@@ -733,7 +733,7 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
     (
         "old penalty field",
         lambda c: c.update(penalties=[{"node": 3, "penalty": 5}]),
-        "penalty location_id None is not the id",
+        "penalties[0] has an unknown field 'node'",
     ),
     ("missing matrix", lambda c: c.update(distance_metric="matrix"), "distance_matrix is required"),
     (
@@ -741,7 +741,7 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
         lambda c: c.update(distance_metric="matrix", distance_matrix=[[0]]),
         "must be square",
     ),
-    ("negative speed", lambda c: c.update(speed=-1), "speed must be positive"),
+    ("negative speed", lambda c: c.update(speed=-1), "speed must be above 0"),
     (
         "negative capacity",
         lambda c: c["vehicles"][0].update(capacity=-1),
@@ -750,7 +750,7 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
     (
         "zero penalty",
         lambda c: c["penalties"][0].update(penalty=0),
-        "Penalty for location 3 must be positive",
+        "penalties[0] penalty must be above 0",
     ),
     (
         "penalty on the depot",
@@ -767,6 +767,107 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
         "unknown strategy",
         lambda c: c.update(solver_options={"first_solution_strategy": "FASTEST"}),
         "Unsupported first_solution_strategy: FASTEST",
+    ),
+    (
+        "misspelled field",
+        lambda c: c["locations"][1].update(demnad=5),
+        "location 1 has an unknown field 'demnad'. Did you mean 'demand'?",
+    ),
+    (
+        "misspelled goal",
+        lambda c: c.update(objective={"weights": {"distnce": 1}}),
+        "Did you mean 'distance'?",
+    ),
+    (
+        "misspelled metric",
+        lambda c: c.update(distance_metric="haversin"),
+        "Unsupported distance_metric: haversin",
+    ),
+    ("missing x", lambda c: c["locations"][1].pop("x"), "location 1 needs x and y"),
+    (
+        "latitude out of range",
+        lambda c: (c.update(distance_metric="haversine"), c["locations"][1].update(y=91)),
+        "location 1 needs x = longitude",
+    ),
+    (
+        "reversed time window",
+        lambda c: c["locations"][1].update(time_window=[20, 10]),
+        "The time_window of location 1 ends before it starts",
+    ),
+    (
+        "half a time window",
+        lambda c: c["locations"][1].update(time_window=[20]),
+        "location 1 time_window needs 2 numbers, got 1",
+    ),
+    ("locations not in a list", lambda c: c.update(locations={"id": 1}), "Expected a list"),
+    ("location not in brackets", lambda c: c.update(locations=[1]), "Expected fields"),
+    (
+        "negative service time",
+        lambda c: c["locations"][1].update(service_time=-5),
+        "location 1 service_time cannot be negative",
+    ),
+    (
+        "negative weight",
+        lambda c: c.update(objective={"weights": {"distance": -1}}),
+        "objective weights distance cannot be negative",
+    ),
+    (
+        "repeated vehicle id",
+        lambda c: c["vehicles"].append({"id": 1}),
+        "Vehicle ids must be unique",
+    ),
+    (
+        "unknown allowed vehicle",
+        lambda c: c["locations"][1].update(allowed_vehicle_ids=[9]),
+        "location 1 allows vehicles that don't exist: [9]",
+    ),
+    (
+        "loading time at a stop",
+        lambda c: c["locations"][1].update(loading_time=5),
+        "location 1 has loading_time, but no vehicle starts or ends there",
+    ),
+    (
+        "switch in quotes",
+        lambda c: c["constraints"].update(capacity="false"),
+        "constraints capacity: Expected true or false, got 'false'",
+    ),
+    (
+        "speed next to a time matrix",
+        lambda c: c.update(speed=1, time_matrix=[[0] * 4] * 4),
+        "Use either time_matrix or speed",
+    ),
+    (
+        "two penalties",
+        lambda c: c["penalties"].append({"location_id": 3, "penalty": 5}),
+        "only one penalty",
+    ),
+    (
+        "stop in two pairs",
+        lambda c: c.update(
+            pickups_deliveries=[
+                {"pickup_id": 1, "delivery_id": 2},
+                {"pickup_id": 2, "delivery_id": 3},
+            ]
+        ),
+        "only one pickup/delivery pair",
+    ),
+    (
+        "lateness without time windows",
+        lambda c: c.update(objective={"weights": {"tardiness": 1}}),
+        "tardiness weight needs constraints.time_windows",
+    ),
+    (
+        "stops too close together",
+        lambda c: c["locations"][1].update(x=0.1),
+        "location 0 and location 1 are 0.1 apart",
+    ),
+    (
+        "numbers too large",
+        lambda c: (
+            c.update(objective={"weights": {"total_time": 2**53 - 1}}),
+            c["locations"][1].update(time_window=[0, 2**53 - 1]),
+        ),
+        "more than the solver can handle",
     ),
 ]
 
@@ -812,6 +913,29 @@ def test_cli_prints_only_json(tmp_path: Path, line5: list[dict[str, Any]]) -> No
     assert result["status"] == "success"
     assert_feasible(cfg, result)
     assert result["warnings"] == ["Time windows are on, but no location has one."]
+
+
+def test_cli_exit_code_shows_an_error(tmp_path: Path, line5: list[dict[str, Any]]) -> None:
+    cfg = {"locations": line5, "vehicles": [{"id": 1}]}
+    script = tmp_path / "solver.py"
+    script.write_text(generate(cfg))
+
+    def run(data: dict[str, Any], encoding: str = "utf-8") -> tuple[int, dict[str, Any]]:
+        (tmp_path / "config.json").write_text(json.dumps(data), encoding=encoding)
+        proc = subprocess.run(
+            [sys.executable, str(script), str(tmp_path / "config.json")],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        return proc.returncode, json.loads(proc.stdout)
+
+    code, result = run({**cfg, "vehicels": []})
+    assert (code, result["status"]) == (1, "error")
+    assert "Did you mean 'vehicles'?" in result["message"]
+    # Some Windows editors put a mark at the start of the file.
+    code, result = run(cfg, encoding="utf-8-sig")
+    assert (code, result["status"]) == (0, "success")
 
 
 @pytest.mark.parametrize(

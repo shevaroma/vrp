@@ -1,5 +1,6 @@
 BASE_TEMPLATE = """__HEADER__from __future__ import annotations
 
+import difflib
 import http.client
 import json
 import math
@@ -24,6 +25,8 @@ RETRY_SECONDS = 10  # for another attempt when there is no time limit
 STATUS_CUT_SHORT, STATUS_FAIL, STATUS_TIMEOUT = 2, 3, 4
 # Settings this script was generated for.
 INCLUDED_SETTINGS = __INCLUDED_SETTINGS__
+# Every field of the data file.
+FIELD_RULES: dict[str, Any] = __FIELD_RULES__
 
 
 def _coerce_int(value: Any, *, default: int = 0) -> int:
@@ -45,40 +48,41 @@ def _coerce_int(value: Any, *, default: int = 0) -> int:
     raise ValueError(f"Expected an integer, got {value!r}")
 
 
+__DATA_FUNCTIONS__
+
 __SETTINGS_FUNCTIONS__
 
 __ROAD_FUNCTIONS__
 
 # Leave out a `depot_id` location that no vehicle uses, so it isn't visited as a stop.
 def _without_unused_depot(data: dict[str, Any]) -> dict[str, Any]:
-    locations, vehicles = data.get("locations") or [], data.get("vehicles") or []
+    locations, vehicles = data["locations"], data["vehicles"]
     ends = [v.get(key) for v in vehicles for key in ("start_id", "end_id")]
     if data.get("depot_id") is None or None in ends:
         return data
-    depot_id = _coerce_int(data["depot_id"])
-    if depot_id in {_coerce_int(end) for end in ends}:
+    depot_id = data["depot_id"]
+    if depot_id in ends:
         return data
-    ids = [None if loc.get("id") is None else _coerce_int(loc["id"]) for loc in locations]
-    keep = [node for node, location_id in enumerate(ids) if location_id != depot_id]
+    keep = [node for node, loc in enumerate(locations) if loc["id"] != depot_id]
     if len(keep) != len(locations) - 1:
-        return data  # an unknown or repeated id, reported later
+        return data  # an unknown id, reported later
 
     result = {**data, "depot_id": None, "locations": [locations[i] for i in keep]}
     for name in ("distance_matrix", "time_matrix"):
-        matrix = data.get(name)
-        if matrix and len(matrix) == len(locations) and all(len(r) == len(matrix) for r in matrix):
+        if matrix := data.get(name):
             result[name] = [[matrix[a][b] for b in keep] for a in keep]
-    resources = data.get("resources")
-    if resources and len(resources.get("usage") or []) == len(locations):
+    if resources := data.get("resources"):
         result["resources"] = {**resources, "usage": [resources["usage"][i] for i in keep]}
     return result
 
 
 def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
+    # The app looks up road tables beforehand.
+    tables = data.get("road_tables")
+    data = checked_data({k: v for k, v in data.items() if k != "road_tables"}, FIELD_RULES)
     warnings = setting_warnings(data, INCLUDED_SETTINGS)
-    if str(data.get("distance_metric")).lower() == "roads":
-        # The app looks them up beforehand.
-        tables = data.get("road_tables") or road_tables(data)
+    if data.get("distance_metric") == "roads":
+        tables = tables or road_tables(data)
         warnings += tables["warnings"]
         own_times = data.get("time_matrix")
         data = {
@@ -99,30 +103,12 @@ def _solve(
     data: dict[str, Any], deadline: float | None = None, skip_first: bool = False
 ) -> dict[str, Any]:
     started = time.monotonic()
-    locations = data.get("locations") or []
-    vehicles = data.get("vehicles") or []
-    if not locations:
-        raise ValueError("Data must provide at least one location.")
-    if not vehicles:
-        raise ValueError("Data must provide at least one vehicle.")
-
+    locations, vehicles = data["locations"], data["vehicles"]
     num_locations = len(locations)
     num_vehicles = len(vehicles)
 
-    for old, new in (
-        ("depot_index", "depot_id"),
-        ("start_index", "start_id"),
-        ("end_index", "end_id"),
-    ):
-        if any(old in item for item in (data, *vehicles)):
-            raise ValueError(f"{old} is no longer supported; use {new} with a location id.")
-
-    if any(loc.get("id") is None for loc in locations):
-        raise ValueError("Every location needs an id.")
     # The solver works with nodes: positions in `locations`.
     nodes_by_id = {_coerce_int(loc["id"]): node for node, loc in enumerate(locations)}
-    if len(nodes_by_id) != num_locations:
-        raise ValueError("Location ids must be unique.")
 
     def _node(value: Any, field: str) -> int:
         node = None if value is None else nodes_by_id.get(_coerce_int(value))
@@ -142,33 +128,21 @@ def _solve(
     ends = [depot if v.get("end_id") is None else _node(v["end_id"], "end_id") for v in vehicles]
     depot_nodes = set(starts) | set(ends)
 
-    def _square_matrix(name: str) -> list[list[int]]:
-        matrix = data.get(name)
-        if not matrix:
-            raise ValueError(f"{name} is required but was not supplied in the input data.")
-        if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
-            raise ValueError(f"{name} must be square with size == number of locations.")
-        return [[_coerce_int(cell) for cell in row] for row in matrix]
-
-    def _coord(loc: dict[str, Any], key: str) -> float:
-        value = loc.get(key)
-        return float(value) if value is not None else 0.0
-
     def _euclidean(a: dict[str, Any], b: dict[str, Any]) -> float:
-        return math.hypot(_coord(a, "x") - _coord(b, "x"), _coord(a, "y") - _coord(b, "y"))
+        return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
 
     # Great-circle distance in meters; x is longitude and y latitude, in degrees.
     def _haversine(a: dict[str, Any], b: dict[str, Any]) -> float:
-        lat1, lat2 = math.radians(_coord(a, "y")), math.radians(_coord(b, "y"))
+        lat1, lat2 = math.radians(a["y"]), math.radians(b["y"])
         dlat = lat2 - lat1
-        dlon = math.radians(_coord(b, "x") - _coord(a, "x"))
+        dlon = math.radians(b["x"] - a["x"])
         h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
         return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(h)))
 
-    metric = str(data.get("distance_metric", "euclidean")).lower()
+    metric = data.get("distance_metric") or "euclidean"
     if metric in {"matrix", "roads"}:
         distance_scale = 1.0
-        dist_matrix = _square_matrix("distance_matrix")
+        dist_matrix = data["distance_matrix"]
         lengths: list[Any] = dist_matrix
     else:
         measure = _haversine if metric == "haversine" else _euclidean
@@ -177,12 +151,17 @@ def _solve(
         lengths = [array("d", [measure(a, b) for b in locations]) for a in locations]
         # OR-Tools needs integer arcs; distance_scale keeps small ones above zero.
         dist_matrix = [[round(length * distance_scale) for length in row] for row in lengths]
+        for node, (row, exact) in enumerate(zip(dist_matrix, lengths)):
+            if row.count(0) != exact.count(0):
+                near = next(i for i, d in enumerate(row) if d == 0 and exact[i])
+                raise ValueError(
+                    f"{_label(node)} and {_label(near)} are {exact[near]:.4g} apart, which rounds "
+                    f"to 0 with distance_scale={distance_scale:g}; increase distance_scale."
+                )
 
-    time_matrix = _square_matrix("time_matrix") if data.get("time_matrix") else None
+    time_matrix = data.get("time_matrix") or None
     global_speed = float(data.get("speed") or 1.0)
     vehicle_speeds = [float(v.get("speed") or global_speed) for v in vehicles]
-    if any(speed <= 0 for speed in vehicle_speeds):
-        raise ValueError("speed must be positive.")
 
     def travel_time(from_node: int, to_node: int, speed: float) -> int:
         if time_matrix is not None:
@@ -255,6 +234,8 @@ def _solve(
         + weight("tardiness") * horizon * (num_locations + 2 * num_vehicles)
     )
     penalty_total = sum(_coerce_int(p.get("penalty")) for p in data.get("penalties") or [])
+    if max(horizon, distance_horizon, plan_cost_bound + penalty_total * distance_scale) >= 2**63:
+        raise ValueError("The numbers add up to more than the solver can handle.")
     # Keep all costs together within OR-Tools' int64 objective.
     largest_total = (plan_cost_bound + penalty_total * distance_scale) * num_locations
     while cost_precision > 1 and largest_total * cost_precision > 2**62:
@@ -598,7 +579,7 @@ def main() -> None:
         sys.exit("Usage: python __ENTRY_FILENAME__ <config.json>")
     path = Path(sys.argv[1])
     try:
-        cfg = json.loads(path.read_text(encoding="utf-8"))
+        cfg = json.loads(path.read_text(encoding="utf-8-sig"))
     except OSError as exc:
         sys.exit(f"Cannot read {path}: {exc.strerror or exc}")
     except ValueError as exc:
@@ -609,6 +590,8 @@ def main() -> None:
     result = solve_from_config(cfg)
     json.dump(result, sys.stdout, indent=2, default=str)
     print()
+    if result["status"] == "error":
+        sys.exit(1)
 
 
 if __name__ == "__main__":

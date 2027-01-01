@@ -10,8 +10,6 @@ def generate_penalties_block(cfg: RoutingConfig) -> str:
 for entry in data.get("penalties") or []:
     node = _node(entry.get("location_id"), "penalty location_id")
     penalty_value = _coerce_int(entry.get("penalty"))
-    if penalty_value <= 0:
-        raise ValueError(f"Penalty for {_label(node)} must be positive.")
     visit_index(node, "penalty location_id")
     drop_penalties[node] = cost(penalty_value)
 
