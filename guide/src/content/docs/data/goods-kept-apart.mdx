@@ -1,0 +1,32 @@
+---
+title: Goods kept apart
+description: Goods that must not travel in the same vehicle.
+---
+
+import Plan from "../../../components/Plan.astro";
+
+Use this when some goods must never share a vehicle: food and paint, or clean and dirty laundry.
+
+It takes two steps:
+
+- **`goods`**: each location says what kind of goods it gets. Use any words you like.
+- **`keep_apart`**: a list of the kinds that don't go together, two at a time.
+
+## Example
+
+Station, Museum and Market get food. Harbour and Park get paint. The other two stops can go with either.
+
+<Plan example="goods-kept-apart" mark={['"goods":', '"keep_apart"']} />
+
+One vehicle could visit all the stops in a trip of 58 km. Keeping food and paint apart takes two vehicles and 80 km.
+
+## Good to know
+
+- In the app, put the pairs of goods in **Goods kept apart** under **Advanced constraints**, and `goods` in the locations.
+- The rule covers the whole route. A vehicle that had paint on board doesn't take food later that day, even if the paint is already delivered.
+- To keep three kinds apart from each other, list every two of them: `[["food", "paint"], ["food", "glue"], ["paint", "glue"]]`.
+- Spelling matters, and so do capital letters. If no location has one of the goods in `keep_apart`, you get a warning, because it may be a typo.
+- A location has one kind of goods. If a customer gets both food and paint, enter the place twice with different ids.
+- Goods that don't go together need different vehicles. With too few vehicles there is no plan, unless stops [may be skipped](../skipping-stops/).
+- With [pickups and deliveries](../pickups-and-deliveries/), it's enough to write `goods` at the pickup.
+- To choose which vehicle carries what, for example frozen goods only in a van with a fridge, use [skills](../skills/).

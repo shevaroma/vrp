@@ -12,6 +12,7 @@ description: Short explanations of the terms in the app and in this guide.
 | **Depot** | The place where vehicles start and end |
 | **Drop** | To leave a stop out of the plan |
 | **Feasible** | Follows all the rules |
+| **Goods** | What a stop receives, for [keeping some kinds apart](../../data/goods-kept-apart/) |
 | **Haversine** | The formula for the distance between two points on the globe |
 | **Euclidean** | The straight-line distance on a flat map |
 | **JSON** | A way to write data as text, see [Writing the data](../../writing-the-data/) |
@@ -24,6 +25,7 @@ description: Short explanations of the terms in the app and in this guide.
 | **OSRM** | The free program that finds the way along the roads |
 | **PDP** | *Pickup and delivery problem*: planning with [pairs](../../data/pickups-and-deliveries/) |
 | **Penalty** | The price for skipping a stop |
+| **Ride time** | The time from a pickup to its delivery, see [Longest ride](../../data/pickups-and-deliveries/#longest-ride) |
 | **Service time** | How long a stop takes |
 | **Stop** | A location that has to be visited |
 | **Time window** | The hours when a stop can be served |

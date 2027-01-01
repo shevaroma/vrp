@@ -314,6 +314,7 @@ def _solve(
     drop_penalties: dict[int, int] = {}  # optional stop -> cost of skipping it
     default_penalties: dict[int, int] = {}  # the ones allow_partial_solution adds
     refill_savings: dict[int, int] = {}  # stop with negative usage -> resource cost it saves
+    warnings: list[str] = []
 
     def check_travel_times() -> None:
         has_speeds = data.get("speed") or all(v.get("speed") for v in vehicles)
@@ -435,6 +436,12 @@ __BLOCKS__
         search_params.time_limit.FromMilliseconds(_milliseconds_to(deadline))
     if skip_first:
         needed = [manager.NodeToIndex(node) for node in must_serve]
+        # Inserting whole pairs gets stuck less often than adding one stop after another.
+        search_params.first_solution_strategy = (
+            routing_enums_pb2.FirstSolutionStrategy.PARALLEL_CHEAPEST_INSERTION
+            if data.get("pickups_deliveries")
+            else routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
+        )
         return {"routes": _serve_all(routing, search_params, needed)}
 
     solver = routing.solver()
@@ -482,7 +489,7 @@ __BLOCKS__
                 found.append(True)  # lifts the limit on dead ends
                 solution, status = search_from(routing.ReadAssignmentFromRoutes(plan, True))
     if solution is None:
-        return {"status": "no_solution", "solver_status": status}
+        return {"status": "no_solution", "solver_status": status, "warnings": warnings}
 
     skips = any(
         solution.Value(routing.NextVar(index)) == index
@@ -560,10 +567,13 @@ __BLOCKS__
     ]
     dropped_location_ids = [locations[node]["id"] for node in dropped_nodes]
 
-    warnings: list[str] = []
     if status == STATUS_CUT_SHORT and dropped_location_ids and start_routes is None:
         if not any(route["used"] for route in routes):
-            return {"status": "no_solution", "solver_status": STATUS_TIMEOUT}
+            return {
+                "status": "no_solution",
+                "solver_status": STATUS_TIMEOUT,
+                "warnings": warnings,
+            }
         warnings.append(
             f"Time ran out with {len(dropped_location_ids)} "
             f"{'stop' if len(dropped_location_ids) == 1 else 'stops'} skipped; "
@@ -602,9 +612,6 @@ def _serve_all(routing: Any, search_params: Any, needed: list[int]) -> list[list
 
     routing.AddAtSolutionCallback(check)
     routing.AddSearchMonitor(routing.solver().CustomLimit(lambda: bool(done)))
-    search_params.first_solution_strategy = (
-        routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
-    )
     search_params.local_search_metaheuristic = (
         routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
     )

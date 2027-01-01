@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   zDistanceMatrix,
+  zKeepApart,
   zLocation,
   zPenaltyNode,
   zPickupDeliveryPair,
@@ -57,6 +58,7 @@ describe("buildPayload", () => {
       distance_matrix: null,
       distance_scale: 1000,
       pickups_deliveries: null,
+      keep_apart: null,
       penalties: null,
       resources: null,
       allow_partial_solution: false,
@@ -72,6 +74,7 @@ describe("buildPayload", () => {
       values(),
       editors({
         pickupsDeliveries: '[{"pickup_id": 1, "delivery_id": 0}]',
+        keepApart: '[["food", "paint"]]',
         resources: '{"usage": [0, 1], "capacities": [5]}',
       }),
     );
@@ -79,6 +82,7 @@ describe("buildPayload", () => {
     expect(payload.pickups_deliveries).toEqual([
       { pickup_id: 1, delivery_id: 0 },
     ]);
+    expect(payload.keep_apart).toEqual([["food", "paint"]]);
     expect(payload.resources).toEqual({ usage: [0, 1], capacities: [5] });
   });
 
@@ -345,6 +349,7 @@ describe("DATA_PLACEHOLDERS", () => {
       [DATA_PLACEHOLDERS.vehicles, zVehicle.array()],
       [DATA_PLACEHOLDERS.distanceMatrix, zDistanceMatrix],
       [DATA_PLACEHOLDERS.pickupsDeliveries, zPickupDeliveryPair.array()],
+      [DATA_PLACEHOLDERS.keepApart, zKeepApart],
       [DATA_PLACEHOLDERS.penalties, zPenaltyNode.array()],
       [DATA_PLACEHOLDERS.resources, zResourceConstraint],
       [DATA_PLACEHOLDERS.timeMatrix, zTimeMatrix],

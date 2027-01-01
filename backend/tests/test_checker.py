@@ -104,6 +104,12 @@ def pair_split(_cfg: Data, result: Data) -> None:
     insert(result["routes"][1 - k], 2)
 
 
+def ride_time(cfg: Data, result: Data) -> None:
+    route = result["routes"][serving(result, 1)]
+    at = dict(zip(route["location_ids"][1:-1], route["arrival_times"][1:-1], strict=True))
+    cfg["pickups_deliveries"][0]["max_ride_time"] = at[2] - at[1] - 1
+
+
 def capacity(cfg: Data, result: Data) -> None:
     cfg["vehicles"][serving(result, 1)]["capacity"] = 1
 
@@ -140,6 +146,11 @@ def skills(cfg: Data, result: Data) -> None:
 
 def allowed_vehicles(cfg: Data, _result: Data) -> None:
     cfg["locations"][4]["allowed_vehicle_ids"] = [1]
+
+
+def goods(cfg: Data, _result: Data) -> None:
+    cfg["locations"][1]["goods"], cfg["locations"][2]["goods"] = "food", "paint"
+    cfg["keep_apart"] = [["paint", "food"]]
 
 
 def loading_slots(_cfg: Data, result: Data) -> None:
@@ -185,6 +196,7 @@ BREAKAGES: list[tuple[str, Callable[[Data, Data], None]]] = [
     ("total distance", total_distance),
     ("pair", pair_order),
     ("pair", pair_split),
+    ("ride time", ride_time),
     ("capacity", capacity),
     ("resource", resource),
     ("travel time", travel_time),
@@ -194,6 +206,7 @@ BREAKAGES: list[tuple[str, Callable[[Data, Data], None]]] = [
     ("max route distance", max_route_distance),
     ("skills", skills),
     ("skills", allowed_vehicles),
+    ("goods", goods),
     ("loading slots", loading_slots),
     ("break", break_skipped),
     ("break", break_late),

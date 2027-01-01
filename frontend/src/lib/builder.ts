@@ -2,6 +2,7 @@ import { create } from "zustand";
 
 import {
   zDistanceMatrix,
+  zKeepApart,
   zLocation,
   zPenaltyNode,
   zPickupDeliveryPair,
@@ -102,6 +103,12 @@ export const buildPayload = (
     zPickupDeliveryPair.array(),
   );
 
+  const keep_apart = parseOptionalJSON(
+    "keepApart",
+    editors.keepApart,
+    zKeepApart,
+  );
+
   const penalties = parseOptionalJSON(
     "penalties",
     editors.penalties,
@@ -158,6 +165,7 @@ export const buildPayload = (
       log_search: values.solver_options.log_search,
     },
     pickups_deliveries,
+    keep_apart,
     penalties,
     resources,
     allow_partial_solution: values.allow_partial_solution,

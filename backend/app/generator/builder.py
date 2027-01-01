@@ -8,6 +8,7 @@ from .base_template import BASE_TEMPLATE
 from .blocks.capacity import generate_capacity_block
 from .blocks.depot_loading import generate_depot_loading_block
 from .blocks.driver_breaks import generate_driver_breaks_block
+from .blocks.keep_apart import generate_keep_apart_block
 from .blocks.max_route_distance import generate_max_route_distance_block
 from .blocks.max_route_time import generate_max_route_time_block
 from .blocks.objectives import generate_objectives_block
@@ -40,6 +41,7 @@ BLOCK_GENERATORS: tuple[Callable[[RoutingConfig], str], ...] = (
     generate_depot_loading_block,
     generate_penalties_block,
     generate_skills_block,
+    generate_keep_apart_block,
     generate_pickup_delivery_block,
     generate_objectives_block,
 )

@@ -110,7 +110,7 @@ def checked(value: Any, rule: dict[str, Any], where: str = "") -> Any:
         if not isinstance(value, list):
             raise ValueError(f"{where}: Expected a list in square brackets, got {value!r:.60}.")
         if len(value) != rule.get("length", len(value)):
-            raise ValueError(f"{where} needs {rule['length']} numbers, got {len(value)}.")
+            raise ValueError(f"{where} needs {rule['length']} values, got {len(value)}.")
         items = rule["items"]
         # Large tables hold only plain numbers, so whole rows pass at once.
         if (
@@ -238,6 +238,16 @@ def checked_data(data: dict[str, Any], rules: dict[str, Any]) -> dict[str, Any]:
     ]
     if len(set(paired)) != len(paired):
         raise ValueError("A location can be in only one pickup/delivery pair, on one side of it.")
+    goods = {loc["id"]: loc.get("goods") for loc in locations}
+    for kinds in map(set, data.get("keep_apart") or []):
+        if len(kinds) < 2:
+            raise ValueError(f"keep_apart needs two different goods, got {kinds.pop()!r} twice.")
+        for pair in data.get("pickups_deliveries") or []:
+            if {goods.get(pair["pickup_id"]), goods.get(pair["delivery_id"])} == kinds:
+                raise ValueError(
+                    f"The pickup {pair['pickup_id']} and its delivery {pair['delivery_id']} "
+                    "have goods that are kept apart."
+                )
     penalized = [entry["location_id"] for entry in data.get("penalties") or []]
     if len(set(penalized)) != len(penalized):
         raise ValueError("A location can have only one penalty.")

@@ -158,6 +158,9 @@ class Location(_Model):
     service_time: Quantity | None = 0
     time_window: TimeWindow | None = None
     skills: list[str] | None = None
+    goods: str | None = Field(
+        default=None, description="Kind of goods, for `keep_apart`; without effect at a depot."
+    )
     allowed_vehicle_ids: list[int] | None = Field(
         default=None, description="Vehicle `id` values allowed to serve this location."
     )
@@ -199,6 +202,11 @@ class PenaltyNode(_Model):
 class PickupDeliveryPair(_Model):
     pickup_id: int
     delivery_id: int
+    max_ride_time: Quantity | None = Field(
+        default=None,
+        description="Longest time from the end of the pickup until the delivery starts; "
+        "0 or null = no limit",
+    )
 
 
 class ResourceConstraint(_Model):
@@ -313,6 +321,9 @@ class RoutingConfig(_Model):
     solver_options: SolverOptions = SolverOptions()
 
     pickups_deliveries: list[PickupDeliveryPair] | None = None
+    keep_apart: list[tuple[str, str]] | None = Field(
+        default=None, description="Pairs of `goods` that are never on the same route."
+    )
     penalties: list[PenaltyNode] | None = None
     resources: ResourceConstraint | None = None
 
@@ -365,6 +376,7 @@ class RoutingConfig(_Model):
             self.constraints.time_windows
             or self.constraints.max_route_time
             or any(v.max_route_time or v.breaks for v in self.vehicles)
+            or any(pair.max_ride_time for pair in self.pickups_deliveries or [])
             or weights.get("total_time")
             or (weights.get("minimize_max_route") and has_time_data)
             or any(
@@ -482,6 +494,17 @@ class RoutingConfig(_Model):
                     raise ValueError(
                         f"{loc.label()} has demand but is not in a pickup/delivery pair; "
                         "capacity counts pair loads only when pickups_deliveries is set"
+                    )
+
+        for first, second in self.keep_apart or []:
+            if first == second:
+                raise ValueError(f"keep_apart needs two different goods, got {first!r} twice")
+            for pair in self.pickups_deliveries or []:
+                pickup, delivery = by_id[pair.pickup_id], by_id[pair.delivery_id]
+                if {pickup.goods, delivery.goods} == {first, second}:
+                    raise ValueError(
+                        f"the pickup at {pickup.label()} and its delivery at {delivery.label()} "
+                        "have goods that are kept apart"
                     )
 
         penalized: set[int] = set()

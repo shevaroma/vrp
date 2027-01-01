@@ -92,6 +92,7 @@ class _Check:
             (node_of[pair["pickup_id"]], node_of[pair["delivery_id"]])
             for pair in cfg["pickups_deliveries"] or []
         ]
+        self.longest_rides = [pair["max_ride_time"] for pair in cfg["pickups_deliveries"] or []]
         for pair in self.pairs:
             if self.penalties.keys() & set(pair):
                 for node in pair:
@@ -113,6 +114,7 @@ class _Check:
         self.check_times()
         self.check_distance_limits()
         self.check_skills()
+        self.check_goods()
         self.check_objective()
         return self.found
 
@@ -233,6 +235,7 @@ class _Check:
             or self.limits["time_windows"]
             or self.limits["max_route_time"]
             or any(v["max_route_time"] or v["breaks"] for v in self.vehicles)
+            or any(self.longest_rides)
             or self.weights.get("total_time")
             or any(
                 loc["loading_slots"] is not None and (loc["loading_time"] or loc["unloading_time"])
@@ -282,6 +285,7 @@ class _Check:
                             f"time window: vehicle {k} is at node {node} at {at}, window {window}"
                         )
             self.check_breaks(k, breaks, free, times)
+            self.check_rides(k, dict(zip(nodes, times, strict=True)), service)
             limit = self.route_time_limit(self.vehicles[k])
             if limit and times[-1] - times[0] > limit:
                 self.fail(
@@ -289,6 +293,16 @@ class _Check:
                 )
         if complete:
             self.check_loading_slots()
+
+    def check_rides(self, k: int, at: dict[int, int], service: list[int]) -> None:
+        for (pickup, delivery), limit in zip(self.pairs, self.longest_rides, strict=True):
+            if limit and pickup in at and delivery in at:
+                ride = at[delivery] - at[pickup] - service[pickup]
+                if ride > limit:
+                    self.fail(
+                        f"ride time: vehicle {k} takes {ride} from {pickup} to {delivery}, "
+                        f"limit {limit}"
+                    )
 
     def check_breaks(
         self, k: int, taken: list[tuple[int, int]], free: list[tuple[int, int]], times: list[int]
@@ -363,6 +377,13 @@ class _Check:
             allowed = loc["allowed_vehicle_ids"]
             if missing or (allowed and vehicle["id"] not in allowed):
                 self.fail(f"skills: vehicle {vehicle['id']} may not serve node {node}")
+
+    def check_goods(self) -> None:
+        for k, route in enumerate(self.routes):
+            on_board = {self.locations[node]["goods"] for node in route["nodes"][1:-1]}
+            for kinds in self.cfg["keep_apart"] or []:
+                if on_board >= set(kinds):
+                    self.fail(f"goods: vehicle {k} carries {' and '.join(kinds)}")
 
     def route_length(self, route: Data) -> int:
         """Duration when times are modeled, else distance."""

@@ -15,12 +15,16 @@ def used_settings(data: dict[str, Any]) -> list[str]:
         "capacity": constraints.get("capacity"),
         "time_windows": constraints.get("time_windows"),
         "pickups_deliveries": data.get("pickups_deliveries"),
+        "max_ride_time": any(
+            pair.get("max_ride_time") for pair in data.get("pickups_deliveries") or []
+        ),
         "resources": data.get("resources"),
         "penalties or allow_partial_solution": data.get("penalties")
         or data.get("allow_partial_solution"),
         "skills or allowed_vehicle_ids": any(
             loc.get("skills") or loc.get("allowed_vehicle_ids") for loc in locations
         ),
+        "keep_apart": data.get("keep_apart"),
         "breaks": any(v.get("breaks") for v in vehicles),
         "loading_slots": any(
             loc.get("loading_slots") and (loc.get("loading_time") or loc.get("unloading_time"))
@@ -74,7 +78,7 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
     if data.get("road_options") and metric != "roads":
         warnings.append("road_options have no effect unless distance_metric is roads.")
 
-    time_users = {"time_windows", "breaks", "max_route_time", "loading_slots"}
+    time_users = {"time_windows", "breaks", "max_route_time", "max_ride_time", "loading_slots"}
     time_users |= {"total_time weight", "minimize_max_route weight"}
     if not time_users & set(used):
         times = [
@@ -89,6 +93,13 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
 
     if anyone := [loc for loc in locations if loc.get("allowed_vehicle_ids") == []]:
         warnings.append(f"An empty allowed_vehicle_ids allows every vehicle: {labels(anyone)}.")
+
+    on_stops = {loc["goods"] for loc in locations if loc.get("goods")}
+    apart = {kind for pair in data.get("keep_apart") or [] for kind in pair}
+    if on_stops and not apart:
+        warnings.append("Goods have no effect unless keep_apart says which to keep apart.")
+    if missing := sorted(apart - on_stops):
+        warnings.append(f"keep_apart names goods that no location has: {', '.join(missing)}.")
 
     ends = [v.get(key) for v in vehicles for key in ("start_id", "end_id")]
     if locations and None not in ends:

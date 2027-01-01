@@ -78,6 +78,7 @@ describe("BuilderPage", () => {
     }
     for (const name of [
       "Pickup & delivery pairs",
+      "Goods kept apart",
       "Penalties",
       "Resource constraint",
       "Travel time matrix",

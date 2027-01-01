@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import itertools
 import json
 import math
 import random
@@ -609,6 +610,61 @@ def test_penalty_node_is_dropped_when_cheaper() -> None:
     assert route_of(result, 0) == [0, 1, 0]
 
 
+# --- goods kept apart -----------------------------------------------------
+
+
+def with_goods(*goods: str | None, vehicles: int = 1, **settings: Any) -> dict[str, Any]:
+    """Food and paint kept apart; stops on a line with these goods."""
+    locations = line_locations([10 * i for i in range(len(goods) + 1)])
+    for loc, kind in zip(locations[1:], goods, strict=True):
+        loc["goods"] = kind
+    fleet = [{"id": i} for i in range(vehicles)]
+    return {
+        "locations": locations,
+        "vehicles": fleet,
+        "keep_apart": [["food", "paint"]],
+        **settings,
+    }
+
+
+def test_goods_kept_apart_travel_in_different_vehicles() -> None:
+    goods = ("food", "paint", "food", "paint", "toys", None)
+    assert solve(with_goods(*goods))["status"] == "no_solution"
+
+    result = solve(with_goods(*goods, vehicles=3))
+    assert served(result) == [1, 2, 3, 4, 5, 6]
+    assert sum(route["used"] for route in result["routes"]) == 2  # the rest rides along
+
+
+def test_goods_of_skipped_stops_do_not_count() -> None:
+    penalties = [{"location_id": 2, "penalty": 5}]
+    result = solve(with_goods("food", "paint", "food", penalties=penalties))
+
+    assert result["dropped_location_ids"] == [2]
+    assert route_of(result, 0) == [0, 1, 3, 0]
+
+
+def test_goods_at_a_depot_do_not_count() -> None:
+    cfg = with_goods("food", "food")
+    cfg["locations"][0]["goods"] = "paint"
+    assert served(solve(cfg)) == [1, 2]
+
+
+@pytest.mark.parametrize("goods", [("food", "food"), ("toys", None), (None, None)])
+def test_goods_that_no_stop_has_are_ignored(goods: tuple[str | None, ...]) -> None:
+    """OR-Tools reads outside its memory if it is told about them."""
+    cfg = with_goods(*goods)
+    cfg["keep_apart"] += [["glue", "food"], ["glue", "oil"], ["toys", "paint"]]
+    assert served(solve(cfg)) == [1, 2]
+
+
+def test_pair_with_goods_kept_apart_is_an_error() -> None:
+    cfg = with_goods("food", "paint")
+    pairs = [{"pickup_id": 2, "delivery_id": 1}]
+    result = solve(cfg, raw_cfg={**cfg, "pickups_deliveries": pairs})
+    assert "The pickup 2 and its delivery 1 have goods that are kept apart" in result["message"]
+
+
 # --- pickup & delivery ----------------------------------------------------
 
 
@@ -641,6 +697,65 @@ def test_pickup_and_delivery_respect_time_windows(line5: list[dict[str, Any]]) -
     arrival = dict(zip(route["location_ids"][1:-1], route["arrival_times"][1:-1], strict=True))
     assert arrival[4] < arrival[1]
     assert arrival[1] >= 100
+
+
+def with_ride(locations: list[dict[str, Any]], limit: int | None, **settings: Any) -> Any:
+    """One vehicle that brings something from location 1 to location 2."""
+    pair = {"pickup_id": 1, "delivery_id": 2, "max_ride_time": limit}
+    return {
+        "locations": locations,
+        "vehicles": [{"id": 1}],
+        "pickups_deliveries": [pair],
+        **settings,
+    }
+
+
+@pytest.mark.parametrize("weights", [{"distance": 1}, {"distance": 1, "total_time": 1}])
+def test_vehicle_waits_before_the_pickup_to_keep_the_ride_short(weights: dict[str, int]) -> None:
+    locations = line_locations([0, 10, 20])
+    locations[1]["service_time"] = 5
+    locations[2]["time_window"] = [100, 200]
+    settings = {"constraints": {"time_windows": True}, "objective": {"weights": weights}}
+
+    [route] = solve(with_ride(locations, 10, **settings))["routes"]
+    assert route["arrival_times"][1:] == [85, 100, 120]  # leaves the pickup at 90
+
+
+def test_longest_ride_keeps_long_stops_out_of_the_ride() -> None:
+    locations = line_locations([0, 10, 30, 20])
+    locations[3]["service_time"] = 50
+
+    assert route_of(solve(with_ride(locations, 70)), 0) == [0, 1, 3, 2, 0]
+    for no_limit in (None, 0):
+        assert route_of(solve(with_ride(locations, no_limit)), 0) == [0, 1, 3, 2, 0]
+    route = route_of(solve(with_ride(locations, 69)), 0)
+    assert route.index(2) == route.index(1) + 1
+
+
+def test_break_counts_toward_the_ride() -> None:
+    cfg = with_ride(line_locations([0, 10, 100]), 95)
+    cfg["vehicles"][0]["breaks"] = [{"duration": 10, "time_window": [20, 30]}]
+    [route] = solve(cfg)["routes"]
+
+    # It doesn't fit into the ride, so the vehicle waits for it before the pickup.
+    assert route["breaks"] == [{"start": 20, "duration": 10}]
+    assert route["arrival_times"] == [0, 30, 120, 220]
+
+
+def test_ride_longer_than_its_limit_is_explained() -> None:
+    cfg = with_ride(line_locations([0, 10, 50]), 30)
+    result = solve(cfg)
+    assert result["status"] == "no_solution"
+    assert result["warnings"] == [
+        "The trip from location 1 to location 2 takes 40, more than its max_ride_time of 30."
+    ]
+
+    result = solve({**cfg, "allow_partial_solution": True})
+    assert result["dropped_location_ids"] == [1, 2]
+    assert len(result["warnings"]) == 1
+
+    cfg["vehicles"][0]["speed"] = 2
+    assert solve(cfg)["warnings"] == []
 
 
 def test_pdp_capacity_tracks_onboard_load(line5: list[dict[str, Any]]) -> None:
@@ -932,9 +1047,19 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
         "Two breaks of vehicle 1 always overlap",
     ),
     (
+        "goods kept apart from themselves",
+        lambda c: c.update(keep_apart=[["food", "food"]]),
+        "keep_apart needs two different goods, got 'food' twice",
+    ),
+    (
+        "three goods kept apart at once",
+        lambda c: c.update(keep_apart=[["food", "paint", "glue"]]),
+        "keep_apart[0] needs 2 values, got 3",
+    ),
+    (
         "half a time window",
         lambda c: c["locations"][1].update(time_window=[20]),
-        "location 1 time_window needs 2 numbers, got 1",
+        "location 1 time_window needs 2 values, got 1",
     ),
     ("locations not in a list", lambda c: c.update(locations={"id": 1}), "Expected a list"),
     ("location not in brackets", lambda c: c.update(locations=[1]), "Expected fields"),
@@ -1430,6 +1555,61 @@ def test_second_attempt_solves_what_the_strategy_cannot(strategy: str) -> None:
     cfg = _tight_config()
     cfg["solver_options"]["first_solution_strategy"] = strategy
     assert solve(cfg)["status"] == "success"
+
+
+def _many_rides() -> dict[str, Any]:
+    """25 pairs; the drawn routes, two pairs at a time, keep every ride within its limit."""
+    rnd = random.Random(5)
+    locations: list[dict[str, Any]] = [
+        {"id": i, "x": rnd.randint(0, 100), "y": rnd.randint(0, 100), "service_time": 3}
+        for i in range(51)
+    ]
+    locations[0]["service_time"] = 0
+    vehicles, pairs = [], []
+    for k in range(5):
+        rides = [(1 + 2 * n, 2 + 2 * n) for n in range(k, 25, 5)]
+        stops = [rides[0][0]]
+        for (_, delivery), (pickup, _) in itertools.pairwise(rides):
+            stops += [pickup, delivery]
+        time, here, at = 0, locations[0], {}
+        for stop in (locations[i] for i in [*stops, rides[-1][1]]):
+            time += here["service_time"]
+            time += round(math.dist((here["x"], here["y"]), (stop["x"], stop["y"])))
+            at[stop["id"]], here = time, stop
+            stop["time_window"] = [max(0, time - 30), time + 30]
+        vehicles.append({"id": k})
+        pairs += [
+            {"pickup_id": a, "delivery_id": b, "max_ride_time": at[b] - at[a]} for a, b in rides
+        ]
+    return {
+        "locations": locations,
+        "vehicles": vehicles,
+        "constraints": {"time_windows": True},
+        "pickups_deliveries": pairs,
+        "solver_options": {"time_limit_seconds": 5},
+    }
+
+
+def test_many_rides_with_limits_are_solved() -> None:
+    assert solve(_many_rides())["status"] == "success"
+
+
+def test_second_attempt_fits_breaks_around_a_ride() -> None:
+    """Adding one stop after another gets stuck even on this small plan."""
+    breaks = [{"duration": 2, "time_window": [26, 31]}, {"duration": 7, "time_window": [24, 29]}]
+    result = solve({
+        "locations": [
+            {"id": 0, "x": 7, "y": 7},
+            {"id": 1, "x": 8, "y": 4, "service_time": 1},
+            {"id": 2, "x": 3, "y": 13},
+            {"id": 3, "x": 15, "y": 12, "time_window": [21, 58]},
+        ],
+        "vehicles": [{"id": 1}, {"id": 2, "breaks": breaks}],
+        "constraints": {"time_windows": True},
+        "pickups_deliveries": [{"pickup_id": 1, "delivery_id": 2, "max_ride_time": 20}],
+        "objective": {"weights": {"distance": 1, "total_time": 3}},
+    })
+    assert route_of(result, 0) == [0, 1, 2, 3, 0]
 
 
 def test_impossible_plan_is_proven_with_any_strategy(line5: list[dict[str, Any]]) -> None:

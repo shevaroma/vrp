@@ -37,6 +37,11 @@ def with_location(node: int, **fields: Any) -> dict[str, Any]:
         ),
         (with_location(1, service_time=5), "no effect from: service_time"),
         (config(time_matrix=[[1] * 3] * 3), "no effect from: time_matrix"),
+        (with_location(1, goods="food"), "Goods have no effect unless keep_apart"),
+        (
+            {**with_location(1, goods="food"), "keep_apart": [["food", "paint"]]},
+            "goods that no location has: paint",
+        ),
         (
             with_location(1, allowed_vehicle_ids=[], name="Shop"),
             r"allows every vehicle: location 1 \(Shop\)",
@@ -82,6 +87,12 @@ def test_uneven_pair_demands_get_a_warning() -> None:
 def test_breaks_use_times() -> None:
     cfg = with_location(1, service_time=5)
     cfg["vehicles"][0]["breaks"] = [{"duration": 5, "time_window": [0, 9]}]
+    assert solve(cfg)["warnings"] == []
+
+
+def test_longest_rides_use_times() -> None:
+    cfg = with_location(1, service_time=5)
+    cfg["pickups_deliveries"] = [{"pickup_id": 1, "delivery_id": 2, "max_ride_time": 10}]
     assert solve(cfg)["warnings"] == []
 
 

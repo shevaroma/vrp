@@ -21,7 +21,8 @@ This page lists everything that a file for **Load JSON**, the API or a downloade
 | `time_matrix` | Travel times between locations. Replaces `speed` and the times of `roads` | None |
 | `constraints` | The [rules that are on](#constraints) | None |
 | `objective` | The [goals](#objective) | Shortest distance |
-| `pickups_deliveries` | List of `{"pickup_id", "delivery_id"}` pairs, each served in this order by one vehicle | None |
+| `pickups_deliveries` | List of `{"pickup_id", "delivery_id"}` pairs, each served in this order by one vehicle. A pair can also have a `max_ride_time`: the [longest time](../../data/pickups-and-deliveries/#longest-ride) from the end of the pickup until the delivery starts. 0 means no limit | None |
+| `keep_apart` | List of two `goods` each, such as `[["food", "paint"]]`, that [never share a vehicle](../../data/goods-kept-apart/) | None |
 | `penalties` | List of `{"location_id", "penalty"}`: the stop may be skipped at that cost, a whole number above 0. Each stop can have one, but a depot can't. A penalty on either half of a pair covers the whole pair, and penalties on both halves add up | None |
 | `allow_partial_solution` | Any stop may be skipped, but only as a last resort | `false` |
 | `resources` | A [custom limit](#resources) | None |
@@ -46,6 +47,7 @@ Rows and columns of tables follow the order of `locations`.
 | `service_time` | Time spent at the stop |
 | `time_window` | `[earliest, latest]` time to start at the stop |
 | `skills` | Skills that a vehicle must have |
+| `goods` | Kind of goods, for `keep_apart`. Ignored where a vehicle starts or ends |
 | `allowed_vehicle_ids` | The only vehicles that may come. An empty list allows all |
 | `loading_time` | Only at a start: delays every departure from there |
 | `unloading_time` | Only at an end: added to every return there |
@@ -92,7 +94,7 @@ Limits apply only to vehicles that are used.
 | `resource_usage` | Whole number. Needs `resources` |
 | `tardiness` | Whole number. Needs `time_windows`, and allows late visits |
 
-`minimize_max_route` uses each route's time when there is any time data (a speed, a time matrix, a `time_unit` for roads, service times, loading times or breaks), otherwise its distance.
+`minimize_max_route` uses each route's time when there is any time data (a speed, a time matrix, a `time_unit` for roads, service times, loading times, breaks or a `max_ride_time`), otherwise its distance.
 
 ## resources
 

@@ -90,6 +90,7 @@ export const zLocation = z.strictObject({
     service_time: z.int().gte(0).lte(9007199254740991).nullish().default(0),
     time_window: z.tuple([z.int().gte(0).lte(9007199254740991), z.int().gte(0).lte(9007199254740991)]).nullish(),
     skills: z.array(z.string()).nullish(),
+    goods: z.string().nullish(),
     allowed_vehicle_ids: z.array(z.int()).nullish(),
     loading_slots: z.int().gt(0).nullish(),
     loading_time: z.int().gte(0).lte(9007199254740991).nullish(),
@@ -129,7 +130,8 @@ export const zPenaltyNode = z.strictObject({
  */
 export const zPickupDeliveryPair = z.strictObject({
     pickup_id: z.int(),
-    delivery_id: z.int()
+    delivery_id: z.int(),
+    max_ride_time: z.int().gte(0).lte(9007199254740991).nullish()
 });
 
 /**
@@ -269,6 +271,7 @@ export const zRoutingConfig = z.strictObject({
         log_search: false
     }),
     pickups_deliveries: z.array(zPickupDeliveryPair).nullish(),
+    keep_apart: z.array(z.tuple([z.string(), z.string()])).nullish(),
     penalties: z.array(zPenaltyNode).nullish(),
     resources: zResourceConstraint.nullish(),
     allow_partial_solution: z.boolean().optional().default(false)

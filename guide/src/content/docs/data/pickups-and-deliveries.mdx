@@ -17,6 +17,22 @@ Three jobs: Station to Harbour, Old Town to Museum, and Park to University. The 
 
 It takes the first two loads together (3 + 2 = 5), and picks up the third one after delivering both.
 
+## Longest ride
+
+People don't want to sit in a taxi for an hour while it collects others, and hot food gets cold. Give a pair a **`max_ride_time`** to limit the time on the way, in the [same unit](../time-windows/#times-are-plain-numbers) as every other time in your data.
+
+Here the same three jobs are passengers, and nobody rides for more than 30 minutes:
+
+<Plan example="longest-ride" mark={['"max_ride_time": 30']} />
+
+Without the limit, the taxi would take the first two passengers together and drive only 50 km. But the one from Old Town would be on the way for 31 minutes. Now the taxi brings them one by one and drives 63 km.
+
+- The ride starts when the vehicle is done at the pickup, and ends when the delivery starts. Other stops, waiting and [breaks](../driver-breaks/) in between count.
+- If the delivery opens late, the vehicle waits before the pickup, so that the ride stays short enough.
+- Each pair can have its own limit. Pairs without one, or with 0, may take any time.
+- If even the direct trip takes longer than the limit, a warning under the result names the pair.
+- It needs travel times: a [speed](../time-windows/#what-to-fill-in), [real roads](../real-coordinates/#real-roads) or a [table of travel times](../distance-and-time-tables/).
+
 ## Good to know
 
 - In the app, put the pairs in **Pickup & delivery pairs** under **Advanced constraints**.

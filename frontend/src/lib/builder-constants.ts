@@ -32,6 +32,7 @@ export const editorLabels: Record<EditorKey, string> = {
   vehicles: "vehicles",
   distanceMatrix: "distance matrix",
   pickupsDeliveries: "pickup & delivery pairs",
+  keepApart: "goods kept apart",
   penalties: "penalties",
   resources: "resources",
   timeMatrix: "travel time matrix",
@@ -49,6 +50,7 @@ export const DATA_PLACEHOLDERS = {
     "time_window": [0, 100],
     "allowed_vehicle_ids": [1, 2],
     "skills": ["technician"],
+    "goods": "food",
     "loading_slots": 2,
     "loading_time": 5,
     "unloading_time": 5
@@ -74,7 +76,10 @@ export const DATA_PLACEHOLDERS = {
   [7, 6, 0]
 ]`,
   pickupsDeliveries: `[
-  { "pickup_id": 7, "delivery_id": 12 }
+  { "pickup_id": 7, "delivery_id": 12, "max_ride_time": 45 }
+]`,
+  keepApart: `[
+  ["food", "chemicals"]
 ]`,
   penalties: `[
   { "location_id": 12, "penalty": 1500 }

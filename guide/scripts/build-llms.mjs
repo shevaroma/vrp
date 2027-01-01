@@ -29,6 +29,7 @@ const PAGES = [
   "data/driver-breaks",
   "data/pickups-and-deliveries",
   "data/skills",
+  "data/goods-kept-apart",
   "data/skipping-stops",
   "data/loading-at-the-depot",
   "data/custom-limits",

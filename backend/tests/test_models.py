@@ -73,6 +73,17 @@ def test_breaks_are_checked() -> None:
     )
 
 
+def test_goods_kept_apart_are_checked() -> None:
+    cfg = base_cfg()
+    cfg["locations"][1]["goods"], cfg["locations"][2]["goods"] = "food", "paint"
+    apart = {"keep_apart": [["paint", "food"]]}
+    RoutingConfig.model_validate({**cfg, **apart})
+    assert_invalid({**cfg, "keep_apart": [["food", "food"]]}, "two different goods")
+    assert_invalid({**cfg, "keep_apart": [["food"]]}, "keep_apart")
+    pairs = [{"pickup_id": 1, "delivery_id": 2}]
+    assert_invalid({**cfg, **apart, "pickups_deliveries": pairs}, "goods that are kept apart")
+
+
 @pytest.mark.parametrize("field", ["locations", "vehicles"])
 def test_locations_and_vehicles_are_required(field: str) -> None:
     assert_invalid(base_cfg(**{field: []}), "at least 1 item")
@@ -225,6 +236,10 @@ def test_real_coordinates_need_a_speed_when_times_are_used() -> None:
     )
 
     assert_invalid({**cfg, "constraints": {}, **breaks((30, [0, 60]))}, "need an average speed")
+    ride = {"pickup_id": 1, "delivery_id": 2, "max_ride_time": 30}
+    assert_invalid(
+        {**cfg, "constraints": {}, "pickups_deliveries": [ride]}, "need an average speed"
+    )
 
     RoutingConfig.model_validate({**cfg, "speed": 583})
     RoutingConfig.model_validate({**cfg, "vehicles": [{"id": 1, "speed": 500}]})

@@ -19,6 +19,8 @@ MAIN_FEATURES = (
     "capacity",
     "time_windows",
     "pickup_delivery",
+    "longest_ride",
+    "goods_apart",
     "multi_depot",
     "loading_slots",
     "skills",
@@ -161,11 +163,21 @@ def random_config(seed: int) -> dict[str, Any]:
             {"pickup_id": ids[order[2 * k]], "delivery_id": ids[order[2 * k + 1]]}
             for k in range(pairs)
         ]
+        if more.random() < 0.8:
+            for pair in cfg["pickups_deliveries"]:
+                pair["max_ride_time"] = more.randint(trip // 2, 3 * trip)
         if constraints.get("capacity"):  # with pairs, capacity counts pair loads only
             paired = set(order[: 2 * pairs])
             for node in stops:
                 if node not in paired:
                     locations[node]["demand"] = 0
+    if more.random() < 0.35:
+        for node in stops:
+            locations[node]["goods"] = more.choice(["food", "paint", "glue", None])
+        by_id = {loc["id"]: loc for loc in locations}
+        for pair in cfg.get("pickups_deliveries") or []:
+            by_id[pair["delivery_id"]]["goods"] = by_id[pair["pickup_id"]]["goods"]
+        cfg["keep_apart"] = [["food", "paint"], ["paint", "glue"]][: more.randint(1, 2)]
     if rnd.random() < 0.25 and stops:
         top = 3 * max(1, *map(max, dist))
         dropped = rnd.sample(stops, rnd.randint(1, min(2, len(stops))))
@@ -220,6 +232,8 @@ def features(raw: dict[str, Any]) -> set[str]:
         "time_windows": cfg.constraints.time_windows
         and any(loc.time_window for loc in cfg.locations),
         "pickup_delivery": cfg.pickups_deliveries,
+        "longest_ride": any(pair.max_ride_time for pair in cfg.pickups_deliveries or []),
+        "goods_apart": cfg.keep_apart,
         "multi_depot": len(cfg.depot_ids()) > 1,
         "loading_slots": any(loc.loading_slots for loc in cfg.locations),
         "skills": any(loc.skills or loc.allowed_vehicle_ids for loc in cfg.locations),

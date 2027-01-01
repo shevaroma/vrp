@@ -25,6 +25,11 @@ const SECTIONS = [
     example: DATA_PLACEHOLDERS.pickupsDeliveries,
   },
   {
+    key: "keepApart",
+    title: "Goods kept apart",
+    example: DATA_PLACEHOLDERS.keepApart,
+  },
+  {
     key: "penalties",
     title: "Penalties",
     example: DATA_PLACEHOLDERS.penalties,

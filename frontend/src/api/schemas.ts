@@ -36,10 +36,11 @@ export {
   zVehicle,
 };
 
-/** The matrix editors' content: the matrix fields without their null/undefined. */
+/** What these editors hold: their fields without null and undefined. */
 export const zDistanceMatrix = zRoutingConfig.shape.distance_matrix
   .unwrap()
   .unwrap();
+export const zKeepApart = zRoutingConfig.shape.keep_apart.unwrap().unwrap();
 export const zTimeMatrix = zRoutingConfig.shape.time_matrix.unwrap().unwrap();
 
 /** What `POST /model/solve` returns: the generated script's JSON, by `status`. */

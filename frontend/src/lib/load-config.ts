@@ -136,6 +136,7 @@ export const parseConfig = (
       vehicles: toEditorText(raw.vehicles),
       distanceMatrix: toEditorText(raw.distance_matrix),
       pickupsDeliveries: toEditorText(raw.pickups_deliveries),
+      keepApart: toEditorText(raw.keep_apart),
       penalties: toEditorText(raw.penalties),
       resources: toEditorText(raw.resources),
       timeMatrix: toEditorText(raw.time_matrix),

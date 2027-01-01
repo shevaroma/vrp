@@ -10,6 +10,7 @@ export interface BuilderEditors {
   vehicles: string;
   distanceMatrix: string;
   pickupsDeliveries: string;
+  keepApart: string;
   penalties: string;
   resources: string;
   timeMatrix: string;

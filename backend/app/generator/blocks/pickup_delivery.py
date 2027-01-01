@@ -1,11 +1,11 @@
 from app.models import RoutingConfig
 
+_TIMES = """
+# The longest rides below need times
+ensure_time_dimension()
+"""
 
-def generate_pickup_delivery_block(cfg: RoutingConfig) -> str:
-    if not cfg.pickups_deliveries:
-        return ""
-
-    return """
+_PAIRS = """
 # Pickup & delivery: same vehicle, pickup first
 distance_dimension = ensure_distance_dimension()
 pd_time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") else None
@@ -26,3 +26,34 @@ for pd in data.get("pickups_deliveries") or []:
         pickup_time = pd_time_dimension.CumulVar(pickup_index)
         solver.Add(pickup_time * served <= pd_time_dimension.CumulVar(delivery_index))
 """
+
+_LONGEST_RIDES = """
+# Longest rides: from the end of the pickup until the delivery starts
+for number, pd in enumerate(data.get("pickups_deliveries") or []):
+    limit = pd.get("max_ride_time")
+    if not limit:
+        continue
+    pickup, delivery = _node(pd["pickup_id"], "pickup_id"), _node(pd["delivery_id"], "delivery_id")
+    direct = travel_time(pickup, delivery, max(vehicle_speeds))
+    if direct > limit:
+        warnings.append(
+            f"The trip from {_label(pickup)} to {_label(delivery)} takes {direct}, "
+            f"more than its max_ride_time of {limit}."
+        )
+    limit += service_times[pickup]
+    # OR-Tools' own limit helps the search to find plans, but doesn't always hold.
+    pd_time_dimension.SetPickupToDeliveryLimitFunctionForPair(
+        lambda *_, limit=limit: limit, number
+    )
+    pickup_index, delivery_index = manager.NodeToIndex(pickup), manager.NodeToIndex(delivery)
+    ride = pd_time_dimension.CumulVar(delivery_index) - pd_time_dimension.CumulVar(pickup_index)
+    solver.Add(ride * routing.ActiveVar(pickup_index) <= limit)
+"""
+
+
+def generate_pickup_delivery_block(cfg: RoutingConfig) -> str:
+    if not cfg.pickups_deliveries:
+        return ""
+    if any(pair.max_ride_time for pair in cfg.pickups_deliveries):
+        return _TIMES + _PAIRS + _LONGEST_RIDES
+    return _PAIRS

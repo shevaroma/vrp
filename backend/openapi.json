@@ -448,6 +448,18 @@
             ],
             "title": "Skills"
           },
+          "goods": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goods",
+            "description": "Kind of goods, for `keep_apart`; without effect at a depot."
+          },
           "allowed_vehicle_ids": {
             "anyOf": [
               {
@@ -581,6 +593,20 @@
           "delivery_id": {
             "type": "integer",
             "title": "Delivery Id"
+          },
+          "max_ride_time": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Ride Time",
+            "description": "Longest time from the end of the pickup until the delivery starts; 0 or null = no limit"
           }
         },
         "additionalProperties": false,
@@ -929,6 +955,31 @@
               }
             ],
             "title": "Pickups Deliveries"
+          },
+          "keep_apart": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Apart",
+            "description": "Pairs of `goods` that are never on the same route."
           },
           "penalties": {
             "anyOf": [

@@ -7,6 +7,7 @@ const DEFAULT_EDITORS: BuilderEditors = {
   vehicles: "",
   distanceMatrix: "",
   pickupsDeliveries: "",
+  keepApart: "",
   penalties: "",
   resources: "",
   timeMatrix: "",
