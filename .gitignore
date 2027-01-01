@@ -3,7 +3,7 @@
 ._*
 **/.DS_Store
 
-.vscode/
+start.sh
 
 # caches
 backend/.pytest_cache/
