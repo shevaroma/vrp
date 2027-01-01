@@ -7,6 +7,7 @@ import itertools
 import json
 import math
 import random
+import re
 import subprocess
 import sys
 import time
@@ -86,7 +87,7 @@ def test_negative_string_demand_in_raw_config_is_rejected(line5: list[dict[str, 
     result = solve(cfg, raw_cfg=raw)
 
     assert result["status"] == "error"
-    assert "demand cannot be negative" in result["message"]
+    assert "`location 1 demand` cannot be negative" in result["message"]
 
 
 # --- depots ---------------------------------------------------------------
@@ -747,7 +748,7 @@ def test_ride_longer_than_its_limit_is_explained() -> None:
     result = solve(cfg)
     assert result["status"] == "no_solution"
     assert result["warnings"] == [
-        "The trip from location 1 to location 2 takes 40, more than its max_ride_time of 30."
+        "The trip from location 1 to location 2 takes 40, more than its `max_ride_time` of 30."
     ]
 
     result = solve({**cfg, "allow_partial_solution": True})
@@ -785,7 +786,7 @@ def test_unpaired_demand_in_raw_config_is_an_error(line5: list[dict[str, Any]]) 
     result = solve(cfg, raw_cfg=raw)
 
     assert result["status"] == "error"
-    assert "location 2 has demand" in result["message"]
+    assert "Location 2 has a `demand`" in result["message"]
 
 
 # --- skills ---------------------------------------------------------------
@@ -797,7 +798,9 @@ def test_stop_no_vehicle_may_serve_is_an_error() -> None:
     result = solve({"locations": locations, "vehicles": [{"id": 1, "skills": ["cold"]}]})
 
     assert result["status"] == "error"
-    assert result["message"] == "No vehicles meet skill/allow-list constraints for location 1"
+    assert result["message"] == (
+        "No vehicle may serve location 1. Check its `skills` and `allowed_vehicle_ids`."
+    )
 
 
 @pytest.mark.parametrize(
@@ -820,7 +823,9 @@ def test_penalty_on_another_stop_keeps_the_error() -> None:
     penalties = [{"location_id": 2, "penalty": 5}]
     result = solve({"locations": locations, "vehicles": [{"id": 1}], "penalties": penalties})
 
-    assert result["message"] == "No vehicles meet skill/allow-list constraints for location 1"
+    assert result["message"] == (
+        "No vehicle may serve location 1. Check its `skills` and `allowed_vehicle_ids`."
+    )
 
 
 def test_pair_is_dropped_when_no_vehicle_may_serve_one_half() -> None:
@@ -926,7 +931,9 @@ def test_errors_name_the_location() -> None:
     locations[1].update(id=7, name="Anna", skills=["crane"])
     result = solve({"locations": locations, "vehicles": [{"id": 1}]})
 
-    assert result["message"].endswith("for location 7 (Anna)")
+    assert result["message"] == (
+        "No vehicle may serve location 7 (Anna). Check its `skills` and `allowed_vehicle_ids`."
+    )
 
 
 # --- hand-edited configs ---------------------------------------------------
@@ -942,7 +949,7 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
     (
         "bool demand",
         lambda c: c["locations"][1].update(demand=True),
-        "Expected an integer, got True",
+        "`location 1 demand`: Expected a whole number, got True.",
     ),
     (
         "fractional demand",
@@ -952,151 +959,172 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
     (
         "text demand",
         lambda c: c["locations"][1].update(demand="many"),
-        "Expected an integer, got 'many'",
+        "Expected a whole number, got 'many'",
     ),
-    ("list demand", lambda c: c["locations"][1].update(demand=[1]), "Expected an integer, got [1]"),
+    (
+        "list demand",
+        lambda c: c["locations"][1].update(demand=[1]),
+        "Expected a whole number, got [1]",
+    ),
     ("no locations", lambda c: c.update(locations=[]), "at least one location"),
     ("no vehicles", lambda c: c.update(vehicles=[]), "at least one vehicle"),
-    ("location without id", lambda c: c["locations"][1].pop("id"), "locations[1] needs id"),
-    ("repeated id", lambda c: c["locations"][1].update(id=0), "Location ids must be unique"),
-    ("unknown depot", lambda c: c.update(depot_id=9), "depot_id 9 is not the id"),
-    ("unknown start", lambda c: c["vehicles"][0].update(start_id=9), "start_id 9 is not the id"),
-    ("old depot field", lambda c: c.update(depot_index=0), "use depot_id with a location id"),
+    ("location without id", lambda c: c["locations"][1].pop("id"), "`locations[1]` needs `id`"),
+    ("repeated id", lambda c: c["locations"][1].update(id=0), "Two locations have the `id` 0"),
+    ("unknown depot", lambda c: c.update(depot_id=9), "`depot_id` 9 is not the `id`"),
+    (
+        "unknown start",
+        lambda c: c["vehicles"][0].update(start_id=9),
+        "`start_id` 9 is not the `id`",
+    ),
+    (
+        "old depot field",
+        lambda c: c.update(depot_index=0),
+        "Use `depot_id` with the `id` of a location",
+    ),
     (
         "old start field",
         lambda c: c["vehicles"][0].update(start_index=0),
-        "use start_id with a location id",
+        "Use `start_id` with the `id` of a location",
     ),
     (
         "old penalty field",
         lambda c: c.update(penalties=[{"node": 3, "penalty": 5}]),
-        "penalties[0] has an unknown field 'node'",
+        "`penalties[0]` has an unknown field `node`",
     ),
-    ("missing matrix", lambda c: c.update(distance_metric="matrix"), "distance_matrix is required"),
+    ("missing matrix", lambda c: c.update(distance_metric="matrix"), "needs a `distance_matrix`"),
     (
         "non-square matrix",
         lambda c: c.update(distance_metric="matrix", distance_matrix=[[0]]),
-        "must be square",
+        "`distance_matrix` needs one row for each location (4), got 1",
     ),
-    ("negative speed", lambda c: c.update(speed=-1), "speed must be above 0"),
+    (
+        "short matrix row",
+        lambda c: c.update(time_matrix=[[0] * 4, [0] * 3, [0] * 4, [0] * 4]),
+        "Row 2 of `time_matrix` needs one value for each location (4), got 3",
+    ),
+    ("negative speed", lambda c: c.update(speed=-1), "`speed` must be above 0"),
     (
         "negative capacity",
         lambda c: c["vehicles"][0].update(capacity=-1),
-        "capacity cannot be negative",
+        "`vehicle 1 capacity` cannot be negative",
     ),
     (
         "zero penalty",
         lambda c: c["penalties"][0].update(penalty=0),
-        "penalties[0] penalty must be above 0",
+        "`penalties[0] penalty` must be above 0",
     ),
     (
         "penalty on the depot",
         lambda c: c["penalties"][0].update(location_id=0),
-        "a vehicle starts or ends at location 0",
+        "cannot be location 0, because it is a depot",
     ),
-    ("short resource usage", lambda c: c["resources"].update(usage=[0]), "Resource usage length 1"),
+    (
+        "short resource usage",
+        lambda c: c["resources"].update(usage=[0]),
+        "`usage` needs one value for each location (4), got 1",
+    ),
     (
         "extra resource capacity",
         lambda c: c["resources"].update(capacities=[1, 1]),
-        "Resource capacities length 2",
+        "`capacities` needs one value for each vehicle (1), got 2",
     ),
     (
         "unknown strategy",
         lambda c: c.update(solver_options={"first_solution_strategy": "FASTEST"}),
-        "Unsupported first_solution_strategy: FASTEST",
+        "`first_solution_strategy` cannot be `FASTEST`",
     ),
     (
         "misspelled field",
         lambda c: c["locations"][1].update(demnad=5),
-        "location 1 has an unknown field 'demnad'. Did you mean 'demand'?",
+        "`location 1` has an unknown field `demnad`. Did you mean `demand`?",
     ),
     (
         "misspelled goal",
         lambda c: c.update(objective={"weights": {"distnce": 1}}),
-        "Did you mean 'distance'?",
+        "Did you mean `distance`?",
     ),
     (
         "misspelled metric",
         lambda c: c.update(distance_metric="haversin"),
-        "Unsupported distance_metric: haversin",
+        "`distance_metric` cannot be `haversin`. Use one of `euclidean`",
     ),
-    ("missing x", lambda c: c["locations"][1].pop("x"), "location 1 needs x and y"),
+    ("missing x", lambda c: c["locations"][1].pop("x"), "Location 1 needs `x` and `y`"),
     (
         "latitude out of range",
         lambda c: (c.update(distance_metric="haversine"), c["locations"][1].update(y=91)),
-        "location 1 needs x = longitude",
+        "Location 1 needs its longitude",
     ),
     (
         "reversed time window",
         lambda c: c["locations"][1].update(time_window=[20, 10]),
-        "The time_window of location 1 ends before it starts",
+        "The `time_window` of location 1 ends before it starts",
     ),
     (
         "reversed break",
         lambda c: c["vehicles"][0].update(breaks=[{"duration": 5, "time_window": [20, 10]}]),
-        "The time_window of a break of vehicle 1 ends before it starts",
+        "The `time_window` of a break of vehicle 1 ends before it starts",
     ),
     (
         "break without a length",
         lambda c: c["vehicles"][0].update(breaks=[{"time_window": [10, 20]}]),
-        "vehicle 1 breaks[0] needs duration",
+        "`vehicle 1 breaks[0]` needs `duration`",
     ),
     (
         "breaks at the same time",
         lambda c: c["vehicles"][0].update(breaks=[{"duration": 15, "time_window": [10, 20]}] * 2),
-        "Two breaks of vehicle 1 always overlap",
+        "Vehicle 1 has two breaks that always overlap",
     ),
     (
         "goods kept apart from themselves",
         lambda c: c.update(keep_apart=[["food", "food"]]),
-        "keep_apart needs two different goods, got 'food' twice",
+        "`keep_apart` needs two different goods, got `food` twice",
     ),
     (
         "three goods kept apart at once",
         lambda c: c.update(keep_apart=[["food", "paint", "glue"]]),
-        "keep_apart[0] needs 2 values, got 3",
+        "`keep_apart[0]` needs 2 values, got 3",
     ),
     (
         "half a time window",
         lambda c: c["locations"][1].update(time_window=[20]),
-        "location 1 time_window needs 2 values, got 1",
+        "`location 1 time_window` needs 2 values, got 1",
     ),
     ("locations not in a list", lambda c: c.update(locations={"id": 1}), "Expected a list"),
     ("location not in brackets", lambda c: c.update(locations=[1]), "Expected fields"),
     (
         "negative service time",
         lambda c: c["locations"][1].update(service_time=-5),
-        "location 1 service_time cannot be negative",
+        "`location 1 service_time` cannot be negative",
     ),
     (
         "negative weight",
         lambda c: c.update(objective={"weights": {"distance": -1}}),
-        "objective weights distance cannot be negative",
+        "`objective weights distance` cannot be negative",
     ),
     (
         "repeated vehicle id",
         lambda c: c["vehicles"].append({"id": 1}),
-        "Vehicle ids must be unique",
+        "Two vehicles have the `id` 1",
     ),
     (
         "unknown allowed vehicle",
         lambda c: c["locations"][1].update(allowed_vehicle_ids=[9]),
-        "location 1 allows vehicles that don't exist: [9]",
+        "Location 1 allows vehicles that don't exist: 9.",
     ),
     (
         "loading time at a stop",
         lambda c: c["locations"][1].update(loading_time=5),
-        "location 1 has loading_time, but no vehicle starts or ends there",
+        "Location 1 has `loading_time`, but no vehicle starts or ends there",
     ),
     (
         "switch in quotes",
         lambda c: c["constraints"].update(capacity="false"),
-        "constraints capacity: Expected true or false, got 'false'",
+        "`constraints capacity`: Expected `true` or `false`, got 'false'",
     ),
     (
         "speed next to a time matrix",
         lambda c: c.update(speed=1, time_matrix=[[0] * 4] * 4),
-        "Use either time_matrix or speed",
+        "Use either `time_matrix` or `speed`",
     ),
     (
         "two penalties",
@@ -1116,12 +1144,12 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
     (
         "lateness without time windows",
         lambda c: c.update(objective={"weights": {"tardiness": 1}}),
-        "tardiness weight needs constraints.time_windows",
+        "`tardiness` weight needs `constraints.time_windows`",
     ),
     (
         "stops too close together",
         lambda c: c["locations"][1].update(x=0.1),
-        "location 0 and location 1 are 0.1 apart",
+        "Location 0 and location 1 are 0.1 apart",
     ),
     (
         "numbers too large",
@@ -1146,6 +1174,7 @@ def test_hand_edited_config_is_an_error(
 
     assert result["status"] == "error"
     assert message in result["message"]
+    assert re.fullmatch(r"[A-Z`].*[.?]", result["message"])
 
 
 # --- CLI ------------------------------------------------------------------
@@ -1194,7 +1223,7 @@ def test_cli_exit_code_shows_an_error(tmp_path: Path, line5: list[dict[str, Any]
 
     code, result = run({**cfg, "vehicels": []})
     assert (code, result["status"]) == (1, "error")
-    assert "Did you mean 'vehicles'?" in result["message"]
+    assert "Did you mean `vehicles`?" in result["message"]
     # Some Windows editors put a mark at the start of the file.
     code, result = run(cfg, encoding="utf-8-sig")
     assert (code, result["status"]) == (0, "success")
@@ -1206,7 +1235,7 @@ def test_cli_exit_code_shows_an_error(tmp_path: Path, line5: list[dict[str, Any]
         ([], None, "Usage: python generated_vrp.py <config.json>"),
         (["missing.json"], None, "Cannot read missing.json: No such file or directory"),
         (["config.json"], "{", "config.json is not valid JSON: Expecting property name"),
-        (["config.json"], "[]", "config.json must contain a JSON object"),
+        (["config.json"], "[]", "config.json must contain fields in curly brackets."),
     ],
     ids=["no argument", "missing file", "invalid JSON", "not an object"],
 )
@@ -1501,7 +1530,7 @@ def test_cost_that_rounds_to_zero_is_an_error() -> None:
         "penalties": [{"location_id": 1, "penalty": 1}],
     })
     assert result["status"] == "error"
-    assert result["message"] == "A cost of 1 rounds to 0 with distance_scale=1e-07."
+    assert result["message"] == "A cost of 1 rounds to 0 with a `distance_scale` of 1e-07."
 
 
 def test_distance_limit_is_not_rounded_up() -> None:
@@ -1680,7 +1709,7 @@ def test_real_coordinates_without_a_speed_in_raw_config_are_an_error() -> None:
     assert solve(cfg)["routes"][0]["arrival_times"] == [0, 12, 24]
     result = solve(cfg, raw_cfg={**cfg, "speed": None})
     assert result["status"] == "error"
-    assert "need a speed" in result["message"]
+    assert "need a `speed`" in result["message"]
 
 
 # --- defaults -------------------------------------------------------------

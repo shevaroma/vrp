@@ -94,7 +94,7 @@ async def operation_context(
             )
             response = JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                content={"detail": {"id": op_id, "error": "Internal server error"}},
+                content={"detail": {"id": op_id, "error": "Internal server error."}},
             )
 
     response.headers[OPERATION_ID_HEADER] = op_id

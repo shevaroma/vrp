@@ -27,20 +27,20 @@ def with_location(node: int, **fields: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("cfg", "message"),
     [
-        (config(vehicles=[{"id": 1, "fixed_cost": 9}]), "without a fixed_costs weight"),
-        (config(vehicles=[{"id": 1, "capacity": 9}]), "unless constraints.capacity is true"),
-        (with_location(1, time_window=[0, 9]), "unless constraints.time_windows is true"),
+        (config(vehicles=[{"id": 1, "fixed_cost": 9}]), "without a `fixed_costs` weight"),
+        (config(vehicles=[{"id": 1, "capacity": 9}]), "unless `constraints.capacity` is `true`"),
+        (with_location(1, time_window=[0, 9]), "unless `constraints.time_windows` is `true`"),
         (config(constraints={"time_windows": True}), "no location has one"),
         (
             config(distance_metric="matrix", distance_matrix=[[1] * 3] * 3, distance_scale=10),
             "distance scale has no effect",
         ),
-        (with_location(1, service_time=5), "no effect from: service_time"),
-        (config(time_matrix=[[1] * 3] * 3), "no effect from: time_matrix"),
-        (with_location(1, goods="food"), "Goods have no effect unless keep_apart"),
+        (with_location(1, service_time=5), "no effect from: `service_time`"),
+        (config(time_matrix=[[1] * 3] * 3), "no effect from: `time_matrix`"),
+        (with_location(1, goods="food"), "Goods have no effect unless `keep_apart`"),
         (
             {**with_location(1, goods="food"), "keep_apart": [["food", "paint"]]},
-            "goods that no location has: paint",
+            "goods that no location has: `paint`",
         ),
         (
             with_location(1, allowed_vehicle_ids=[], name="Shop"),
@@ -59,7 +59,7 @@ def with_location(node: int, **fields: Any) -> dict[str, Any]:
                 resources={"usage": [0, 1, 1], "capacities": [5]},
                 objective={"weights": {"distance": 1, "resource_usage": 1}},
             ),
-            "resource_usage weight doesn't change the routes",
+            "`resource_usage` weight doesn't change the routes",
         ),
     ],
 )
@@ -69,6 +69,7 @@ def test_setting_without_effect_gets_a_warning(cfg: dict[str, Any], message: str
     assert result["status"] == "success"
     [warning] = result["warnings"]
     assert re.search(message, warning)
+    assert re.fullmatch(r"[A-Z`].*\.", warning)
 
 
 def test_uneven_pair_demands_get_a_warning() -> None:
@@ -110,7 +111,7 @@ def test_script_warns_about_settings_it_was_generated_without() -> None:
         solver_options={"time_limit_seconds": 1},
     )
     [warning] = solve(config(), raw_cfg=raw)["warnings"]
-    assert "generated without capacity" in warning
+    assert "generated without `capacity`" in warning
 
 
 def test_used_settings_determine_the_script() -> None:

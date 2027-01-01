@@ -13,7 +13,14 @@ from pydantic import TypeAdapter, ValidationError
 from app import roads
 from app.generator.builder import build_script
 from app.generator.road_tables import RoadServerError
-from app.models import DistanceMetric, ErrorResponse, RoutingConfig, SolveResult, SolveSuccess
+from app.models import (
+    DistanceMetric,
+    ErrorResponse,
+    RoutingConfig,
+    SolveResult,
+    SolveSuccess,
+    sentence,
+)
 from app.solver_process import SolverProcessError, SolverTimeoutError, run_solver_script
 
 logger = logging.getLogger("vrp")
@@ -97,7 +104,7 @@ async def _road_tables(config: dict[str, Any], op_id: str) -> dict[str, Any]:
         raise _error(status.HTTP_502_BAD_GATEWAY, op_id, str(exc)) from None
     except ValueError as exc:
         raise RequestValidationError([
-            {"type": "value_error", "loc": ("body", "locations"), "msg": str(exc)}
+            {"type": "value_error", "loc": ("body", "locations"), "msg": sentence(str(exc))}
         ]) from None
 
 
@@ -137,8 +144,8 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
                 "type": "too_long",
                 "loc": ("body", "locations"),
                 "msg": (
-                    f"Solving in the app is limited to {settings.max_locations} locations "
-                    f"(got {len(cfg.locations)}); download the script to solve this locally."
+                    f"Solving in the app is limited to {settings.max_locations} locations, "
+                    f"got {len(cfg.locations)}. Download the script to solve this on your computer."
                 ),
             }
         ])
@@ -146,7 +153,7 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
         raise _error(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             op_id,
-            "All solver slots are busy; try again in a few seconds.",
+            "All solver slots are busy. Try again in a few seconds.",
             {"Retry-After": str(RETRY_AFTER_SECONDS)},
         )
 

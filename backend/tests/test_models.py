@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -55,7 +56,7 @@ def test_unknown_location_and_vehicle_fields_are_rejected() -> None:
 def test_time_window_must_be_ordered() -> None:
     cfg = base_cfg()
     cfg["locations"][1]["time_window"] = [10, 5]
-    assert_invalid(cfg, "start must be <= end")
+    assert_invalid(cfg, "ends before it starts")
 
 
 def breaks(*items: tuple[int, list[int]]) -> dict[str, Any]:
@@ -65,11 +66,11 @@ def breaks(*items: tuple[int, list[int]]) -> dict[str, Any]:
 
 def test_breaks_are_checked() -> None:
     RoutingConfig.model_validate(base_cfg(**breaks((10, [0, 20]), (10, [0, 20]))))
-    assert_invalid(base_cfg(**breaks((10, [20, 10]))), "start must be <= end")
+    assert_invalid(base_cfg(**breaks((10, [20, 10]))), "ends before it starts")
     assert_invalid(base_cfg(**breaks((0, [10, 20]))), "greater than 0")
     assert_invalid(
         base_cfg(**breaks((11, [10, 20]), (11, [10, 20]))),
-        "vehicle 1 has two breaks that always overlap",
+        "Vehicle 1 has two breaks that always overlap",
     )
 
 
@@ -132,26 +133,60 @@ def test_numeric_string_demand_is_coerced() -> None:
     [
         (
             {"locations": [{"id": 0, "x": 0, "y": 0}, {"id": 0, "x": 1, "y": 0}]},
-            "location ids must be unique",
+            "Two locations have the `id` 0",
         ),
-        ({"distance_metric": "matrix"}, "requires distance_matrix"),
-        ({"locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1}]}, "missing x/y coordinates"),
-        ({"depot_id": 9}, "depot_id 9 is not the id of any location"),
-        ({"vehicles": [{"id": 1, "end_id": 9}]}, "vehicle 1 end_id 9 is not the id"),
-        ({"penalties": [{"location_id": 9, "penalty": 5}]}, "location_id 9 is not the id"),
+        ({"distance_metric": "matrix"}, "needs a `distance_matrix`"),
+        ({"locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1}]}, "Location 1 needs `x` and `y`"),
+        ({"depot_id": 9}, "`depot_id` 9 is not the `id` of any location"),
+        ({"vehicles": [{"id": 1, "end_id": 9}]}, "`end_id` 9 is not the `id`"),
+        ({"penalties": [{"location_id": 9, "penalty": 5}]}, "`location_id` 9 is not the `id`"),
         (
             {"pickups_deliveries": [{"pickup_id": 1, "delivery_id": 1}]},
             "must be different locations",
         ),
-        ({"resources": {"usage": [0, 1], "capacities": [5]}}, "resource usage length 2"),
+        (
+            {"resources": {"usage": [0, 1], "capacities": [5]}},
+            r"`usage` needs one value for each location \(4\), got 2",
+        ),
         (
             {"resources": {"usage": [0, 1, 1, 1], "capacities": [5, 5]}},
-            "resource capacities length 2",
+            r"`capacities` needs one value for each vehicle \(1\), got 2",
         ),
     ],
 )
 def test_inconsistent_config_is_rejected(overrides: dict[str, Any], message: str) -> None:
     assert_invalid(base_cfg(**overrides), message)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "place"),
+    [
+        ({"locations": [*line_locations([0, 9]), {"id": 0, "x": 5, "y": 5}]}, "locations.2.id"),
+        ({"locations": [*line_locations([0, 9]), {"id": 5}]}, "locations.2"),
+        ({"vehicles": [{"id": 1}, {"id": 2, "start_id": 9}]}, "vehicles.1.start_id"),
+        ({"vehicles": [{"id": 1}, {"id": 1}]}, "vehicles.1.id"),
+        ({"time_matrix": [[0] * 4, [0] * 3, [0] * 4, [0] * 4]}, "time_matrix.1"),
+        ({"time_matrix": [[0] * 4] * 4, "speed": 2}, "speed"),
+        (
+            {"pickups_deliveries": [{"pickup_id": 1, "delivery_id": 0}]},
+            "pickups_deliveries.0.delivery_id",
+        ),
+        ({"penalties": [{"location_id": 1, "penalty": 5}] * 2}, "penalties.1.location_id"),
+        ({"keep_apart": [["food", "paint"], ["food", "food"]]}, "keep_apart.1"),
+        ({"resources": {"usage": [1], "capacities": [1]}}, "resources.usage"),
+        ({"locations": line_locations([0, 0.1, 9])}, "distance_scale"),
+        (
+            {"vehicles": [{"id": 1, "breaks": [{"duration": 1, "time_window": [9, 1]}]}]},
+            "vehicles.0.breaks.0.time_window",
+        ),
+    ],
+)
+def test_mistakes_say_where_they_are(overrides: dict[str, Any], place: str) -> None:
+    with pytest.raises(ValidationError) as caught:
+        RoutingConfig.model_validate(base_cfg(**overrides))
+    [error] = caught.value.errors()
+    assert ".".join(map(str, error["loc"])) == place
+    assert re.fullmatch(r"Value error, [A-Z`].*\.", error["msg"])
 
 
 def test_description_may_be_null() -> None:
@@ -160,21 +195,22 @@ def test_description_may_be_null() -> None:
 
 def test_penalty_on_the_depot_is_rejected() -> None:
     assert_invalid(
-        base_cfg(penalties=[{"location_id": 0, "penalty": 5}]), "location 0 is a depot, not a stop"
+        base_cfg(penalties=[{"location_id": 0, "penalty": 5}]),
+        "cannot be location 0, because it is a depot",
     )
 
 
 def test_pickup_where_a_vehicle_ends_is_rejected() -> None:
     cfg = base_cfg(pickups_deliveries=[{"pickup_id": 3, "delivery_id": 1}])
     cfg["vehicles"][0]["end_id"] = 3
-    assert_invalid(cfg, "location 3 is a depot, not a stop")
+    assert_invalid(cfg, "cannot be location 3, because it is a depot")
 
 
 def test_an_unused_depot_is_not_a_stop() -> None:
     cfg = base_cfg(depot_id=0, vehicles=[{"id": 1, "start_id": 1, "end_id": 1}])
     cfg["locations"][0]["loading_time"] = 5
     RoutingConfig.model_validate(cfg)
-    assert_invalid({**cfg, "penalties": [{"location_id": 0, "penalty": 5}]}, "is a depot")
+    assert_invalid({**cfg, "penalties": [{"location_id": 0, "penalty": 5}]}, "it is a depot")
 
 
 def test_location_in_two_pairs_is_rejected() -> None:
@@ -185,13 +221,13 @@ def test_location_in_two_pairs_is_rejected() -> None:
 def test_errors_include_the_location_name() -> None:
     cfg = base_cfg()
     cfg["locations"][2].update(name="Anna", loading_slots=2)
-    assert_invalid(cfg, r"location 2 \(Anna\) has loading_slots")
+    assert_invalid(cfg, r"Location 2 \(Anna\) has `loading_slots`")
 
 
 def test_unpaired_demand_is_rejected_when_capacity_counts_pair_loads() -> None:
     pairs = [{"pickup_id": 1, "delivery_id": 2}]  # leaves location 3 with demand 1
     cfg = base_cfg(pickups_deliveries=pairs, constraints={"capacity": True})
-    assert_invalid(cfg, "location 3 has demand but is not in a pickup/delivery pair")
+    assert_invalid(cfg, "Location 3 has a `demand`, but is not in a pickup/delivery pair")
 
     RoutingConfig.model_validate(base_cfg(pickups_deliveries=pairs))  # capacity is off
     RoutingConfig.model_validate(base_cfg(constraints={"capacity": True}))  # no pairs
@@ -209,12 +245,12 @@ def test_loading_metadata_on_customer_is_rejected() -> None:
 def test_allowed_vehicle_ids_must_exist() -> None:
     cfg = base_cfg()
     cfg["locations"][1]["allowed_vehicle_ids"] = [99]
-    assert_invalid(cfg, "unknown vehicle ids")
+    assert_invalid(cfg, "allows vehicles that don't exist: 99")
 
 
 def test_duplicate_ids_are_rejected() -> None:
     cfg = base_cfg(vehicles=[{"id": 1}, {"id": 1}])
-    assert_invalid(cfg, "vehicle ids must be unique")
+    assert_invalid(cfg, "Two vehicles have the `id` 1")
 
 
 def test_reserved_resource_name_is_rejected() -> None:
@@ -230,7 +266,7 @@ def test_coordinates_that_round_to_zero_need_distance_scale() -> None:
 
 def test_real_coordinates_need_a_speed_when_times_are_used() -> None:
     cfg = base_cfg(distance_metric="haversine", constraints={"time_windows": True})
-    assert_invalid(cfg, "real coordinates need an average speed when times are used")
+    assert_invalid(cfg, "Real coordinates need an average speed when times are used")
     assert_invalid(
         {**cfg, "vehicles": [{"id": 1, "speed": 500}, {"id": 2}]}, "need an average speed"
     )
@@ -352,14 +388,16 @@ def test_precision_check_scales_to_many_locations_at_one_point() -> None:
 def test_time_matrix_and_speed_are_exclusive() -> None:
     matrix = [[0, 1, 1, 1], [1, 0, 1, 1], [1, 1, 0, 1], [1, 1, 1, 0]]
     RoutingConfig.model_validate(base_cfg(time_matrix=matrix))
-    assert_invalid(base_cfg(time_matrix=matrix, speed=2), "either time_matrix or speed")
+    assert_invalid(base_cfg(time_matrix=matrix, speed=2), "either `time_matrix` or `speed`")
     cfg = base_cfg(time_matrix=matrix)
     cfg["vehicles"][0]["speed"] = 2
-    assert_invalid(cfg, "either time_matrix or speed")
+    assert_invalid(cfg, "either `time_matrix` or `speed`")
 
 
 def test_time_matrix_must_be_square() -> None:
-    assert_invalid(base_cfg(time_matrix=[[0, 1], [1, 0]]), "time_matrix must be square")
+    assert_invalid(
+        base_cfg(time_matrix=[[0, 1], [1, 0]]), "`time_matrix` needs one row for each location"
+    )
 
 
 @pytest.mark.parametrize("speed", [0, -1])

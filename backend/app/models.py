@@ -10,6 +10,7 @@ from pydantic import (
     Field,
     PositiveFloat,
     PositiveInt,
+    ValidationError,
     field_validator,
     model_validator,
 )
@@ -82,9 +83,22 @@ Quantity = Annotated[int, Field(ge=0, le=MAX_NUMBER)]
 Coordinate = Annotated[float, Field(ge=-MAX_NUMBER, le=MAX_NUMBER)]
 
 
+def sentence(text: str) -> str:
+    """`text` with a capital first letter, for messages that start with a location."""
+    return text[:1].upper() + text[1:]
+
+
+def _mistake(message: str, *loc: str | int) -> ValidationError:
+    """A mistake at `loc` in the request."""
+    context = {"error": sentence(message)}
+    return ValidationError.from_exception_data(
+        "RoutingConfig", [{"type": "value_error", "loc": loc, "input": None, "ctx": context}]
+    )
+
+
 def _ordered(window: tuple[int, int]) -> tuple[int, int]:
     if window[0] > window[1]:
-        raise ValueError("time_window start must be <= end")
+        raise ValueError("The `time_window` ends before it starts.")
     return window
 
 
@@ -190,7 +204,7 @@ class Objective(_Model):
     def integer_weights(cls, value: dict[str, float] | None) -> dict[str, float] | None:
         for name, weight in (value or {}).items():
             if name in _INTEGER_WEIGHTS and not float(weight).is_integer():
-                raise ValueError(f"objective weight {name!r} must be a whole number")
+                raise ValueError(f"The `{name}` weight must be a whole number.")
         return value
 
 
@@ -217,7 +231,7 @@ class ResourceConstraint(_Model):
     @field_validator("name")
     def name_not_reserved(cls, value: str | None) -> str | None:
         if value in _RESERVED_DIMENSIONS:
-            raise ValueError(f"resource name {value!r} is reserved; pick another name")
+            raise ValueError(f"The name `{value}` is reserved. Pick another one.")
         return value
 
 
@@ -246,8 +260,8 @@ class SolverOptions(_Model):
             and self.time_limit_seconds == 0
         ):
             raise ValueError(
-                f"local_search_metaheuristic {self.local_search_metaheuristic.value} never "
-                "stops on its own; set time_limit_seconds above 0"
+                f"`{self.local_search_metaheuristic.value}` never stops on its own. "
+                "Set `time_limit_seconds` above 0."
             )
         return self
 
@@ -338,11 +352,11 @@ class RoutingConfig(_Model):
         if value is None:
             return value
         if "\x00" in value:
-            raise ValueError("description cannot contain NUL characters")
+            raise ValueError("The description cannot contain NUL characters.")
         try:
             value.encode("utf-8")
         except UnicodeEncodeError:
-            raise ValueError("description cannot contain lone surrogate characters") from None
+            raise ValueError("The description cannot contain lone surrogate characters.") from None
         return value
 
     def end_ids(self) -> set[int]:
@@ -387,50 +401,65 @@ class RoutingConfig(_Model):
     @model_validator(mode="after")
     def validate_consistency(self) -> Self:
         num_locations = len(self.locations)
-        by_id = {loc.id: loc for loc in self.locations}
-        if len(by_id) != num_locations:
-            raise ValueError("location ids must be unique")
+        by_id: dict[int, Location] = {}
+        for index, loc in enumerate(self.locations):
+            if loc.id in by_id:
+                raise _mistake(f"Two locations have the `id` {loc.id}.", "locations", index, "id")
+            by_id[loc.id] = loc
 
-        def check_location(field: str, location_id: int | None) -> None:
+        def check_location(location_id: int | None, *place: str | int) -> None:
             if location_id is not None and location_id not in by_id:
-                raise ValueError(f"{field} {location_id} is not the id of any location")
+                raise _mistake(
+                    f"`{place[-1]}` {location_id} is not the `id` of any location.", *place
+                )
 
-        check_location("depot_id", self.depot_id)
-        for vehicle in self.vehicles:
-            check_location(f"vehicle {vehicle.id} start_id", vehicle.start_id)
-            check_location(f"vehicle {vehicle.id} end_id", vehicle.end_id)
-
-        vehicle_ids = {v.id for v in self.vehicles}
-        if len(vehicle_ids) != len(self.vehicles):
-            raise ValueError("vehicle ids must be unique")
-
-        for vehicle in self.vehicles:
+        check_location(self.depot_id, "depot_id")
+        vehicle_ids: set[int] = set()
+        for index, vehicle in enumerate(self.vehicles):
+            check_location(vehicle.start_id, "vehicles", index, "start_id")
+            check_location(vehicle.end_id, "vehicles", index, "end_id")
+            if vehicle.id in vehicle_ids:
+                raise _mistake(f"Two vehicles have the `id` {vehicle.id}.", "vehicles", index, "id")
+            vehicle_ids.add(vehicle.id)
             for first, second in itertools.combinations(vehicle.breaks or [], 2):
                 if not first.fits_with(second):
-                    raise ValueError(
-                        f"vehicle {vehicle.id} has two breaks that always overlap; "
-                        "give them different times"
+                    raise _mistake(
+                        f"Vehicle {vehicle.id} has two breaks that always overlap. "
+                        "Give them different times.",
+                        "vehicles",
+                        index,
+                        "breaks",
                     )
 
         def check_square(name: str, matrix: list[list[int]]) -> None:
-            if len(matrix) != num_locations or any(len(row) != num_locations for row in matrix):
-                raise ValueError(f"{name} must be square with size == number of locations")
+            each = f"for each location ({num_locations})"
+            if len(matrix) != num_locations:
+                raise _mistake(f"`{name}` needs one row {each}, got {len(matrix)}.", name)
+            for index, row in enumerate(matrix):
+                if len(row) != num_locations:
+                    raise _mistake(
+                        f"Row {index + 1} of `{name}` needs one value {each}, got {len(row)}.",
+                        name,
+                        index,
+                    )
 
         if self.distance_metric == DistanceMetric.MATRIX:
             if self.distance_matrix is None:
-                raise ValueError("distance_metric='matrix' requires distance_matrix data")
+                raise _mistake("The `matrix` metric needs a `distance_matrix`.", "distance_metric")
             check_square("distance_matrix", self.distance_matrix)
         else:
-            for loc in self.locations:
+            for index, loc in enumerate(self.locations):
                 if loc.x is None or loc.y is None:
-                    raise ValueError(
-                        f"{loc.label()} is missing x/y coordinates required for {self.distance_metric} distance metric"
-                    )
+                    raise _mistake(f"{loc.label()} needs `x` and `y`.", "locations", index)
                 if self.distance_metric in _REAL_COORDINATES and not (
                     -180 <= loc.x <= 180 and -90 <= loc.y <= 90
                 ):
-                    raise ValueError(
-                        f"{loc.label()} needs x = longitude in [-180, 180] and y = latitude in [-90, 90] for the {self.distance_metric} metric"
+                    raise _mistake(
+                        f"{loc.label()} needs its longitude, from -180 to 180, as `x`, and its "
+                        "latitude, from -90 to 90, as `y`.",
+                        "locations",
+                        index,
+                        "x" if abs(loc.x) > 180 else "y",
                     )
             if self.distance_metric == DistanceMetric.ROADS:
                 self._check_roads()
@@ -439,8 +468,7 @@ class RoutingConfig(_Model):
 
         if self.time_matrix is not None:
             check_square("time_matrix", self.time_matrix)
-            if self.speed is not None or any(v.speed is not None for v in self.vehicles):
-                raise ValueError("use either time_matrix or speed, not both")
+            self._check_no_speed("Use either `time_matrix` or `speed`, not both.")
 
         has_speeds = self.speed is not None or all(v.speed is not None for v in self.vehicles)
         if (
@@ -449,103 +477,140 @@ class RoutingConfig(_Model):
             and not has_speeds
             and self.uses_time()
         ):
-            raise ValueError(
-                "real coordinates need an average speed when times are used, e.g. 35 km/h "
-                "(in JSON: speed 583, in meters per minute)"
+            raise _mistake(
+                "Real coordinates need an average speed when times are used, for example 35 km/h. "
+                "In a file, that is a `speed` of 583, in meters per minute.",
+                "speed",
             )
 
         depot_ids = self.depot_ids()
 
-        for loc in self.locations:
-            has_loading = (
-                loc.loading_slots is not None
-                or loc.loading_time is not None
-                or loc.unloading_time is not None
-            )
-            if has_loading and loc.id not in depot_ids:
-                raise ValueError(
-                    f"{loc.label()} has loading_slots/loading_time/unloading_time but no vehicle starts or ends there"
-                )
-            unknown = set(loc.allowed_vehicle_ids or []) - vehicle_ids
+        for index, loc in enumerate(self.locations):
+            for field in ("loading_slots", "loading_time", "unloading_time"):
+                if getattr(loc, field) is not None and loc.id not in depot_ids:
+                    raise _mistake(
+                        f"{loc.label()} has `{field}`, but no vehicle starts or ends there.",
+                        "locations",
+                        index,
+                        field,
+                    )
+            unknown = sorted(set(loc.allowed_vehicle_ids or []) - vehicle_ids)
             if unknown:
-                raise ValueError(
-                    f"{loc.label()} allowed_vehicle_ids reference unknown vehicle ids {sorted(unknown)}"
+                raise _mistake(
+                    f"{loc.label()} allows vehicles that don't exist: "
+                    f"{', '.join(map(str, unknown))}.",
+                    "locations",
+                    index,
+                    "allowed_vehicle_ids",
                 )
 
-        def check_visit(field: str, location_id: int, seen: set[int], repeated: str) -> None:
-            check_location(field, location_id)
+        def check_visit(location_id: int, seen: set[int], repeated: str, *place: str | int) -> None:
+            check_location(location_id, *place)
             label = by_id[location_id].label()
             if location_id in depot_ids:
-                raise ValueError(f"{field}: {label} is a depot, not a stop")
+                raise _mistake(f"`{place[-1]}` cannot be {label}, because it is a depot.", *place)
             if location_id in seen:
-                raise ValueError(f"{label} {repeated}")
+                raise _mistake(f"{label} {repeated}", *place)
             seen.add(location_id)
 
+        pairs = self.pickups_deliveries or []
         paired: set[int] = set()
-        for pair in self.pickups_deliveries or []:
+        for index, pair in enumerate(pairs):
+            place = ("pickups_deliveries", index)
             if pair.pickup_id == pair.delivery_id:
-                raise ValueError("pickup_id and delivery_id must be different locations")
-            repeated = "is in more than one pickup/delivery pair"
-            check_visit("pickup_id", pair.pickup_id, paired, repeated)
-            check_visit("delivery_id", pair.delivery_id, paired, repeated)
+                raise _mistake(
+                    "`pickup_id` and `delivery_id` must be different locations.",
+                    *place,
+                    "delivery_id",
+                )
+            repeated = "is in more than one pickup/delivery pair."
+            check_visit(pair.pickup_id, paired, repeated, *place, "pickup_id")
+            check_visit(pair.delivery_id, paired, repeated, *place, "delivery_id")
         if paired and self.constraints.capacity:
-            for loc in self.locations:
+            for index, loc in enumerate(self.locations):
                 if loc.demand and loc.id not in paired and loc.id not in depot_ids:
-                    raise ValueError(
-                        f"{loc.label()} has demand but is not in a pickup/delivery pair; "
-                        "capacity counts pair loads only when pickups_deliveries is set"
+                    raise _mistake(
+                        f"{loc.label()} has a `demand`, but is not in a pickup/delivery pair. "
+                        "Once there are pairs, every `demand` has to belong to one.",
+                        "locations",
+                        index,
+                        "demand",
                     )
 
-        for first, second in self.keep_apart or []:
+        for index, (first, second) in enumerate(self.keep_apart or []):
             if first == second:
-                raise ValueError(f"keep_apart needs two different goods, got {first!r} twice")
-            for pair in self.pickups_deliveries or []:
+                raise _mistake(
+                    f"`keep_apart` needs two different goods, got `{first}` twice.",
+                    "keep_apart",
+                    index,
+                )
+            for number, pair in enumerate(pairs):
                 pickup, delivery = by_id[pair.pickup_id], by_id[pair.delivery_id]
                 if {pickup.goods, delivery.goods} == {first, second}:
-                    raise ValueError(
-                        f"the pickup at {pickup.label()} and its delivery at {delivery.label()} "
-                        "have goods that are kept apart"
+                    raise _mistake(
+                        f"The pickup at {pickup.label()} and its delivery at {delivery.label()} "
+                        "have goods that are kept apart.",
+                        "pickups_deliveries",
+                        number,
                     )
 
         penalized: set[int] = set()
-        for entry in self.penalties or []:
+        for index, entry in enumerate(self.penalties or []):
             check_visit(
-                "penalty location_id", entry.location_id, penalized, "has more than one penalty"
+                entry.location_id,
+                penalized,
+                "has more than one penalty.",
+                "penalties",
+                index,
+                "location_id",
             )
 
         if self.resources:
-            usage_len = len(self.resources.usage)
-            if usage_len != num_locations:
-                raise ValueError(
-                    f"resource usage length {usage_len} must match number of locations {num_locations}"
-                )
-            capacities_len = len(self.resources.capacities)
-            if capacities_len != len(self.vehicles):
-                raise ValueError(
-                    f"resource capacities length {capacities_len} must match number of vehicles {len(self.vehicles)}"
-                )
+            for field, values, owner, count in (
+                ("usage", self.resources.usage, "location", num_locations),
+                ("capacities", self.resources.capacities, "vehicle", len(self.vehicles)),
+            ):
+                if len(values) != count:
+                    raise _mistake(
+                        f"`{field}` needs one value for each {owner} ({count}), got {len(values)}.",
+                        "resources",
+                        field,
+                    )
 
         weights = self.objective.weights or {}
-        if weights.get("tardiness") and not self.constraints.time_windows:
-            raise ValueError("tardiness objective requires constraints.time_windows")
-        if weights.get("resource_usage") and not self.resources:
-            raise ValueError("resource_usage objective requires resources")
+        for name, needed, given in (
+            ("tardiness", "constraints.time_windows", self.constraints.time_windows),
+            ("resource_usage", "resources", self.resources),
+        ):
+            if weights.get(name) and not given:
+                raise _mistake(
+                    f"The `{name}` weight needs `{needed}`.", "objective", "weights", name
+                )
 
         self._check_totals()
         return self
 
+    def _check_no_speed(self, message: str) -> None:
+        if self.speed is not None:
+            raise _mistake(message, "speed")
+        for index, vehicle in enumerate(self.vehicles):
+            if vehicle.speed is not None:
+                raise _mistake(message, "vehicles", index, "speed")
+
     def _check_roads(self) -> None:
         if len(self.locations) > MAX_ROAD_LOCATIONS:
-            raise ValueError(
-                f"real roads work with up to {MAX_ROAD_LOCATIONS} locations "
-                f"(got {len(self.locations)}); use haversine for straight lines"
+            raise _mistake(
+                f"Real roads work with up to {MAX_ROAD_LOCATIONS} locations, "
+                f"got {len(self.locations)}. Use `haversine` for straight lines.",
+                "distance_metric",
             )
-        if any(item.speed is not None for item in (self, *self.vehicles)):
-            raise ValueError("real roads come with their own travel times; remove speed")
+        self._check_no_speed("Real roads come with their own travel times. Remove the `speed`.")
         if self.time_matrix is None and self._road_time_unit() is None and self.uses_time():
-            raise ValueError(
-                "real roads need road_options.time_unit (seconds, minutes or hours) "
-                "when times are used"
+            raise _mistake(
+                "Real roads need the unit of your times: `seconds`, `minutes` or `hours`. "
+                "In a file, set `time_unit` in `road_options`.",
+                "road_options",
+                "time_unit",
             )
 
     def _check_totals(self) -> None:
@@ -602,9 +667,9 @@ class RoutingConfig(_Model):
         }
         for label, total in totals.items():
             if total > MAX_TOTAL:
-                raise ValueError(
-                    f"{label} could add up to {total:.2g}, more than the solver can handle; "
-                    "use smaller numbers"
+                raise _mistake(
+                    f"The {label} could add up to {total:.2g}, more than the solver can handle. "
+                    "Use smaller numbers."
                 )
 
     def _check_distance_precision(self) -> None:
@@ -629,11 +694,12 @@ class RoutingConfig(_Model):
                 for i in grid.get(near, ()):
                     distance = measure(coords[i], coords[j])
                     if distance > 0 and round(distance * self.distance_scale) == 0:
-                        raise ValueError(
+                        raise _mistake(
                             f"{self.locations[i].label()} and {self.locations[j].label()} "
-                            f"are {distance:.4g} apart, which rounds "
-                            f"to 0 with distance_scale={self.distance_scale:g}; increase "
-                            "distance_scale (e.g. 1000) so distances keep their precision"
+                            f"are {distance:.4g} apart, which rounds to 0 with a "
+                            f"`distance_scale` of {self.distance_scale:g}. Raise it, for example "
+                            "to 1000, to keep more decimals.",
+                            "distance_scale",
                         )
             grid.setdefault(bucket, []).append(j)
 

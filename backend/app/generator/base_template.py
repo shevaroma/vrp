@@ -10,6 +10,7 @@ import time
 import urllib.error
 import urllib.request
 from array import array
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -34,19 +35,19 @@ def _coerce_int(value: Any, *, default: int = 0) -> int:
     if value is None:
         return default
     if isinstance(value, bool):
-        raise ValueError(f"Expected an integer, got {value!r}")
+        raise ValueError(f"Expected a whole number, got {value!r}.")
     if isinstance(value, int):
         return value
     if isinstance(value, float):
         if not value.is_integer():
-            raise ValueError(f"Expected a whole number, got {value!r}")
+            raise ValueError(f"Expected a whole number, got {value!r}.")
         return int(value)
     if isinstance(value, str):
         try:
             return _coerce_int(float(value.strip()))
         except ValueError as exc:
-            raise ValueError(f"Expected an integer, got {value!r}") from exc
-    raise ValueError(f"Expected an integer, got {value!r}")
+            raise ValueError(f"Expected a whole number, got {value!r}.") from exc
+    raise ValueError(f"Expected a whole number, got {value!r}.")
 
 
 __DATA_FUNCTIONS__
@@ -118,7 +119,7 @@ def _solve(
     def _node(value: Any, field: str) -> int:
         node = None if value is None else nodes_by_id.get(_coerce_int(value))
         if node is None:
-            raise ValueError(f"{field} {value} is not the id of any location.")
+            raise ValueError(f"`{field}` {value} is not the `id` of any location.")
         return node
 
     def _label(node: int) -> str:
@@ -161,7 +162,7 @@ def _solve(
                 near = next(i for i, d in enumerate(row) if d == 0 and exact[i])
                 raise ValueError(
                     f"{_label(node)} and {_label(near)} are {exact[near]:.4g} apart, which rounds "
-                    f"to 0 with distance_scale={distance_scale:g}; increase distance_scale."
+                    f"to 0 with a `distance_scale` of {distance_scale:g}. Raise it to keep more decimals."
                 )
 
     time_matrix = data.get("time_matrix") or None
@@ -254,7 +255,7 @@ def _solve(
         units = round(value * distance_scale * cost_precision)
         if value > 0 and units == 0:
             raise ValueError(
-                f"A cost of {value:g} rounds to 0 with distance_scale={distance_scale:g}."
+                f"A cost of {value:g} rounds to 0 with a `distance_scale` of {distance_scale:g}."
             )
         return units
 
@@ -281,7 +282,7 @@ def _solve(
     distance_callback_index = routing.RegisterTransitMatrix(dist_matrix)
     cost_per_distance = distance_weight * cost_precision
     if distance_weight > 0 and round(cost_per_distance) == 0:
-        raise ValueError(f"The distance weight {distance_weight:g} is too small.")
+        raise ValueError(f"The `distance` weight {distance_weight:g} is too small.")
     routing.SetArcCostEvaluatorOfAllVehicles(
         distance_callback_index
         if cost_per_distance == 1
@@ -319,9 +320,9 @@ def _solve(
     def check_travel_times() -> None:
         has_speeds = data.get("speed") or all(v.get("speed") for v in vehicles)
         if metric == "haversine" and not has_speeds:
-            raise ValueError("Real coordinates need a speed, in meters per time unit.")
+            raise ValueError("Real coordinates need a `speed`, in meters per time unit.")
         if metric == "roads" and time_matrix is None:
-            raise ValueError("Real roads need a time_unit in road_options.")
+            raise ValueError("Real roads need a `time_unit` in `road_options`.")
         fastest = max(vehicle_speeds)
         trips = [(a, b) for a, row in enumerate(lengths) for b, length in enumerate(row) if length]
         moves = len(trips)
@@ -329,7 +330,7 @@ def _solve(
         if instant * 2 >= max(moves, 1):
             raise ValueError(
                 f"{instant} of {moves} trips are shorter than half a time unit and would take "
-                "no time; use a smaller time unit (e.g. seconds instead of minutes)."
+                "no time. Use a smaller time unit, such as seconds instead of minutes."
             )
 
     def ensure_time_dimension() -> Any:
@@ -384,7 +385,7 @@ def _solve(
 
     def visit_index(node: int, field: str) -> int:
         if node in depot_nodes:
-            raise ValueError(f"{field}: a vehicle starts or ends at {_label(node)}.")
+            raise ValueError(f"`{field}` cannot be {_label(node)}, because it is a depot.")
         return manager.NodeToIndex(node)
 
 __BLOCKS__
@@ -404,7 +405,7 @@ __BLOCKS__
     def _enum_value(enum: Any, option: str, default: str) -> int:
         name = str(solver_options.get(option) or default).strip().upper()
         if name not in enum.Value.keys():
-            raise ValueError(f"Unsupported {option}: {name}")
+            raise ValueError(f"`{option}` cannot be `{name}`.")
         return enum.Value.Value(name)
 
     search_params.first_solution_strategy = _enum_value(
@@ -423,7 +424,7 @@ __BLOCKS__
     if time_limit_seconds > 0:
         search_params.time_limit.FromSeconds(time_limit_seconds)
     elif not stops_by_itself:
-        raise ValueError("local_search_metaheuristic needs a time_limit_seconds above 0.")
+        raise ValueError("`local_search_metaheuristic` needs a `time_limit_seconds` above 0.")
     search_params.log_search = bool(solver_options.get("log_search", False))
     # OR-Tools' time optimizer shortens the longest route without seeing how late stops get,
     # and starts routes with breaks at any time that fits, often much too late.
@@ -576,13 +577,13 @@ __BLOCKS__
             }
         warnings.append(
             f"Time ran out with {len(dropped_location_ids)} "
-            f"{'stop' if len(dropped_location_ids) == 1 else 'stops'} skipped; "
-            "a longer time limit may serve more of them."
+            f"{'stop' if len(dropped_location_ids) == 1 else 'stops'} skipped. "
+            "A longer time limit may serve more of them."
         )
     if instant_trips:
         warnings.append(
             f"Trips shorter than half a time unit, which count as 0: {instant_trips}. "
-            "A smaller time unit (e.g. seconds instead of minutes) is more exact."
+            "A smaller time unit, such as seconds instead of minutes, is more exact."
         )
 
     # Leave out costs that exist only inside the solver.
@@ -637,10 +638,11 @@ def solve_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
     try:
         return solve_from_data(cfg)
     except (ValueError, KeyError) as e:
+        message = str(e)
         return {
             "status": "error",
             "error_type": e.__class__.__name__,
-            "message": str(e),
+            "message": message[:1].upper() + message[1:],  # some start with a location
         }
 
 
@@ -651,11 +653,11 @@ def main() -> None:
     try:
         cfg = json.loads(path.read_text(encoding="utf-8-sig"))
     except OSError as exc:
-        sys.exit(f"Cannot read {path}: {exc.strerror or exc}")
+        sys.exit(f"Cannot read {path}: {exc.strerror or exc}.")
     except ValueError as exc:
-        sys.exit(f"{path} is not valid JSON: {exc}")
+        sys.exit(f"{path} is not valid JSON: {exc}.")
     if not isinstance(cfg, dict):
-        sys.exit(f"{path} must contain a JSON object")
+        sys.exit(f"{path} must contain fields in curly brackets.")
 
     result = solve_from_config(cfg)
     json.dump(result, sys.stdout, indent=2, default=str)

@@ -24,7 +24,7 @@ for node, loc in enumerate(locations):
     if node in paired_nodes or node in depot_nodes:
         continue
     if _coerce_int(loc.get("demand"), default=0) > 0:
-        raise ValueError(f"{_label(node)} has demand but is not in a pickup/delivery pair.")
+        raise ValueError(f"{_label(node)} has a `demand`, but is not in a pickup/delivery pair.")
 
 load_callback_index = register_node_transit(pdp_demands)
 

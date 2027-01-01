@@ -49,7 +49,7 @@ def test_invalid_config_returns_422_with_operation_id() -> None:
     assert response.status_code == 422
     detail = response.json()["detail"]
     assert detail["id"] == response.headers["x-operation-id"]
-    assert "depot_id 5 is not the id of any location" in detail["errors"][0]["msg"]
+    assert "`depot_id` 5 is not the `id` of any location." in detail["errors"][0]["msg"]
     # the request body is not echoed back
     assert all("input" not in error for error in detail["errors"])
 
@@ -59,7 +59,7 @@ def test_validate_reports_errors_without_solving() -> None:
 
     response = client.post("/model/validate", json=payload(depot_id=5))
     assert response.status_code == 422
-    assert "depot_id 5" in response.json()["detail"]["errors"][0]["msg"]
+    assert response.json()["detail"]["errors"][0]["loc"] == ["body", "depot_id"]
 
 
 def test_malformed_json_returns_422() -> None:
@@ -116,7 +116,7 @@ def test_unexpected_error_returns_500_with_operation_id(
 
     assert response.status_code == 500
     assert response.json() == {
-        "detail": {"id": response.headers["x-operation-id"], "error": "Internal server error"}
+        "detail": {"id": response.headers["x-operation-id"], "error": "Internal server error."}
     }
 
 
@@ -174,7 +174,7 @@ def test_solve_returns_the_script_error() -> None:
     response = client.post("/model/solve", json=cfg)
     assert response.status_code == 200
     assert response.json()["status"] == "error"
-    assert "No vehicles meet skill" in response.json()["message"]
+    assert "No vehicle may serve" in response.json()["message"]
 
 
 def test_openapi_documents_the_request_body() -> None:
@@ -222,7 +222,9 @@ def test_solve_warns_about_settings_without_effect() -> None:
     cfg = payload(vehicles=[{"id": 1, "capacity": 5}])
     warnings = client.post("/model/solve", json=cfg).json()["warnings"]
 
-    assert warnings == ["Vehicle capacities have no effect unless constraints.capacity is true."]
+    assert warnings == [
+        "Vehicle capacities have no effect unless `constraints.capacity` is `true`."
+    ]
     assert client.post("/model/solve", json=payload()).json()["warnings"] == []
 
 
@@ -252,7 +254,7 @@ def test_solve_rejects_an_invalid_config(monkeypatch: pytest.MonkeyPatch) -> Non
     assert response.status_code == 422
     detail = response.json()["detail"]
     assert detail["id"] == response.headers["x-operation-id"]
-    assert "depot_id 5 is not the id of any location" in detail["errors"][0]["msg"]
+    assert "`depot_id` 5 is not the `id` of any location." in detail["errors"][0]["msg"]
 
 
 def test_solve_times_out_and_kills_the_solver(
@@ -408,7 +410,7 @@ def test_solve_rejects_more_locations_than_its_cap(monkeypatch: pytest.MonkeyPat
     assert detail["id"] == over.headers["x-operation-id"]
     [error] = detail["errors"]
     assert error["loc"] == ["body", "locations"]
-    assert "limited to 3 locations (got 4)" in error["msg"]
+    assert "limited to 3 locations, got 4" in error["msg"]
     assert calls == [3]
 
 

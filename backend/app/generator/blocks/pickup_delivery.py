@@ -38,7 +38,7 @@ for number, pd in enumerate(data.get("pickups_deliveries") or []):
     if direct > limit:
         warnings.append(
             f"The trip from {_label(pickup)} to {_label(delivery)} takes {direct}, "
-            f"more than its max_ride_time of {limit}."
+            f"more than its `max_ride_time` of {limit}."
         )
     limit += service_times[pickup]
     # OR-Tools' own limit helps the search to find plans, but doesn't always hold.

@@ -260,7 +260,7 @@ def test_random_config_solves_within_its_constraints(seed: int) -> None:
 
     if result["status"] == "error":
         # The only error a valid config can get: a stop no vehicle may serve.
-        assert result["message"].startswith("No vehicles meet skill/allow-list constraints")
+        assert result["message"].startswith("No vehicle may serve location")
     else:
         assert result["status"] in {"success", "no_solution"}
 
@@ -279,7 +279,7 @@ def test_random_config_solves_on_roads(seed: int) -> None:
     result = solve(on_roads(random_config(seed)))
 
     if result["status"] == "error":
-        assert result["message"].startswith("No vehicles meet skill/allow-list constraints")
+        assert result["message"].startswith("No vehicle may serve location")
     else:
         assert result["status"] in {"success", "no_solution"}
 

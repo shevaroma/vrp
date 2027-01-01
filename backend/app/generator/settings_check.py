@@ -56,19 +56,24 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         shown = ", ".join(label(loc["id"]) for loc in found[:3])
         return f"{shown} and {len(found) - 3} more" if len(found) > 3 else shown
 
+    def code(name: str) -> str:
+        return " ".join(word if word in {"or", "weight"} else f"`{word}`" for word in name.split())
+
     warnings = [
-        f"This script was generated without {name}, so it ignores that setting; "
-        "download the script again."
+        f"This script was generated without {code(name)}, so it ignores that setting. "
+        "Download the script again."
         for name in used
         if name not in included
     ]
     if any(v.get("fixed_cost") for v in vehicles) and not weights.get("fixed_costs"):
-        warnings.append("Vehicle fixed costs have no effect without a fixed_costs weight.")
+        warnings.append("Vehicle fixed costs have no effect without a `fixed_costs` weight.")
     if "capacity" not in constraints and any(v.get("capacity") is not None for v in vehicles):
-        warnings.append("Vehicle capacities have no effect unless constraints.capacity is true.")
+        warnings.append(
+            "Vehicle capacities have no effect unless `constraints.capacity` is `true`."
+        )
     has_windows = any(loc.get("time_window") for loc in locations)
     if "time_windows" not in constraints and has_windows:
-        warnings.append("Time windows have no effect unless constraints.time_windows is true.")
+        warnings.append("Time windows have no effect unless `constraints.time_windows` is `true`.")
     if constraints.get("time_windows") and not has_windows:
         warnings.append("Time windows are on, but no location has one.")
     metric = data.get("distance_metric")
@@ -76,7 +81,7 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         source = "real roads" if metric == "roads" else "a distance matrix"
         warnings.append(f"The distance scale has no effect with {source}.")
     if data.get("road_options") and metric != "roads":
-        warnings.append("road_options have no effect unless distance_metric is roads.")
+        warnings.append("`road_options` have no effect unless `distance_metric` is `roads`.")
 
     time_users = {"time_windows", "breaks", "max_route_time", "max_ride_time", "loading_slots"}
     time_users |= {"total_time weight", "minimize_max_route weight"}
@@ -88,18 +93,19 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         ] + (["time_matrix"] if data.get("time_matrix") else [])
         if times:
             warnings.append(
-                f"No setting uses time, so there is no effect from: {', '.join(times)}."
+                f"No setting uses time, so there is no effect from: {', '.join(map(code, times))}."
             )
 
     if anyone := [loc for loc in locations if loc.get("allowed_vehicle_ids") == []]:
-        warnings.append(f"An empty allowed_vehicle_ids allows every vehicle: {labels(anyone)}.")
+        warnings.append(f"An empty `allowed_vehicle_ids` allows every vehicle: {labels(anyone)}.")
 
     on_stops = {loc["goods"] for loc in locations if loc.get("goods")}
     apart = {kind for pair in data.get("keep_apart") or [] for kind in pair}
     if on_stops and not apart:
-        warnings.append("Goods have no effect unless keep_apart says which to keep apart.")
+        warnings.append("Goods have no effect unless `keep_apart` says which to keep apart.")
     if missing := sorted(apart - on_stops):
-        warnings.append(f"keep_apart names goods that no location has: {', '.join(missing)}.")
+        shown = ", ".join(f"`{kind}`" for kind in missing)
+        warnings.append(f"`keep_apart` names goods that no location has: {shown}.")
 
     ends = [v.get(key) for v in vehicles for key in ("start_id", "end_id")]
     if locations and None not in ends:
@@ -110,7 +116,7 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         elif depot_id is None and str(first) not in used_ends:
             warnings.append(
                 f"No vehicle starts or ends at the first location, {label(first)}, so it is "
-                "visited as a stop. To leave it out, set it as depot_id."
+                "visited as a stop. To leave it out, set it as `depot_id`."
             )
 
     demand = {key: loc.get("demand") or 0 for key, loc in by_id.items()}
@@ -141,7 +147,7 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         and not start_usage
     ):
         warnings.append(
-            "The resource_usage weight doesn't change the routes, because every stop must be "
+            "The `resource_usage` weight doesn't change the routes, because every stop must be "
             "served and uses the same amount on any route."
         )
     return warnings

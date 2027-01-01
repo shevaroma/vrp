@@ -57,10 +57,10 @@ def road_tables(
     travel_by, unit = options.get("travel_by") or "car", options.get("time_unit")
     seconds = {"seconds": 1, "minutes": 60, "hours": 3600}
     if unit and unit not in seconds:
-        raise ValueError(f"time_unit must be one of {', '.join(seconds)}, got {unit!r}.")
+        raise ValueError(f"`time_unit` must be `seconds`, `minutes` or `hours`, got {unit!r}.")
     if len(locations) > MAX_ROAD_LOCATIONS:
         raise ValueError(
-            f"Real roads work with up to {MAX_ROAD_LOCATIONS} locations (got {len(locations)})."
+            f"Real roads work with up to {MAX_ROAD_LOCATIONS} locations, got {len(locations)}."
         )
 
     def label(node: int) -> str:
@@ -72,7 +72,7 @@ def road_tables(
     points = []
     for node, loc in enumerate(locations):
         if loc.get("x") is None or loc.get("y") is None:
-            raise ValueError(f"{label(node)} needs x and y for real roads.")
+            raise ValueError(f"{label(node)} needs `x` and `y`.")
         points.append((float(loc["x"]), float(loc["y"])))
     if len(points) < 2:
         return {"distance_matrix": [[0]], "time_matrix": [[0]] if unit else None, "warnings": []}
@@ -96,7 +96,7 @@ def road_tables(
     if offsets[farthest] > 10_000:
         raise ValueError(
             f"{label(farthest)} is {offsets[farthest] / 1000:.0f} km from the nearest road that "
-            "leads to the other places. Check that x is the longitude and y the latitude, and "
+            "leads to the other places. Check that `x` is the longitude and `y` the latitude, and "
             "that no sea lies in between."
         )
     for table in tables:
@@ -109,7 +109,7 @@ def road_tables(
         if unit
         else None,
         "warnings": [
-            f"{label(node)} is {offset:,.0f} m from the nearest road; that part is not counted."
+            f"The nearest road is {offset:,.0f} m from {label(node)}. That part is not counted."
             for node, offset in enumerate(offsets)
             if offset > 500
         ],

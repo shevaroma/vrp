@@ -100,7 +100,7 @@ def test_a_stop_off_the_road_is_a_warning() -> None:
         config(), replying(lambda reply: reply["sources"][2].update(distance=1200))
     )
     assert tables["warnings"] == [
-        "location 30 is 1,200 m from the nearest road; that part is not counted."
+        "The nearest road is 1,200 m from location 30. That part is not counted."
     ]
     assert solve(config(), road_tables=tables)["warnings"] == tables["warnings"]
 
@@ -116,10 +116,10 @@ def test_a_missing_road_is_an_error() -> None:
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
-        ({"speed": 300}, "remove speed"),
-        ({"vehicles": [{"id": 1, "speed": 300}]}, "remove speed"),
-        ({"locations": [{"id": 1, "x": 2.3, "y": 48.8}, {"id": 2}]}, "missing x/y"),
-        ({"locations": [{"id": 1, "x": 48.8, "y": 122.3}]}, "x = longitude"),
+        ({"speed": 300}, "Remove the `speed`"),
+        ({"vehicles": [{"id": 1, "speed": 300}]}, "Remove the `speed`"),
+        ({"locations": [{"id": 1, "x": 2.3, "y": 48.8}, {"id": 2}]}, "needs `x` and `y`"),
+        ({"locations": [{"id": 1, "x": 48.8, "y": 122.3}]}, "needs its longitude"),
         ({"locations": [{"id": i, "x": 2.3, "y": 48.8} for i in range(101)]}, "up to 100"),
         ({"road_options": {"travel_by": "boat"}}, "travel_by"),
         ({"road_options": None, "constraints": {"max_route_time": 60}}, "time_unit"),
@@ -161,7 +161,7 @@ def test_settings_without_effect_on_roads() -> None:
     ]
     straight = config(distance_metric="haversine")
     assert solve(straight)["warnings"] == [
-        "road_options have no effect unless distance_metric is roads."
+        "`road_options` have no effect unless `distance_metric` is `roads`."
     ]
 
 
