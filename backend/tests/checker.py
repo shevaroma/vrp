@@ -188,7 +188,9 @@ class _Check:
             ]
             self.check_running_total("capacity", change, capacities)
         if resources := self.cfg["resources"]:
-            self.check_running_total("resource", resources["usage"], resources["capacities"])
+            self.check_running_total(
+                "resource", resources["usage"], resources["capacities"], refills=True
+            )
 
     def pair_loads(self) -> list[int]:
         change = [0] * len(self.locations)
@@ -197,7 +199,9 @@ class _Check:
             change[pickup], change[delivery] = load, -load
         return change
 
-    def check_running_total(self, name: str, change: list[int], limits: list[int]) -> None:
+    def check_running_total(
+        self, name: str, change: list[int], limits: list[int], refills: bool = False
+    ) -> None:
         """A stop's change counts once the vehicle leaves it, so the end node's never does."""
         for k, route in enumerate(self.routes):
             if not route["used"]:
@@ -205,6 +209,8 @@ class _Check:
             held = 0
             for node in route["nodes"][:-1]:
                 held += change[node]
+                if refills:
+                    held = max(held, 0)  # a refill gives back at most what was used
                 if not 0 <= held <= limits[k]:
                     self.fail(
                         f"{name}: vehicle {k} holds {held} after node {node}, limit {limits[k]}"

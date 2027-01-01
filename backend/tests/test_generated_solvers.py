@@ -393,6 +393,19 @@ def test_resource_usage_objective_runs() -> None:
     assert result["objective"] == 40 + 5
 
 
+@pytest.mark.parametrize("refill", [-40, -50, -1000])
+def test_a_refill_gives_back_at_most_what_was_used(refill: int) -> None:
+    result = solve({
+        "locations": line_locations([0, 10, 20, 30, 40]),
+        "vehicles": [{"id": 1}],
+        "resources": {"usage": [-5, 20, 20, refill, 30], "capacities": [45], "name": "Fuel"},
+        "objective": {"weights": {"distance": 1, "resource_usage": 1}},
+    })
+
+    assert route_of(result, 0) == [0, 1, 2, 3, 4, 0]
+    assert result["objective"] == 80 + 30  # only the fuel used since the refill counts
+
+
 def test_negative_resource_capacity_in_raw_config_is_an_error() -> None:
     cfg = {
         "locations": line_locations([0, 10]),

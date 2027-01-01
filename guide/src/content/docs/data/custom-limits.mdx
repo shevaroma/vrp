@@ -23,5 +23,5 @@ Vehicle 1 carries 310 kg and vehicle 2 carries 340 kg.
 
 - In the app, this is **Resource constraint** under **Advanced constraints**.
 - There must be one `usage` number for each location and one capacity for each vehicle. When you add a stop, add a number here too.
-- A negative number gives something back. If the resource is fuel, a stop with `-40` is a place to refuel.
+- A negative number gives something back. If the resource is fuel, a stop with `-40` is a place to refuel. It never gives back more than was used, so a large number such as `-1000` fills the tank.
 - Only one resource is possible.
