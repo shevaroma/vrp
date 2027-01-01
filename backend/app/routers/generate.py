@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request, Response
 from app.generator.builder import build_script
 from app.models import RoutingConfig
 
-from .service import safe_filename
+from .service import attachment, safe_filename
 
 logger = logging.getLogger("vrp")
 router = APIRouter()
@@ -36,7 +36,7 @@ async def generate_template(cfg: RoutingConfig, request: Request) -> Response:
         content=code,
         media_type="text/x-python",
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": attachment(filename),
             "Cache-Control": "no-cache",
         },
     )

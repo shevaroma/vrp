@@ -5,6 +5,10 @@ export const extractFilename = (
   if (!disposition) {
     return fallback;
   }
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  if (encoded) {
+    return decodeURIComponent(encoded[1]);
+  }
   const match = /filename="?([^";]+)"?/i.exec(disposition);
   return match?.[1] ?? fallback;
 };

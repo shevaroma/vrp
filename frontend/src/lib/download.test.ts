@@ -16,6 +16,15 @@ describe("extractFilename", () => {
     );
   });
 
+  it("prefers the name with letters outside English", () => {
+    expect(
+      extractFilename(
+        "attachment; filename=\"_____.py\"; filename*=UTF-8''%D0%9F%D0%B5%D0%BA.py",
+        "fallback.py",
+      ),
+    ).toBe("Пек.py");
+  });
+
   it("falls back when the header is missing or has no filename", () => {
     expect(extractFilename(null, "fallback.py")).toBe("fallback.py");
     expect(extractFilename("attachment", "fallback.py")).toBe("fallback.py");

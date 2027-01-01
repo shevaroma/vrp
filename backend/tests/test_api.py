@@ -5,6 +5,7 @@ import json
 import os
 import time
 from typing import TYPE_CHECKING
+from urllib.parse import unquote
 
 import pytest
 from fastapi import Request
@@ -150,6 +151,21 @@ def test_download_name_keeps_one_py_extension(name: str, filename: str) -> None:
     response = client.post("/model/generate", json=payload(name=name))
 
     assert response.headers["content-disposition"] == f'attachment; filename="{filename}"'
+
+
+def test_download_name_keeps_letters_of_any_language() -> None:
+    response = client.post("/model/generate", json=payload(name="Пекарня №1"))
+    header = response.headers["content-disposition"]
+    assert header.startswith('attachment; filename="')
+    assert unquote(header.split("filename*=UTF-8''")[1]) == "Пекарня__1.py"
+    assert "# Run: python Пекарня__1.py <config.json>" in response.text
+
+
+def test_long_download_names_fit_any_file_system() -> None:
+    response = client.post("/model/generate", json=payload(name="ベーカリー" * 40))
+    name = unquote(response.headers["content-disposition"].split("filename*=UTF-8''")[1])
+    assert len(name.encode()) <= 255
+    assert set(name) <= set("ベーカリー.py")
 
 
 def test_solve_returns_the_script_error() -> None:
