@@ -87,6 +87,53 @@ describe("BuilderPage", () => {
     }
   });
 
+  it("solves with a time matrix even if the replaced speed is wrong", async () => {
+    const requests: string[] = [];
+    stubFetch((url) => {
+      requests.push(url as string);
+      return Promise.resolve(new Response("{}", { status: 500 }));
+    });
+    const { user, fillData } = setup();
+    await fillData();
+    await user.type(screen.getByLabelText("Travel speed"), "0");
+    await user.tab();
+    expect(
+      await screen.findByText("Speed must be greater than 0"),
+    ).toBeInTheDocument();
+
+    const name = "Travel time matrix";
+    await user.click(screen.getByRole("switch", { name }));
+    await user.click(screen.getByRole("textbox", { name }));
+    await user.paste("[[0, 5], [5, 0]]");
+    expect(
+      screen.queryByText("Speed must be greater than 0"),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Solve" }));
+
+    await waitFor(() => {
+      expect(requests).toEqual([expect.stringMatching(/\/model\/solve$/)]);
+    });
+  });
+
+  it("downloads the script only with its button, not with Enter", async () => {
+    const requests: string[] = [];
+    stubFetch((url) => {
+      requests.push(url as string);
+      return Promise.resolve(new Response("{}", { status: 500 }));
+    });
+    const { user, fillData } = setup();
+    await fillData();
+    expect(screen.getByText("2 locations, 1 vehicle")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Travel speed"), "2{Enter}");
+    await user.type(screen.getByLabelText("Scenario name"), "a{Enter}");
+    expect(requests).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Download script" }));
+    await waitFor(() => {
+      expect(requests).toEqual([expect.stringMatching(/\/model\/generate$/)]);
+    });
+  });
+
   it("says when a plan is too large", async () => {
     const error = "The plan is larger than 100 MB.";
     stubFetch(fetch, () =>

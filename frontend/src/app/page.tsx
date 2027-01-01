@@ -46,6 +46,20 @@ interface Undo {
   after: Snapshot;
 }
 
+const checkForm = zodResolver(builderFormSchema) as Resolver<BuilderFormValues>;
+
+// A travel time matrix replaces the speed and disables its field, so it isn't checked.
+const resolver: Resolver<BuilderFormValues> = (values, ...rest) => {
+  const { timeMatrix } = useBuilderStore.getState().editors;
+  return checkForm(
+    timeMatrix.trim() ? { ...values, speed: null, speed_kmh: null } : values,
+    ...rest,
+  );
+};
+
+const count = (n: number, noun: string) =>
+  `${n.toString()} ${noun}${n === 1 ? "" : "s"}`;
+
 const isSame = (a: Snapshot, b: Snapshot) =>
   Object.entries(a.editors).every(
     ([key, text]) => text === b.editors[key as EditorKey],
@@ -62,7 +76,7 @@ export default function BuilderPage() {
   const [initialValues] = useState(cloneFormDefaults);
 
   const form = useForm<BuilderFormValues>({
-    resolver: zodResolver(builderFormSchema) as Resolver<BuilderFormValues>,
+    resolver,
     defaultValues: initialValues,
     mode: "onBlur",
   }) as UseFormReturn<BuilderFormValues>;
@@ -137,8 +151,10 @@ export default function BuilderPage() {
       </h1>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <form // eslint-disable-next-line @typescript-eslint/no-misused-promises
-          onSubmit={form.handleSubmit(onSubmit)}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+          }}
           className="min-w-0"
         >
           <DataBlocksCard
@@ -204,7 +220,7 @@ export default function BuilderPage() {
               >
                 {preview.error ??
                   rejection ??
-                  `${preview.locations.length.toString()} locations, ${preview.vehicleCount.toString()} vehicles`}
+                  `${count(preview.locations.length, "location")}, ${count(preview.vehicleCount, "vehicle")}`}
               </p>
             )}
             <div className="ml-auto flex justify-end gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
@@ -217,10 +233,13 @@ export default function BuilderPage() {
                 <RefreshCcw className="h-4 w-4" /> Reset
               </Button>
               <Button
-                type="submit"
+                type="button"
                 variant="outline"
                 className="gap-2"
                 disabled={isGenerating || !canSubmit}
+                onClick={() => {
+                  void form.handleSubmit(onSubmit)();
+                }}
               >
                 {isGenerating ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />

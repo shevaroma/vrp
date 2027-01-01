@@ -166,7 +166,9 @@ describe("Download script", () => {
 
     await user.click(button);
 
-    expect(await screen.findByText("Failed to fetch")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Could not reach the backend: Failed to fetch"),
+    ).toBeInTheDocument();
   });
 });
 

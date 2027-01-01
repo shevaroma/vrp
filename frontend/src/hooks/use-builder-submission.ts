@@ -49,6 +49,10 @@ export const useBuilderSubmission = (
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
         signal,
+      }).catch((error: unknown) => {
+        throw new Error(
+          `Could not reach the backend: ${(error as Error).message}`,
+        );
       });
 
       const operationId = response.headers.get("X-Operation-ID") ?? undefined;

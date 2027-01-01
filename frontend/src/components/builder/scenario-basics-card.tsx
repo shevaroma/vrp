@@ -247,7 +247,9 @@ export function ScenarioBasicsCard({
                     ? "The travel time matrix is used instead."
                     : speed.hint}
                 </p>
-                <FieldError control={form.control} name={speed.name} />
+                {timeMatrixProvided ? null : (
+                  <FieldError control={form.control} name={speed.name} />
+                )}
               </div>
             </>
           )}
