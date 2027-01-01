@@ -1,22 +1,35 @@
 import { Download } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import type { RoutingConfigPayload } from "@/api/schemas";
+
+const MAX_SHOWN_CHARS = 1_000_000;
+
 interface RequestPreviewCardProps {
-  previewJson: string;
+  payload: RoutingConfigPayload | null;
   error?: string | null;
   onDownloadJson: () => void;
   disableDownload: boolean;
 }
 
 export function RequestPreviewCard({
-  previewJson,
+  payload,
   error,
   onDownloadJson,
   disableDownload,
 }: RequestPreviewCardProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const json = isOpen && payload ? JSON.stringify(payload, null, 2) : "";
+
   return (
-    <details className="rounded-lg border bg-card px-5 text-sm">
+    <details
+      className="rounded-lg border bg-card px-5 text-sm"
+      onToggle={(event) => {
+        setIsOpen(event.currentTarget.open);
+      }}
+    >
       <summary className="cursor-pointer py-3 font-medium">
         Request JSON
       </summary>
@@ -25,7 +38,11 @@ export function RequestPreviewCard({
           {error ? (
             <p className="whitespace-pre-line">{error}</p>
           ) : (
-            <pre className="whitespace-pre-wrap">{previewJson}</pre>
+            <pre className="whitespace-pre-wrap">
+              {json.length > MAX_SHOWN_CHARS
+                ? `${json.slice(0, MAX_SHOWN_CHARS)}\n… Download JSON has the rest.`
+                : json}
+            </pre>
           )}
         </div>
         <Button

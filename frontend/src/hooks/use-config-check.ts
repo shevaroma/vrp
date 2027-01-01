@@ -23,7 +23,7 @@ export const useConfigCheck = (json: string): string | null => {
           body: json,
           signal: controller.signal,
         });
-        if (response.status === 422) {
+        if (response.status === 422 || response.status === 413) {
           const message = extractErrorDetail(await response.json());
           if (message && !controller.signal.aborted) {
             setRejected({ json, message });

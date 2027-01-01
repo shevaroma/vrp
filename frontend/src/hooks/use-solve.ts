@@ -84,7 +84,7 @@ export const useSolve = (editors: BuilderEditors) => {
       result: parsed.data,
       payload,
       timeUnit: resultTimeUnit(values, payload),
-      json: JSON.stringify(payload, null, 2),
+      json: JSON.stringify(payload),
       operationId,
     });
   };

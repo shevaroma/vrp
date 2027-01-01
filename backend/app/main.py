@@ -29,7 +29,13 @@ def cors_origins() -> list[str]:
 def too_large_response(op_id: str) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-        content={"detail": {"id": op_id, "error": "Request body too large"}},
+        content={
+            "detail": {
+                "id": op_id,
+                "error": f"The plan is larger than {MAX_REQUEST_BYTES // 10**6} MB. "
+                "Use smaller distance or time tables.",
+            }
+        },
     )
 
 

@@ -28,7 +28,7 @@ const buildPreview = (values: BuilderFormValues, editors: BuilderEditors) => {
     const payload = buildPayload(values, editors);
     return {
       payload,
-      json: JSON.stringify(payload, null, 2),
+      json: JSON.stringify(payload),
       error: null,
       cause: null,
     };
@@ -90,6 +90,7 @@ export const usePreviewState = (
 
   return {
     values,
+    payload: preview.payload,
     json: preview.json,
     error: preview.error,
     isValid: !preview.error,

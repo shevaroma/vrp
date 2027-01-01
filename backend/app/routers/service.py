@@ -2,7 +2,8 @@ import re
 import secrets
 from typing import Final
 
-MAX_REQUEST_BYTES: Final[int] = 10 * 1024 * 1024
+# Two full tables for 2,000 locations take 40 to 70 MB.
+MAX_REQUEST_BYTES: Final[int] = 100_000_000
 OPERATION_ID_HEADER: Final[str] = "X-Operation-ID"
 
 _filename_re = re.compile(r"[^A-Za-z0-9_.-]")

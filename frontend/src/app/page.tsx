@@ -259,7 +259,7 @@ export default function BuilderPage() {
             stale={solve.status === "done" && solve.json !== preview.json}
           />
           <RequestPreviewCard
-            previewJson={preview.json}
+            payload={preview.payload}
             error={preview.error}
             onDownloadJson={handleDownloadJson}
             disableDownload={!preview.isValid}

@@ -28,6 +28,9 @@ const VEHICLES = JSON.stringify([{ id: 1, capacity: 10 }]);
 const setup = () => {
   const user = userEvent.setup();
   render(<BuilderPage />);
+  const request = screen.getByText("Request JSON").parentElement;
+  request?.setAttribute("open", "");
+  if (request) fireEvent(request, new Event("toggle"));
   const editors = () => screen.getAllByPlaceholderText("Start typing...");
   const preview = () => {
     const json = Array.from(
@@ -82,6 +85,17 @@ describe("BuilderPage", () => {
       await user.click(screen.getByRole("switch", { name }));
       expect(screen.getByRole("textbox", { name })).toBeInTheDocument();
     }
+  });
+
+  it("says when a plan is too large", async () => {
+    const error = "The plan is larger than 100 MB.";
+    stubFetch(fetch, () =>
+      Promise.resolve(Response.json({ detail: { error } }, { status: 413 })),
+    );
+    const { fillData } = setup();
+    await fillData();
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Solve" })).toBeDisabled();
   });
 
   it("asks for a number when a number field is left empty", async () => {
