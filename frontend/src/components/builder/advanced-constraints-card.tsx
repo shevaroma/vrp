@@ -55,7 +55,7 @@ export function AdvancedConstraintsCard({
   editorErrors,
   onEditorChange,
 }: AdvancedConstraintsCardProps) {
-  // Sections the user opened; a section with content is always open.
+  // Sections the user opened or edited; a section with content is always open.
   const [opened, setOpened] = useState<Partial<Record<EditorKey, boolean>>>({});
 
   return (
@@ -81,6 +81,8 @@ export function AdvancedConstraintsCard({
               hideLabel
               value={editors[key]}
               onChange={(value) => {
+                // Keeps it open while its content is being replaced.
+                setOpened((current) => ({ ...current, [key]: true }));
                 onEditorChange(key, value);
               }}
               rows={6}

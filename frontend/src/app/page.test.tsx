@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -556,6 +557,16 @@ describe("BuilderPage", () => {
     await user.click(toggle);
     expect(useBuilderStore.getState().editors.penalties).toBe("");
     expect(editors()).toHaveLength(2);
+  });
+
+  it("keeps an advanced section open while its content is replaced", async () => {
+    const { user } = setup();
+    act(() => {
+      useBuilderStore.getState().setEditor("keepApart", '[["food", "paint"]]');
+    });
+    const name = "Goods kept apart";
+    await user.clear(screen.getByRole("textbox", { name }));
+    expect(screen.getByRole("textbox", { name })).toHaveValue("");
   });
 
   it("closes opened advanced sections on Reset", async () => {
