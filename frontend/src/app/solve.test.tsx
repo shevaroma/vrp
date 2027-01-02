@@ -85,10 +85,10 @@ describe("Solve", () => {
         (el) => el.textContent,
       ),
     ).toEqual(["Vehicle 7: Warehouse → 0 → 1 → Warehouse"]);
-    expect(screen.getByRole("table")).toHaveTextContent(
+    expect(screen.getByRole("list", { name: "Routes" })).toHaveTextContent(
       "Warehouse→0→1→Warehouse",
     );
-    expect(screen.getByText("op-1")).toBeInTheDocument();
+    expect(screen.queryByText("op-1")).not.toBeInTheDocument();
     expect(
       screen.queryByText(/configuration has changed/),
     ).not.toBeInTheDocument();

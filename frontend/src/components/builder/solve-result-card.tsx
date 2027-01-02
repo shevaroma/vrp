@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
+import { CostBreakdown } from "@/components/builder/cost-breakdown";
 import { Message } from "@/components/builder/message";
+import { RouteFacts } from "@/components/builder/route-facts";
 import { RouteMark } from "@/components/builder/route-mark";
 import { RoutesPlot, StopsPlot } from "@/components/builder/routes-plot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { costRows, formatNumber } from "@/lib/explain";
 import { formatMeters, isInMeters } from "@/lib/format-meters";
 import { labelsById } from "@/lib/locations";
 import { projectLocations, routeColors } from "@/lib/route-plot";
@@ -22,15 +25,6 @@ import type { SolveState } from "@/types/builder-models";
 
 /** The OR-Tools status when the search time ran out. */
 const TIMED_OUT = 4;
-
-const DISTANCE_NOTES: Record<DistanceMetric, string> = {
-  euclidean: "Distances are scaled and rounded.",
-  haversine: "Distances are straight lines, so roads are longer.",
-  roads: "Distances and times are by road, without traffic.",
-  matrix: "Distances are scaled and rounded.",
-};
-
-const formatNumber = (value: number) => value.toLocaleString("en-US");
 
 interface StopsMapProps {
   locations: Location[];
@@ -153,7 +147,8 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
         {solve.status === "done" && solve.result.status === "success" ? null : (
           <StopsMap {...stops} />
         )}
-        {(solve.status === "done" || solve.status === "error") &&
+        {(solve.status === "error" ||
+          (solve.status === "done" && solve.result.status === "error")) &&
         solve.operationId ? (
           <p className="text-xs text-muted-foreground">
             Operation ID: <code>{solve.operationId}</code>
@@ -202,13 +197,8 @@ interface RouteStopsProps {
 function RouteStops({ route, label, timeUnit }: RouteStopsProps) {
   return (
     <ol className="flex flex-wrap gap-y-1.5 font-mono text-xs">
-      {routeSteps(route).map((step, position) => (
+      {routeSteps(route).map((step, position, steps) => (
         <li key={position} className="flex">
-          {position > 0 ? (
-            <span aria-hidden="true" className="px-1.5 text-muted-foreground">
-              →
-            </span>
-          ) : null}
           {step.kind === "break" ? (
             <span className="text-muted-foreground">
               Break
@@ -226,6 +216,11 @@ function RouteStops({ route, label, timeUnit }: RouteStopsProps) {
               )}
             </span>
           )}
+          {position < steps.length - 1 ? (
+            <span aria-hidden="true" className="px-1.5 text-muted-foreground">
+              →
+            </span>
+          ) : null}
         </li>
       ))}
     </ol>
@@ -248,7 +243,7 @@ function SolveSuccessView({
   const label = labelsById(payload.locations);
   const colors = routeColors(result.routes);
   const used = result.routes.filter((route) => route.used);
-  const unused = result.routes.filter((route) => !route.used);
+  const dropped = result.dropped_location_ids;
 
   const inKm = isInMeters(metric); // times the scale
   const formatDistance = (distance: number) =>
@@ -256,14 +251,38 @@ function SolveSuccessView({
       ? formatMeters(distance / (payload.distance_scale ?? 1))
       : formatNumber(distance);
 
+  const costs = costRows({ result, payload, timeUnit });
+  const costsId = useId();
+  const [showsCosts, setShowsCosts] = useState(false);
+  const objective = formatNumber(result.objective);
+
   const metrics = [
-    { label: "Objective", value: formatNumber(result.objective) },
+    {
+      label: "Objective",
+      value:
+        costs.length > 1 ? (
+          <button
+            type="button"
+            aria-label={`${objective}, show what it adds up`}
+            aria-expanded={showsCosts}
+            aria-controls={costsId}
+            className="cursor-pointer underline decoration-1 underline-offset-4 hover:text-primary"
+            onClick={() => {
+              setShowsCosts(!showsCosts);
+            }}
+          >
+            {objective}
+          </button>
+        ) : (
+          objective
+        ),
+    },
     { label: "Total distance", value: formatDistance(result.total_distance) },
     {
       label: "Vehicles used",
       value: `${used.length.toString()} / ${result.routes.length.toString()}`,
     },
-    { label: "Dropped", value: result.dropped_location_ids.length.toString() },
+    { label: "Dropped", value: dropped.length.toString() },
   ];
 
   return (
@@ -285,7 +304,7 @@ function SolveSuccessView({
 
       {metric === "roads" ? <RoadCredits /> : null}
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 @md:grid-cols-4">
         {metrics.map((item) => (
           <div key={item.label}>
             <dt className="text-xs text-muted-foreground">{item.label}</dt>
@@ -294,107 +313,66 @@ function SolveSuccessView({
         ))}
       </dl>
 
+      {dropped.length > 0 ? (
+        <p>
+          <span className="text-muted-foreground">Dropped:</span>{" "}
+          {dropped.map(label).join(", ")}
+        </p>
+      ) : null}
+
+      {showsCosts ? <CostBreakdown id={costsId} rows={costs} /> : null}
+
       {used.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Routes per vehicle</caption>
-            <thead className="text-xs text-muted-foreground">
-              <tr className="border-b">
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Vehicle
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Route
-                </th>
-                <th scope="col" className="py-2 text-right font-medium">
-                  Distance
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {used.map((route) => (
-                <tr
-                  key={route.vehicle_index}
-                  className="border-b align-top hover:bg-muted/60"
-                  onMouseEnter={() => {
-                    setHovered(route.vehicle_index);
-                  }}
-                  onMouseLeave={() => {
-                    setHovered(null);
+        <ul aria-label="Routes" className="-mx-5 -mb-5">
+          {used.map((route) => (
+            <li
+              key={route.vehicle_index}
+              className="border-t px-5 py-3 last:rounded-b-lg hover:bg-muted/60"
+              onMouseEnter={() => {
+                setHovered(route.vehicle_index);
+              }}
+              onMouseLeave={() => {
+                setHovered(null);
+              }}
+            >
+              <div className="mb-1.5 flex items-baseline justify-between gap-4">
+                <button
+                  type="button"
+                  aria-label={`Highlight vehicle ${route.vehicle_id.toString()}`}
+                  aria-pressed={pinned === route.vehicle_index}
+                  className="flex cursor-pointer items-center gap-2 font-medium aria-pressed:underline"
+                  onClick={() => {
+                    setPinned(
+                      pinned === route.vehicle_index
+                        ? null
+                        : route.vehicle_index,
+                    );
                   }}
                 >
-                  <th scope="row" className="py-2 pr-3 font-medium">
-                    <button
-                      type="button"
-                      aria-label={`Highlight vehicle ${route.vehicle_id.toString()}`}
-                      aria-pressed={pinned === route.vehicle_index}
-                      className="flex cursor-pointer items-center gap-2 whitespace-nowrap aria-pressed:underline"
-                      onClick={() => {
-                        setPinned(
-                          pinned === route.vehicle_index
-                            ? null
-                            : route.vehicle_index,
-                        );
-                      }}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="inline-block h-2.5 w-2.5 rounded-full"
-                        style={{
-                          backgroundColor: colors.get(route.vehicle_index),
-                        }}
-                      />
-                      {route.vehicle_id}
-                    </button>
-                  </th>
-                  <td className="py-2 pr-3">
-                    <RouteStops
-                      route={route}
-                      label={label}
-                      timeUnit={timeUnit}
-                    />
-                    {route.overtime ? (
-                      <p className="mt-1.5 text-xs text-muted-foreground">
-                        Overtime: {formatTime(route.overtime, timeUnit)}
-                      </p>
-                    ) : null}
-                  </td>
-                  <td className="py-2 text-right font-mono whitespace-nowrap">
-                    {formatDistance(route.distance)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: colors.get(route.vehicle_index) }}
+                  />
+                  Vehicle {route.vehicle_id}
+                </button>
+                <span className="font-mono whitespace-nowrap">
+                  {formatDistance(route.distance)}
+                </span>
+              </div>
+              <RouteStops route={route} label={label} timeUnit={timeUnit} />
+              <RouteFacts
+                route={route}
+                payload={payload}
+                timeUnit={timeUnit}
+                formatDistance={formatDistance}
+              />
+            </li>
+          ))}
+        </ul>
       ) : (
         <p className="text-muted-foreground">No vehicle left its start.</p>
       )}
-
-      <div className="space-y-1 text-muted-foreground">
-        <p>
-          Dropped locations:{" "}
-          {result.dropped_location_ids.length > 0
-            ? result.dropped_location_ids.map(label).join(", ")
-            : "none"}
-        </p>
-        {unused.length > 0 ? (
-          <p>
-            Unused vehicles:{" "}
-            {unused.map((route) => route.vehicle_id).join(", ")}
-          </p>
-        ) : null}
-        {used.some((route) => route.arrival_times) ? (
-          <p className="text-xs text-muted-foreground">
-            The time under a stop is when the vehicle starts there, after any
-            wait, counted from 0
-            {timeUnit ? "" : " in the time units of your data"}.
-          </p>
-        ) : null}
-        <p className="text-xs text-muted-foreground">
-          {DISTANCE_NOTES[metric]} Search time is capped on the server.
-        </p>
-      </div>
     </div>
   );
 }

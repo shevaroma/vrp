@@ -83,6 +83,15 @@ const renderDone = (
     />,
   );
 
+/** The only route that is used. */
+const routeRow = () =>
+  screen.getByRole("list", { name: "Routes" }).firstElementChild as HTMLElement;
+
+const stopsOf = (route: HTMLElement) =>
+  within(route)
+    .getAllByRole("listitem")
+    .map((stop) => stop.textContent);
+
 describe("SolveResultCard", () => {
   it("shows breaks between the stops", () => {
     const [route, unused] = SUCCESS.routes;
@@ -94,16 +103,92 @@ describe("SolveResultCard", () => {
       "minutes",
     );
 
-    const table = within(screen.getByRole("table"));
-    expect(
-      table.getAllByRole("listitem").map((step) => step.textContent),
-    ).toEqual([
-      "Warehouse0 min",
-      "→Anna10 min",
-      "→Break12–17 min",
-      "→120 min",
-      "→Warehouse34 min",
+    expect(stopsOf(routeRow())).toEqual([
+      "Warehouse0 min→",
+      "Anna10 min→",
+      "Break12–17 min→",
+      "120 min→",
+      "Warehouse34 min",
     ]);
+  });
+
+  it("shows what the objective adds up, once it is clicked", async () => {
+    const user = userEvent.setup();
+    renderDone(
+      {
+        ...SUCCESS,
+        objective: 374,
+        costs: [
+          { name: "distance", measure: "distance", amount: 34, cost: 34 },
+          {
+            name: "minimize_max_route",
+            measure: "distance",
+            amount: 34,
+            cost: 340,
+          },
+        ],
+      },
+      { objective: { weights: { distance: 1, minimize_max_route: 10 } } },
+    );
+    const name = "What the objective adds up";
+    expect(screen.queryByRole("list", { name })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^374/ }));
+    expect(
+      within(screen.getByRole("list", { name }))
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual(["Distance34", "Longest route34 × 10340"]);
+  });
+
+  it("has nothing to open if only distance counts", () => {
+    renderDone({
+      ...SUCCESS,
+      costs: [{ name: "distance", measure: "distance", amount: 34, cost: 34 }],
+    });
+    expect(
+      screen.queryByRole("button", { name: /adds up/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens a route's line into its limits and times", async () => {
+    const user = userEvent.setup();
+    const [route, idle] = SUCCESS.routes;
+    renderDone(
+      {
+        ...SUCCESS,
+        routes: [
+          {
+            ...route,
+            time_use: {
+              driving: 20,
+              service: 10,
+              loading: 0,
+              breaks: 0,
+              waiting: 4,
+            },
+            late: 3,
+            limits: [
+              { name: "capacity", used: 9, limit: 12 },
+              { name: "max_route_time", used: 34, limit: null },
+            ],
+          },
+          idle,
+        ],
+      },
+      {},
+      false,
+      "minutes",
+    );
+    const line = screen.getByText(
+      "Load 9 of 12 · Time 34 min, no limit · Waiting 4 min · Late 3 min",
+    );
+    await user.click(line);
+    const details = line.parentElement as HTMLDetailsElement;
+    expect(
+      within(details)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Load", "Time", "Driving", "At stops", "Waiting"]);
   });
 
   it("shows overtime under its route", () => {
@@ -116,32 +201,32 @@ describe("SolveResultCard", () => {
       ],
     });
     const { unmount } = renderDone(withOvertime(4), {}, false, "minutes");
-    expect(screen.getByText("Overtime: 4 min")).toBeInTheDocument();
+    expect(screen.getByText("Overtime 4 min")).toBeInTheDocument();
     unmount();
 
     renderDone(withOvertime(0));
     expect(screen.queryByText(/Overtime/)).not.toBeInTheDocument();
   });
 
-  it("shows the totals, a route table and a map of the routes", () => {
+  it("shows the totals, the routes and a map of them", () => {
     renderDone(SUCCESS);
 
     expect(screen.getByText("12,345")).toBeInTheDocument();
     expect(screen.getByText("1 / 2")).toBeInTheDocument();
-    expect(
-      screen.getByText("Dropped locations: The customer with a long name"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Unused vehicles: 8")).toBeInTheDocument();
-    expect(screen.getByText("op-1")).toBeInTheDocument();
+    expect(screen.getByText("Dropped:").parentElement).toHaveTextContent(
+      "Dropped: The customer with a long name",
+    );
 
-    const rows = within(screen.getByRole("table")).getAllByRole("row");
-    expect(rows).toHaveLength(2);
-    const row = within(rows[1] ?? document.body);
-    expect(row.getByRole("rowheader")).toHaveTextContent("7");
-    expect(
-      row.getAllByRole("listitem").map((stop) => stop.textContent),
-    ).toEqual(["Warehouse0", "→Anna10", "→120", "→Warehouse34"]);
-    expect(screen.getByText(/after any wait/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Routes" }).children).toHaveLength(
+      1,
+    );
+    expect(routeRow()).toHaveTextContent("Vehicle 7");
+    expect(stopsOf(routeRow())).toEqual([
+      "Warehouse0→",
+      "Anna10→",
+      "120→",
+      "Warehouse34",
+    ]);
 
     expect(
       screen.getByRole("img", {
@@ -218,25 +303,17 @@ describe("SolveResultCard", () => {
         { distance_metric: "haversine", distance_scale },
       );
 
-      // The total, and the route's row in the table.
+      // The total, and the route's own.
       expect(screen.getAllByText(text)).toHaveLength(2);
-      expect(within(screen.getByRole("table")).getByText(text)).toBeVisible();
+      expect(within(routeRow()).getByText(text)).toBeVisible();
     },
   );
 
   it("shows the unit of the times if it is known", () => {
     renderDone(SUCCESS, {}, false, "minutes");
-    expect(screen.getByRole("table")).toHaveTextContent(
+    expect(routeRow()).toHaveTextContent(
       "Warehouse0 min→Anna10 min→120 min→Warehouse34 min",
     );
-    expect(screen.getByText(/wait, counted from 0\.$/)).toBeVisible();
-  });
-
-  it("leaves the unit of the times to the user otherwise", () => {
-    renderDone(SUCCESS);
-    expect(
-      screen.getByText(/counted from 0 in the time units of your data\.$/),
-    ).toBeVisible();
   });
 
   it("draws roads, credits their source and shows km", () => {
@@ -263,9 +340,7 @@ describe("SolveResultCard", () => {
 
     const line = document.querySelector("svg polyline");
     expect(line?.getAttribute("points")?.split(" ")).toHaveLength(7);
-    expect(
-      within(screen.getByRole("table")).getByText("17.5 km"),
-    ).toBeVisible();
+    expect(within(routeRow()).getByText("17.5 km")).toBeVisible();
     expect(
       screen.getByRole("link", { name: "OpenStreetMap contributors" }),
     ).toBeVisible();
@@ -292,7 +367,7 @@ describe("SolveResultCard", () => {
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText(/so there is no map/)).toBeInTheDocument();
-    expect(screen.getByRole("table")).toHaveTextContent("1000→010→120→10034");
+    expect(routeRow()).toHaveTextContent("1000→010→120→10034");
   });
 
   it("maps the entered stops before a solve", () => {
@@ -348,6 +423,7 @@ describe("SolveResultCard", () => {
     const name = screen.getByText("speed");
     expect(name.tagName).toBe("CODE");
     expect(name.parentElement).toHaveTextContent(/^speed must be above 0\.$/);
+    expect(screen.getByText("op-1")).toBeVisible();
   });
 
   it("warns when the configuration changed after the solve", () => {
