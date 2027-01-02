@@ -29,6 +29,9 @@ MAIN_FEATURES = (
     "max_route_time",
     "max_route_distance",
     "breaks",
+    "breaks_after_work",
+    "overtime",
+    "last_in_first_out",
     "service_time",
     "haversine",
     "matrix",
@@ -211,6 +214,26 @@ def random_config(seed: int) -> dict[str, Any]:
         if rnd.random() < 0.2:
             weights["minimize_max_route"] = rnd.randint(1, 5)
         cfg["objective"] = {"weights": weights}
+    rules = random.Random(-2000 - seed)  # these came later, too
+    if rules.random() < 0.3:
+        longest_work = max(
+            loc.get(field) or 0
+            for loc in locations
+            for field in ("service_time", "loading_time", "unloading_time")
+        )
+        for vehicle in vehicles:
+            if not vehicle.get("breaks"):
+                vehicle["break_after"] = {
+                    "work_time": max(longest_work, rules.randint(trip // 2, 4 * trip)) + 1,
+                    "duration": rules.randint(1, max(1, trip // 2)),
+                }
+    if rules.random() < 0.3:
+        for vehicle in vehicles:
+            if rules.random() < 0.7:
+                after = rules.randint(0, 4 * trip)
+                vehicle["overtime"] = {"after": after, "cost": rules.choice([0.5, 1, 3])}
+    if rules.random() < 0.6:
+        constraints["last_in_first_out"] = True
     cfg["solver_options"] = {"time_limit_seconds": 1}
     if rnd.random() < 0.2:
         cfg["solver_options"]["first_solution_strategy"] = rnd.choice(STRATEGIES)
@@ -244,6 +267,9 @@ def features(raw: dict[str, Any]) -> set[str]:
         "max_route_distance": cfg.constraints.max_route_distance
         or any(v.max_route_distance for v in cfg.vehicles),
         "breaks": any(v.breaks for v in cfg.vehicles),
+        "breaks_after_work": any(v.break_after for v in cfg.vehicles),
+        "overtime": any(v.overtime for v in cfg.vehicles),
+        "last_in_first_out": cfg.constraints.last_in_first_out and cfg.pickups_deliveries,
         "service_time": any(loc.service_time for loc in cfg.locations),
         "haversine": cfg.distance_metric == "haversine",
         "matrix": cfg.distance_metric == "matrix",

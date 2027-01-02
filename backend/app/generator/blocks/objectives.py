@@ -9,7 +9,16 @@ for vehicle_id, fixed_cost in enumerate(fixed_costs):
 
 _TOTAL_TIME = """
 # Objective: total route time
-ensure_time_dimension().SetSpanCostCoefficientForAllVehicles(cost(weight("total_time")))
+time_dimension, time_cost = ensure_time_dimension(), cost(weight("total_time"))
+for vehicle_id, vehicle in enumerate(vehicles):
+    if rule := vehicle.get("break_after"):
+        # Priced apart, work and breaks have a cost before the breaks have a time.
+        work, count = routing.GetDimensionOrDie("Route work"), routing.GetDimensionOrDie("Route breaks")
+        work.SetSpanCostCoefficientForVehicle(time_cost, vehicle_id)
+        per_break = rule["duration"] * time_cost
+        count.SetCumulVarSoftUpperBound(routing.End(vehicle_id), 0, per_break)
+    else:
+        time_dimension.SetSpanCostCoefficientForVehicle(time_cost, vehicle_id)
 """
 
 _MINIMIZE_MAX_ROUTE = """
@@ -22,16 +31,9 @@ has_time_data = (
 )
 if has_time_data or has_dimension("Time"):
     # Routes can start late, so each one is timed from its own start.
-    time_dimension = ensure_time_dimension()
-    routing.AddDimensionWithVehicleTransits(
-        time_transits, horizon, horizon, True, "Route duration"
-    )
-    span_dimension = routing.GetDimensionOrDie("Route duration")
+    span_dimension = ensure_duration_dimension()
     for vehicle_id in range(num_vehicles):
         duration = span_dimension.CumulVar(routing.End(vehicle_id))
-        start_var = time_dimension.CumulVar(routing.Start(vehicle_id))
-        end_var = time_dimension.CumulVar(routing.End(vehicle_id))
-        routing.solver().Add(duration == end_var - start_var)
         routing.AddWeightedVariableMinimizedByFinalizer(duration, 1)
     span_dimension.SetGlobalSpanCostCoefficient(cost(weight("minimize_max_route")))
 else:

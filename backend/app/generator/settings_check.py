@@ -18,6 +18,8 @@ def used_settings(data: dict[str, Any]) -> list[str]:
         "max_ride_time": any(
             pair.get("max_ride_time") for pair in data.get("pickups_deliveries") or []
         ),
+        "last_in_first_out": constraints.get("last_in_first_out")
+        and data.get("pickups_deliveries"),
         "resources": data.get("resources"),
         "penalties or allow_partial_solution": data.get("penalties")
         or data.get("allow_partial_solution"),
@@ -26,6 +28,8 @@ def used_settings(data: dict[str, Any]) -> list[str]:
         ),
         "keep_apart": data.get("keep_apart"),
         "breaks": any(v.get("breaks") for v in vehicles),
+        "break_after": any(v.get("break_after") for v in vehicles),
+        "overtime": any(v.get("overtime") for v in vehicles),
         "loading_slots": any(
             loc.get("loading_slots") and (loc.get("loading_time") or loc.get("unloading_time"))
             for loc in locations
@@ -76,6 +80,8 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         warnings.append("Time windows have no effect unless `constraints.time_windows` is `true`.")
     if constraints.get("time_windows") and not has_windows:
         warnings.append("Time windows are on, but no location has one.")
+    if constraints.get("last_in_first_out") and not data.get("pickups_deliveries"):
+        warnings.append("`last_in_first_out` has no effect without `pickups_deliveries`.")
     metric = data.get("distance_metric")
     if metric in {"matrix", "roads"} and (data.get("distance_scale") or 1) != 1:
         source = "real roads" if metric == "roads" else "a distance matrix"
@@ -84,7 +90,7 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         warnings.append("`road_options` have no effect unless `distance_metric` is `roads`.")
 
     time_users = {"time_windows", "breaks", "max_route_time", "max_ride_time", "loading_slots"}
-    time_users |= {"total_time weight", "minimize_max_route weight"}
+    time_users |= {"break_after", "overtime", "total_time weight", "minimize_max_route weight"}
     if not time_users & set(used):
         times = [
             name
@@ -94,6 +100,21 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         if times:
             warnings.append(
                 f"No setting uses time, so there is no effect from: {', '.join(map(code, times))}."
+            )
+
+    for name, key in (("break_after", "work_time"), ("overtime", "after")):
+        needless = []
+        for vehicle in vehicles:
+            own = vehicle.get("max_route_time")
+            limit = constraints.get("max_route_time") if own is None else own
+            if limit and vehicle.get(name) and limit <= (vehicle[name].get(key) or 0):
+                needless.append(str(vehicle.get("id")))
+        if needless:
+            shown = ", ".join(needless[:3])
+            more = f" and {len(needless) - 3} more" if len(needless) > 3 else ""
+            warnings.append(
+                f"`{name}` has no effect for vehicle{'s' * (len(needless) > 1)} {shown}{more}, "
+                f"because the longest route time isn't above `{key}`."
             )
 
     if anyone := [loc for loc in locations if loc.get("allowed_vehicle_ids") == []]:

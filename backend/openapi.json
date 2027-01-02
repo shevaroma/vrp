@@ -183,6 +183,30 @@
   },
   "components": {
     "schemas": {
+      "BreakAfterWork": {
+        "properties": {
+          "work_time": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Work Time",
+            "description": "Longest time at work without a break: driving, waiting and the work at stops."
+          },
+          "duration": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Duration"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "work_time",
+          "duration"
+        ],
+        "title": "BreakAfterWork"
+      },
       "Constraints": {
         "properties": {
           "capacity": {
@@ -221,6 +245,12 @@
             ],
             "title": "Max Route Time",
             "description": "0 or null = no limit"
+          },
+          "last_in_first_out": {
+            "type": "boolean",
+            "title": "Last In First Out",
+            "description": "A delivery is possible only when nothing picked up after it is still on board.",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -563,6 +593,31 @@
         ],
         "title": "ObjectiveName"
       },
+      "Overtime": {
+        "properties": {
+          "after": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "After",
+            "description": "Route time without an extra cost."
+          },
+          "cost": {
+            "type": "number",
+            "maximum": 9007199254740991.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Cost",
+            "description": "Cost of each time unit past `after`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "after",
+          "cost"
+        ],
+        "title": "Overtime"
+      },
       "PenaltyNode": {
         "properties": {
           "location_id": {
@@ -735,6 +790,18 @@
             "title": "Breaks",
             "description": "Breaks taken on the way, in the order of their times.",
             "default": []
+          },
+          "overtime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overtime",
+            "description": "Route time past `overtime.after`; present when the vehicle has it."
           },
           "path": {
             "anyOf": [
@@ -922,7 +989,8 @@
             "$ref": "#/components/schemas/Constraints",
             "default": {
               "capacity": false,
-              "time_windows": false
+              "time_windows": false,
+              "last_in_first_out": false
             }
           },
           "objective": {
@@ -1297,6 +1365,28 @@
             ],
             "title": "Breaks",
             "description": "Breaks on the way: they interrupt driving or waiting, not the work at a stop. One that fits before the route starts or after it ends is left out."
+          },
+          "break_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BreakAfterWork"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A break whenever the driver would work for longer than this without one. It can't be used together with `breaks`."
+          },
+          "overtime": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Overtime"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Route time that is allowed, but costs extra."
           }
         },
         "additionalProperties": false,

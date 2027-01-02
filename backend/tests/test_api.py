@@ -218,6 +218,15 @@ def test_solve_returns_the_breaks() -> None:
     assert route["breaks"] == [{"start": 5, "duration": 10}]
 
 
+def test_solve_returns_the_overtime() -> None:
+    cfg = payload(vehicles=[{"id": 1, "overtime": {"after": 10, "cost": 2}}])
+    [route] = client.post("/model/solve", json=cfg).json()["routes"]
+    assert route["overtime"] == 10
+
+    [route] = client.post("/model/solve", json=payload(vehicles=[{"id": 1}])).json()["routes"]
+    assert route["overtime"] is None
+
+
 def test_solve_warns_about_settings_without_effect() -> None:
     cfg = payload(vehicles=[{"id": 1, "capacity": 5}])
     warnings = client.post("/model/solve", json=cfg).json()["warnings"]

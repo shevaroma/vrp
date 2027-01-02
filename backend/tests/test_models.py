@@ -74,6 +74,21 @@ def test_breaks_are_checked() -> None:
     )
 
 
+def test_breaks_after_work_and_overtime_are_checked() -> None:
+    def vehicle(**fields: Any) -> dict[str, Any]:
+        return base_cfg(vehicles=[{"id": 1, **fields}])
+
+    rule = {"work_time": 60, "duration": 10}
+    RoutingConfig.model_validate(vehicle(break_after=rule, overtime={"after": 0, "cost": 0.5}))
+    assert_invalid(vehicle(break_after={**rule, "work_time": 0}), "greater than 0")
+    assert_invalid(vehicle(break_after={"work_time": 60}), "Field required")
+    assert_invalid(vehicle(overtime={"after": 60, "cost": 0}), "greater than 0")
+    assert_invalid(
+        vehicle(break_after=rule, breaks=[{"duration": 1, "time_window": [0, 9]}]),
+        "Vehicle 1 has both `breaks` and `break_after`",
+    )
+
+
 def test_goods_kept_apart_are_checked() -> None:
     cfg = base_cfg()
     cfg["locations"][1]["goods"], cfg["locations"][2]["goods"] = "food", "paint"
@@ -179,6 +194,18 @@ def test_inconsistent_config_is_rejected(overrides: dict[str, Any], message: str
             {"vehicles": [{"id": 1, "breaks": [{"duration": 1, "time_window": [9, 1]}]}]},
             "vehicles.0.breaks.0.time_window",
         ),
+        (
+            {
+                "vehicles": [
+                    {
+                        "id": 1,
+                        "breaks": [{"duration": 1, "time_window": [1, 9]}],
+                        "break_after": {"work_time": 5, "duration": 1},
+                    }
+                ]
+            },
+            "vehicles.0.break_after",
+        ),
     ],
 )
 def test_mistakes_say_where_they_are(overrides: dict[str, Any], place: str) -> None:
@@ -253,8 +280,9 @@ def test_duplicate_ids_are_rejected() -> None:
     assert_invalid(cfg, "Two vehicles have the `id` 1")
 
 
-def test_reserved_resource_name_is_rejected() -> None:
-    resources = {"usage": [0, 1, 1, 1], "capacities": [5], "name": "Time"}
+@pytest.mark.parametrize("name", ["Time", "Route work", "Route breaks"])
+def test_reserved_resource_name_is_rejected(name: str) -> None:
+    resources = {"usage": [0, 1, 1, 1], "capacities": [5], "name": name}
     assert_invalid(base_cfg(resources=resources), "reserved")
 
 
@@ -272,6 +300,13 @@ def test_real_coordinates_need_a_speed_when_times_are_used() -> None:
     )
 
     assert_invalid({**cfg, "constraints": {}, **breaks((30, [0, 60]))}, "need an average speed")
+    for rule in (
+        {"break_after": {"work_time": 60, "duration": 10}},
+        {"overtime": {"after": 60, "cost": 1}},
+    ):
+        assert_invalid(
+            {**cfg, "constraints": {}, "vehicles": [{"id": 1, **rule}]}, "need an average speed"
+        )
     ride = {"pickup_id": 1, "delivery_id": 2, "max_ride_time": 30}
     assert_invalid(
         {**cfg, "constraints": {}, "pickups_deliveries": [ride]}, "need an average speed"

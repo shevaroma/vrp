@@ -198,6 +198,10 @@ def checked_data(data: dict[str, Any], rules: dict[str, Any]) -> dict[str, Any]:
 
     for vehicle in vehicles:
         breaks = vehicle.get("breaks") or []
+        if breaks and vehicle.get("break_after"):
+            raise ValueError(
+                f"Vehicle {vehicle['id']} has both `breaks` and `break_after`. Use one of them."
+            )
         for index, item in enumerate(breaks):
             start, end = item["time_window"]
             if start > end:

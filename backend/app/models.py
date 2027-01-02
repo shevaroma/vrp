@@ -36,7 +36,15 @@ _INTEGER_WEIGHTS = {
     "resource_usage",
     "minimize_max_route",
 }
-_RESERVED_DIMENSIONS = {"Time", "Distance", "Capacity", "Load", "Route duration"}
+_RESERVED_DIMENSIONS = {
+    "Time",
+    "Distance",
+    "Capacity",
+    "Load",
+    "Route duration",
+    "Route work",
+    "Route breaks",
+}
 
 
 # EVALUATOR_STRATEGY and SWEEP are left out: they need extra setup.
@@ -78,6 +86,7 @@ MAX_VEHICLES = 1_000
 MAX_TIME_LIMIT_SECONDS = 3_600
 MAX_NUMBER = 2**53 - 1  # the largest integer every JSON client represents exactly
 MAX_TOTAL = 2**62  # keeps sums within the solver's int64
+MAX_BREAKS_AFTER_WORK = 30  # per route, same as in the generated script
 
 Quantity = Annotated[int, Field(ge=0, le=MAX_NUMBER)]
 Coordinate = Annotated[float, Field(ge=-MAX_NUMBER, le=MAX_NUMBER)]
@@ -114,6 +123,10 @@ class Constraints(_Model):
     time_windows: bool = False
     max_route_distance: float | None = Field(default=None, ge=0, description="0 or null = no limit")
     max_route_time: Quantity | None = Field(default=None, description="0 or null = no limit")
+    last_in_first_out: bool = Field(
+        default=False,
+        description="A delivery is possible only when nothing picked up after it is still on board.",
+    )
 
 
 class DistanceMetric(StrEnum):
@@ -278,6 +291,20 @@ class DriverBreak(_Model):
         )
 
 
+class BreakAfterWork(_Model):
+    work_time: int = Field(
+        gt=0,
+        le=MAX_NUMBER,
+        description="Longest time at work without a break: driving, waiting and the work at stops.",
+    )
+    duration: int = Field(gt=0, le=MAX_NUMBER)
+
+
+class Overtime(_Model):
+    after: Quantity = Field(description="Route time without an extra cost.")
+    cost: float = Field(gt=0, le=MAX_NUMBER, description="Cost of each time unit past `after`.")
+
+
 class Vehicle(_Model):
     id: int
     capacity: Quantity | None = None
@@ -294,6 +321,14 @@ class Vehicle(_Model):
         default=None,
         description="Breaks on the way: they interrupt driving or waiting, not the work at a stop. "
         "One that fits before the route starts or after it ends is left out.",
+    )
+    break_after: BreakAfterWork | None = Field(
+        default=None,
+        description="A break whenever the driver would work for longer than this without one. "
+        "It can't be used together with `breaks`.",
+    )
+    overtime: Overtime | None = Field(
+        default=None, description="Route time that is allowed, but costs extra."
     )
 
 
@@ -389,7 +424,9 @@ class RoutingConfig(_Model):
         return bool(
             self.constraints.time_windows
             or self.constraints.max_route_time
-            or any(v.max_route_time or v.breaks for v in self.vehicles)
+            or any(
+                v.max_route_time or v.breaks or v.break_after or v.overtime for v in self.vehicles
+            )
             or any(pair.max_ride_time for pair in self.pickups_deliveries or [])
             or weights.get("total_time")
             or (weights.get("minimize_max_route") and has_time_data)
@@ -421,6 +458,13 @@ class RoutingConfig(_Model):
             if vehicle.id in vehicle_ids:
                 raise _mistake(f"Two vehicles have the `id` {vehicle.id}.", "vehicles", index, "id")
             vehicle_ids.add(vehicle.id)
+            if vehicle.breaks and vehicle.break_after:
+                raise _mistake(
+                    f"Vehicle {vehicle.id} has both `breaks` and `break_after`. Use one of them.",
+                    "vehicles",
+                    index,
+                    "break_after",
+                )
             for first, second in itertools.combinations(vehicle.breaks or [], 2):
                 if not first.fits_with(second):
                     raise _mistake(
@@ -644,6 +688,8 @@ class RoutingConfig(_Model):
             + sum(loc.service_time or 0 for loc in self.locations)
             + sum((loc.loading_time or 0) + (loc.unloading_time or 0) for loc in self.locations)
             * len(self.vehicles)
+            + MAX_BREAKS_AFTER_WORK
+            * max((v.break_after.duration for v in self.vehicles if v.break_after), default=0)
         )
         costs = (
             distances * weights.get("distance", 1.0)
@@ -653,6 +699,7 @@ class RoutingConfig(_Model):
                 for v in self.vehicles
             )
             + sum(entry.penalty for entry in self.penalties or [])
+            + sum(v.overtime.cost for v in self.vehicles if v.overtime) * times
         )
         costs += weights.get("total_time", 0.0) * times * len(self.vehicles)
         costs += weights.get("tardiness", 0.0) * times * arcs
@@ -726,6 +773,10 @@ class Route(BaseModel):
     )
     breaks: list[RouteBreak] = Field(
         default=[], description="Breaks taken on the way, in the order of their times."
+    )
+    overtime: int | None = Field(
+        default=None,
+        description="Route time past `overtime.after`; present when the vehicle has it.",
     )
     path: list[list[tuple[float, float]]] | None = Field(
         default=None,

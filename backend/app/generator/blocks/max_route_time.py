@@ -9,11 +9,8 @@ def generate_max_route_time_block(cfg: RoutingConfig) -> str:
     return """
 # Max route time (a vehicle's limit overrides the global one; 0 = none)
 time_dimension = ensure_time_dimension()
-global_route_time = (data.get("constraints") or {}).get("max_route_time")
 for vehicle_id, vehicle in enumerate(vehicles):
-    raw_limit = vehicle.get("max_route_time")
-    limit = global_route_time if raw_limit is None else raw_limit
-    if limit is not None and _coerce_int(limit) > 0:
+    if limit := route_time_limit(vehicle):
         # Span = end - start, so the limit is a duration even when routes start late.
-        limit_span(time_dimension, vehicle_id, _coerce_int(limit), idle_time(vehicle_id))
+        limit_span(time_dimension, vehicle_id, limit, idle_time(vehicle_id))
 """

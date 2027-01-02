@@ -173,6 +173,19 @@ class _Check:
                     )
                 elif at > at_delivery:
                     self.fail(f"pair: delivery {delivery} comes before pickup {pickup}")
+        if self.limits["last_in_first_out"]:
+            self.check_loading_order()
+
+    def check_loading_order(self) -> None:
+        pickup_of = {delivery: pickup for pickup, delivery in self.pairs}
+        for k, route in enumerate(self.routes):
+            on_board: list[int] = []
+            for node in route["nodes"][1:-1]:
+                if node in pickup_of.values():
+                    on_board.append(node)
+                elif node in pickup_of and (not on_board or on_board.pop() != pickup_of[node]):
+                    self.fail(f"loading order: vehicle {k} can't reach the goods for {node}")
+                    break
 
     def check_loads(self) -> None:
         if self.limits["capacity"]:
@@ -234,7 +247,10 @@ class _Check:
             (self.weights.get("minimize_max_route") and has_time_data)
             or self.limits["time_windows"]
             or self.limits["max_route_time"]
-            or any(v["max_route_time"] or v["breaks"] for v in self.vehicles)
+            or any(
+                v["max_route_time"] or v["breaks"] or v["break_after"] or v["overtime"]
+                for v in self.vehicles
+            )
             or any(self.longest_rides)
             or self.weights.get("total_time")
             or any(
@@ -285,14 +301,34 @@ class _Check:
                             f"time window: vehicle {k} is at node {node} at {at}, window {window}"
                         )
             self.check_breaks(k, breaks, free, times)
+            self.check_work(k, breaks, times)
             self.check_rides(k, dict(zip(nodes, times, strict=True)), service)
             limit = self.route_time_limit(self.vehicles[k])
             if limit and times[-1] - times[0] > limit:
                 self.fail(
                     f"max route time: vehicle {k} takes {times[-1] - times[0]}, limit {limit}"
                 )
+        for k, route in enumerate(self.routes):
+            if self.overtime(k) != (route.get("overtime") or 0):
+                self.fail(f"overtime: vehicle {k} reports {route.get('overtime')}")
         if complete:
             self.check_loading_slots()
+
+    def overtime(self, k: int) -> int:
+        limit, times = self.vehicles[k]["overtime"], self.routes[k].get("arrival_times")
+        if not limit or not times or not self.routes[k]["used"]:
+            return 0
+        return max(0, times[-1] - times[0] - limit["after"])
+
+    def check_work(self, k: int, taken: list[tuple[int, int]], times: list[int]) -> None:
+        """No stretch of work without a break is too long."""
+        if not (rule := self.vehicles[k]["break_after"]):
+            return
+        since = times[0]
+        for start, length in [*taken, (times[-1], 0)]:
+            if start - since > rule["work_time"]:
+                self.fail(f"break after work: vehicle {k} works from {since} to {start}")
+            since = start + length
 
     def check_rides(self, k: int, at: dict[int, int], service: list[int]) -> None:
         for (pickup, delivery), limit in zip(self.pairs, self.longest_rides, strict=True):
@@ -315,7 +351,12 @@ class _Check:
         planned = [
             (item["duration"], *item["time_window"]) for item in self.vehicles[k]["breaks"] or []
         ]
-        if not any(self.breaks_match(list(order), taken, times) for order in permutations(planned)):
+        if rule := self.vehicles[k]["break_after"]:  # its breaks have no planned time
+            if any(length != rule["duration"] for _, length in taken):
+                self.fail(f"break: vehicle {k} takes {taken} instead of {rule}")
+        elif not any(
+            self.breaks_match(list(order), taken, times) for order in permutations(planned)
+        ):
             self.fail(f"break: vehicle {k} takes {taken} instead of {planned}")
 
     def breaks_match(
@@ -406,6 +447,11 @@ class _Check:
         per_fixed_cost = self.weights.get("fixed_costs", 0.0)
         # Everything but distance, which is scaled already.
         cost = float(sum(self.penalties.get(node, 0) for node in self.dropped))
+        cost += sum(
+            self.overtime(k) * vehicle["overtime"]["cost"]
+            for k, vehicle in enumerate(self.vehicles)
+            if vehicle["overtime"]
+        )
         for k, route in enumerate(self.routes):
             if route["used"]:
                 cost += per_vehicle + per_fixed_cost * (self.vehicles[k]["fixed_cost"] or 0)

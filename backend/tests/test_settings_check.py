@@ -38,6 +38,27 @@ def with_location(node: int, **fields: Any) -> dict[str, Any]:
         (with_location(1, service_time=5), "no effect from: `service_time`"),
         (config(time_matrix=[[1] * 3] * 3), "no effect from: `time_matrix`"),
         (with_location(1, goods="food"), "Goods have no effect unless `keep_apart`"),
+        (config(constraints={"last_in_first_out": True}), "no effect without `pickups_deliveries`"),
+        (
+            config(
+                vehicles=[{"id": 1, "overtime": {"after": 60, "cost": 1}}],
+                constraints={"max_route_time": 60},
+            ),
+            "`overtime` has no effect for vehicle 1, because the longest route time isn't above",
+        ),
+        (
+            config(
+                vehicles=[
+                    {
+                        "id": number,
+                        "max_route_time": 60,
+                        "break_after": {"work_time": 90, "duration": 5},
+                    }
+                    for number in range(1, 6)
+                ]
+            ),
+            "`break_after` has no effect for vehicles 1, 2, 3 and 2 more, because",
+        ),
         (
             {**with_location(1, goods="food"), "keep_apart": [["food", "paint"]]},
             "goods that no location has: `paint`",
@@ -88,6 +109,19 @@ def test_uneven_pair_demands_get_a_warning() -> None:
 def test_breaks_use_times() -> None:
     cfg = with_location(1, service_time=5)
     cfg["vehicles"][0]["breaks"] = [{"duration": 5, "time_window": [0, 9]}]
+    assert solve(cfg)["warnings"] == []
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        {"break_after": {"work_time": 30, "duration": 5}},
+        {"overtime": {"after": 30, "cost": 1}, "max_route_time": 90},
+    ],
+)
+def test_breaks_after_work_and_overtime_use_times(rule: dict[str, Any]) -> None:
+    cfg = with_location(1, service_time=5)
+    cfg["vehicles"][0].update(rule)
     assert solve(cfg)["warnings"] == []
 
 

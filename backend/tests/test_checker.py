@@ -10,7 +10,7 @@ import pytest
 from app.models import RoutingConfig
 
 from .checker import violations
-from .conftest import solve
+from .conftest import line_locations, solve
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -181,6 +181,21 @@ def breaks_at_once(cfg: Data, result: Data) -> None:
     result["routes"][0]["breaks"] *= 2
 
 
+def work_without_a_break(cfg: Data, result: Data) -> None:
+    cfg["vehicles"][0].update(breaks=None, break_after={"work_time": 1, "duration": 1})
+    result["routes"][0]["breaks"] = []
+
+
+def break_after_work_cut_short(cfg: Data, result: Data) -> None:
+    duration = result["routes"][0]["breaks"][0]["duration"]
+    rule = {"work_time": 999, "duration": duration + 1}
+    cfg["vehicles"][0].update(breaks=None, break_after=rule)
+
+
+def overtime(cfg: Data, _result: Data) -> None:
+    cfg["vehicles"][0]["overtime"] = {"after": 1, "cost": 1}
+
+
 def objective(_cfg: Data, result: Data) -> None:
     result["objective"] += 1
 
@@ -213,6 +228,9 @@ BREAKAGES: list[tuple[str, Callable[[Data, Data], None]]] = [
     ("break", break_cut_short),
     ("break: vehicle 0 is busy", break_during_work),
     ("break: vehicle 0 takes two", breaks_at_once),
+    ("break after work", work_without_a_break),
+    ("break: vehicle 0 takes", break_after_work_cut_short),
+    ("overtime", overtime),
     ("objective", objective),
 ]
 
@@ -223,6 +241,23 @@ def solved() -> tuple[Data, Data]:
     assert result["status"] == "success"
     assert all(route["used"] for route in result["routes"])
     return RoutingConfig.model_validate(CONFIG).model_dump(mode="json"), result
+
+
+def test_checker_catches_goods_out_of_reach() -> None:
+    cfg = {
+        "locations": line_locations([0, 10, 20, 30, 40, 50]),
+        "vehicles": [{"id": 1, "end_id": 5}],
+        "pickups_deliveries": [
+            {"pickup_id": 1, "delivery_id": 3},
+            {"pickup_id": 2, "delivery_id": 4},
+        ],
+    }
+    result = solve(cfg)
+    assert result["routes"][0]["location_ids"] == [0, 1, 2, 3, 4, 5]
+
+    cfg["constraints"] = {"last_in_first_out": True}
+    data = RoutingConfig.model_validate(cfg).model_dump(mode="json")
+    assert violations(data, result) == ["loading order: vehicle 0 can't reach the goods for 3"]
 
 
 @pytest.mark.parametrize(

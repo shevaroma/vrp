@@ -23,6 +23,7 @@ MATRIX_ENTRY_BUDGET = 10_000_000
 # Dead ends after which the first search counts as stuck; it usually needs almost none.
 STUCK_AFTER_FAILURES = 200_000
 RETRY_SECONDS = 10  # for another attempt when there is no time limit
+MAX_BREAKS_AFTER_WORK = 30  # per route
 # RoutingSearchStatus values.
 STATUS_CUT_SHORT, STATUS_FAIL, STATUS_TIMEOUT = 2, 3, 4
 # Settings this script was generated for.
@@ -101,12 +102,15 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
 # Build the model and search it.
 # `deadline` is set on another attempt. With `skip_first`, every stop may be skipped at first and
 # the search goes on until none is; the result is only `{"routes": ...}`, for the caller to use.
+# `times_first` gives such routes, too: it settles the times of breaks after work before any cost,
+# which rarely gets stuck, but makes drivers wait for no reason.
 # With `start_routes`, it looks for room for the stops that they skip.
 def _solve(
     data: dict[str, Any],
     deadline: float | None = None,
     skip_first: bool = False,
     start_routes: list[list[int]] | None = None,
+    times_first: bool = False,
 ) -> dict[str, Any]:
     started = time.monotonic()
     locations, vehicles = data["locations"], data["vehicles"]
@@ -198,15 +202,33 @@ def _solve(
     breaks = [item for vehicle in vehicles for item in vehicle.get("breaks") or []]
     window_ends += [item["time_window"][1] for item in breaks]
     # Upper bound on any route's duration, so the horizon never cuts a feasible route.
-    horizon = max(
-        1,
+    longest_time = (
         max(window_ends, default=0)
         + sum(service_times[node] for node in range(num_locations) if node not in depot_nodes)
         # Vehicles may load and unload one after another.
         + sum(service_times[node] for node in starts)
         + sum(unloading_times[node] for node in ends)
         + sum(item["duration"] for item in breaks)
-        + max_travel * (num_locations + num_vehicles),
+        + max_travel * (num_locations + num_vehicles)
+    )
+
+    # A vehicle's longest route time overrides the global one; 0 = no limit.
+    def route_time_limit(vehicle: dict[str, Any]) -> int:
+        own = vehicle.get("max_route_time")
+        return _coerce_int((data.get("constraints") or {}).get("max_route_time") if own is None else own)
+
+    # The most breaks after work that a route may need. Two stretches of work in a row are longer
+    # than `work_time`, or the break between them would come later.
+    def breaks_after_work(vehicle: dict[str, Any]) -> int:
+        rule = vehicle.get("break_after")
+        if not rule:
+            return 0
+        longest = min(longest_time, route_time_limit(vehicle) or longest_time)
+        return min(2 * longest // rule["work_time"] + 1, MAX_BREAKS_AFTER_WORK)
+
+    horizon = max(1, longest_time) + max(
+        breaks_after_work(v) * v["break_after"]["duration"] if v.get("break_after") else 0
+        for v in vehicles
     )
     distance_horizon = max(1, max_arc * (num_locations + num_vehicles))
 
@@ -223,7 +245,9 @@ def _solve(
         weight("vehicles_used") + weight("fixed_costs") * float(v.get("fixed_cost") or 0)
         for v in vehicles
     ]
-    fractions = [distance_weight, distance_scale, *fixed_costs, *map(weight, objective_weights)]
+    overtime_costs = [float((v.get("overtime") or {}).get("cost") or 0) for v in vehicles]
+    fractions = [distance_weight, distance_scale, *fixed_costs, *overtime_costs]
+    fractions += map(weight, objective_weights)
     cost_precision = next(
         (
             10**digits
@@ -237,6 +261,7 @@ def _solve(
     usage = [_coerce_int(u) for u in (data.get("resources") or {}).get("usage") or []]
     plan_cost_bound = distance_weight * distance_horizon + distance_scale * (
         sum(fixed_costs)
+        + sum(overtime_costs) * horizon
         + weight("total_time") * num_vehicles * horizon
         + weight("minimize_max_route") * max(horizon, distance_horizon / distance_scale)
         + weight("resource_usage") * sum(max(u, 0) for u in usage) * num_vehicles
@@ -312,6 +337,7 @@ def _solve(
 
     time_transits: list[int] = []  # one per vehicle, once the Time dimension exists
     break_intervals: list[list[Any]] = [[] for _ in vehicles]  # one per break of each vehicle
+    improve_times: list[Any] = []  # functions that turn a finished plan into one with better times
     drop_penalties: dict[int, int] = {}  # optional stop -> cost of skipping it
     default_penalties: dict[int, int] = {}  # the ones allow_partial_solution adds
     refill_savings: dict[int, int] = {}  # stop with negative usage -> resource cost it saves
@@ -345,10 +371,27 @@ def _solve(
         # Slack == horizon lets vehicles wait for a time window to open.
         routing.AddDimensionWithVehicleTransits(time_transits, horizon, horizon, False, "Time")
         dimension = routing.GetDimensionOrDie("Time")
-        for vehicle_id in range(num_vehicles):
+        for vehicle_id, vehicle in enumerate(vehicles):
+            if vehicle.get("break_after"):
+                continue  # these depend on the breaks
             routing.AddVariableMinimizedByFinalizer(dimension.CumulVar(routing.Start(vehicle_id)))
             routing.AddVariableMinimizedByFinalizer(dimension.CumulVar(routing.End(vehicle_id)))
         return dimension
+
+    # Time since a vehicle's start, which can be late.
+    def ensure_duration_dimension() -> Any:
+        if not has_dimension("Route duration"):
+            time_dimension = ensure_time_dimension()
+            routing.AddDimensionWithVehicleTransits(
+                time_transits, horizon, horizon, True, "Route duration"
+            )
+            dimension = routing.GetDimensionOrDie("Route duration")
+            for vehicle_id in range(num_vehicles):
+                start_var = time_dimension.CumulVar(routing.Start(vehicle_id))
+                end_var = time_dimension.CumulVar(routing.End(vehicle_id))
+                duration = dimension.CumulVar(routing.End(vehicle_id))
+                routing.solver().Add(duration == end_var - start_var)
+        return routing.GetDimensionOrDie("Route duration")
 
     def ensure_distance_dimension() -> Any:
         if not has_dimension("Distance"):
@@ -428,14 +471,14 @@ __BLOCKS__
     search_params.log_search = bool(solver_options.get("log_search", False))
     # OR-Tools' time optimizer shortens the longest route without seeing how late stops get,
     # and starts routes with breaks at any time that fits, often much too late.
-    if breaks or (weight("tardiness") > 0 and weight("minimize_max_route") > 0):
+    if any(break_intervals) or (weight("tardiness") > 0 and weight("minimize_max_route") > 0):
         search_params.disable_scheduling_beware_this_may_degrade_performance = True
 
     if deadline is None:
         deadline = started + (time_limit_seconds or RETRY_SECONDS)
     else:
         search_params.time_limit.FromMilliseconds(_milliseconds_to(deadline))
-    if skip_first:
+    if skip_first or (times_first and start_routes is None):
         needed = [manager.NodeToIndex(node) for node in must_serve]
         # Inserting whole pairs gets stuck less often than adding one stop after another.
         search_params.first_solution_strategy = (
@@ -448,27 +491,50 @@ __BLOCKS__
     solver = routing.solver()
     found: list[bool] = []
     routing.AddAtSolutionCallback(lambda: found or found.append(True))
-    routing.AddSearchMonitor(
-        solver.CustomLimit(lambda: not found and solver.Failures() > STUCK_AFTER_FAILURES)
-    )
-    if start_routes is None:
-        solution = routing.SolveWithParameters(search_params)
-    else:
-        # Too slow for every search: takes part of a route apart to fit skipped stops in.
-        search_params.local_search_operators.use_inactive_lns = optional_boolean_pb2.BOOL_TRUE
-        routing.CloseModelWithParameters(search_params)
-        plan = routing.ReadAssignmentFromRoutes(start_routes, True)
-        if plan is None:
-            solution = routing.SolveWithParameters(search_params)
-        else:
-            solution = routing.SolveFromAssignmentWithParameters(plan, search_params)
-    status = int(routing.status())
+
+    def halfway() -> float:
+        return (time.monotonic() + deadline) / 2
+
+    # Dead ends are slow with breaks after work, so half of the time is for another attempt.
+    has_work_breaks = any(vehicle.get("break_after") for vehicle in vehicles)
+    give_up_at = [halfway() if has_work_breaks else deadline]
+    most_failures = [STUCK_AFTER_FAILURES]
+
+    def is_stuck() -> bool:
+        return solver.Failures() > most_failures[-1] or time.monotonic() > give_up_at[-1]
+
+    routing.AddSearchMonitor(solver.CustomLimit(lambda: not found and is_stuck()))
+    reading: list[bool] = []
+    routing.AddSearchMonitor(solver.CustomLimit(lambda: bool(reading and found)))
+
+    # Without this limit, OR-Tools goes on to look for better times.
+    def read_routes(routes: list[list[int]]) -> Any:
+        found.clear()
+        reading.append(True)
+        most_failures.append(solver.Failures() + STUCK_AFTER_FAILURES)
+        give_up_at.append(max(halfway(), time.monotonic() + 0.2))
+        plan = routing.ReadAssignmentFromRoutes(routes, True)
+        reading.clear()
+        return plan
 
     # The search goes on from a plan that was already found.
     def search_from(plan: Any) -> tuple[Any, int]:
         search_params.time_limit.FromMilliseconds(_milliseconds_to(deadline))
         better = routing.SolveFromAssignmentWithParameters(plan, search_params)
         return better or plan, int(routing.status())
+
+    if start_routes is None:
+        solution = routing.SolveWithParameters(search_params)
+        status = int(routing.status())
+    else:
+        # Too slow for every search: takes part of a route apart to fit skipped stops in.
+        search_params.local_search_operators.use_inactive_lns = optional_boolean_pb2.BOOL_TRUE
+        routing.CloseModelWithParameters(search_params)
+        if plan := read_routes(start_routes):
+            solution, status = search_from(plan)
+        else:
+            solution = routing.SolveWithParameters(search_params)
+            status = int(routing.status())
 
     path_cheapest_arc = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
     has_time = time.monotonic() < deadline - 0.05
@@ -477,7 +543,7 @@ __BLOCKS__
     elif status == STATUS_CUT_SHORT and has_time:  # CHRISTOFIDES may stop at its first plan
         solution, status = search_from(solution)
     elif solution is None and status in (STATUS_FAIL, STATUS_TIMEOUT):
-        stuck = status == STATUS_TIMEOUT or solver.Failures() > STUCK_AFTER_FAILURES
+        stuck = status == STATUS_TIMEOUT or is_stuck()
         if search_params.first_solution_strategy != path_cheapest_arc:
             if has_time:
                 options = {**solver_options, "first_solution_strategy": "PATH_CHEAPEST_ARC"}
@@ -485,10 +551,16 @@ __BLOCKS__
             status = STATUS_TIMEOUT
         elif stuck:  # otherwise PATH_CHEAPEST_ARC tried everything, so there is no plan
             status = STATUS_TIMEOUT
-            plan = _solve(data, deadline, skip_first=True)["routes"] if has_time else None
-            if plan is not None:
-                found.append(True)  # lifts the limit on dead ends
-                solution, status = search_from(routing.ReadAssignmentFromRoutes(plan, True))
+            routes = None
+            if has_time and has_work_breaks:
+                routes = _solve(data, halfway(), times_first=True)["routes"]
+            if has_time and routes is None:
+                routes = _solve(data, deadline, skip_first=True, times_first=True)["routes"]
+            if routes is not None:
+                if plan := read_routes(routes):
+                    solution, status = search_from(plan)
+                else:
+                    return _solve(data, deadline, start_routes=routes, times_first=True)
     if solution is None:
         return {"status": "no_solution", "solver_status": status, "warnings": warnings}
 
@@ -518,6 +590,8 @@ __BLOCKS__
         if better["status"] == "success":
             return better
 
+    for improve in improve_times:
+        solution = improve(solution, read_routes)
     time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") else None
     total_distance = instant_trips = 0
     routes: list[dict[str, Any]] = []
@@ -556,9 +630,13 @@ __BLOCKS__
             taken = [
                 {"start": solution.StartValue(item), "duration": solution.DurationValue(item)}
                 for item in break_intervals[vehicle_id]
-                if arrival_times[0] <= solution.StartValue(item) < arrival_times[-1]
+                if solution.PerformedValue(item)
+                and arrival_times[0] <= solution.StartValue(item) < arrival_times[-1]
             ]
             route["breaks"] = sorted(taken, key=lambda item: item["start"])
+        if overtime := vehicles[vehicle_id].get("overtime"):
+            route_time = arrival_times[-1] - arrival_times[0] if used else 0
+            route["overtime"] = max(0, route_time - overtime["after"])
         routes.append(route)
 
     dropped_nodes = [

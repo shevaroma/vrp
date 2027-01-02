@@ -12,6 +12,7 @@ from .blocks.keep_apart import generate_keep_apart_block
 from .blocks.max_route_distance import generate_max_route_distance_block
 from .blocks.max_route_time import generate_max_route_time_block
 from .blocks.objectives import generate_objectives_block
+from .blocks.overtime import generate_overtime_block
 from .blocks.pdp_capacity import generate_pdp_capacity_block
 from .blocks.penalties import generate_penalties_block
 from .blocks.pickup_delivery import generate_pickup_delivery_block
@@ -37,6 +38,7 @@ BLOCK_GENERATORS: tuple[Callable[[RoutingConfig], str], ...] = (
     generate_time_window_block,
     generate_driver_breaks_block,
     generate_max_route_time_block,
+    generate_overtime_block,
     generate_max_route_distance_block,
     generate_depot_loading_block,
     generate_penalties_block,

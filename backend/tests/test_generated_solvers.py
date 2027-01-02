@@ -298,6 +298,189 @@ def test_unused_vehicle_needs_no_break() -> None:
     assert used["location_ids"] == [0, 1, 2]
 
 
+# --- breaks after work ----------------------------------------------------
+
+
+def with_break_after(
+    locations: list[dict[str, Any]], work_time: int, duration: int, **settings: Any
+) -> dict[str, Any]:
+    rule = {"work_time": work_time, "duration": duration}
+    return {"locations": locations, "vehicles": [{"id": 1, "break_after": rule}], **settings}
+
+
+def test_break_comes_after_the_work_time() -> None:
+    [route] = solve(with_break_after(line_locations([0, 100]), 80, 10))["routes"]
+
+    assert route["breaks"] == [{"start": 80, "duration": 10}, {"start": 170, "duration": 10}]
+    assert route["arrival_times"] == [0, 110, 220]
+
+
+def test_no_break_after_as_much_work_as_allowed() -> None:
+    [route] = solve(with_break_after(line_locations([0, 40]), 80, 10))["routes"]
+
+    assert route["breaks"] == []
+    assert route["arrival_times"] == [0, 40, 80]
+
+
+@pytest.mark.parametrize("vehicle", [{}, {"overtime": {"after": 500, "cost": 1}}])
+def test_break_after_work_comes_before_a_long_stop(vehicle: dict[str, Any]) -> None:
+    locations = line_locations([0, 60])
+    locations[1]["service_time"] = 30
+    cfg = with_break_after(locations, 80, 10)
+    cfg["vehicles"][0].update(vehicle)
+    [route] = solve(cfg)["routes"]
+
+    # Right on arrival: waiting until 80 would only make the route longer.
+    assert [item["start"] for item in route["breaks"]] == [60, 150]
+    assert route["arrival_times"] == [0, 70, 170]
+
+
+def test_break_after_work_comes_before_unloading() -> None:
+    locations = line_locations([0, 30])
+    locations[0]["unloading_time"] = 40
+    [route] = solve(with_break_after(locations, 80, 10))["routes"]
+
+    assert route["breaks"] == [{"start": 60, "duration": 10}]
+    assert route["arrival_times"] == [0, 30, 110]
+
+
+@pytest.mark.parametrize(
+    ("weights", "times"),
+    [({"distance": 1}, [0, 100, 130]), ({"distance": 1, "total_time": 1}, [70, 100, 130])],
+)
+def test_waiting_counts_as_work(weights: dict[str, int], times: list[int]) -> None:
+    locations = line_locations([0, 30])
+    locations[1]["time_window"] = [100, 120]
+    cfg = with_break_after(locations, 80, 10, constraints={"time_windows": True})
+    [route] = solve({**cfg, "objective": {"weights": weights}})["routes"]
+
+    assert route["arrival_times"] == times
+    assert len(route["breaks"]) == (times[0] == 0)
+
+
+def test_breaks_after_work_count_toward_the_route_time() -> None:
+    for limit, status in ((220, "success"), (219, "no_solution")):
+        cfg = with_break_after(line_locations([0, 100]), 80, 10)
+        cfg["constraints"] = {"max_route_time": limit}
+        assert solve(cfg)["status"] == status
+
+
+def test_each_vehicle_has_its_own_work_time() -> None:
+    locations = line_locations([0, 50, -50])
+    cfg = with_break_after(locations, 60, 10, objective={"weights": {"minimize_max_route": 1}})
+    cfg["vehicles"] += [
+        {"id": 2, "break_after": {"work_time": 30, "duration": 5}},
+        {"id": 3, "end_id": 2, "start_id": 2},
+    ]
+    first, second, third = solve(cfg)["routes"]
+
+    assert not third["used"]
+    assert third.get("breaks", []) == []
+    for route, pauses in ((first, [60]), (second, [30, 65, 100])):
+        if route["used"]:
+            assert [item["start"] for item in route["breaks"]] == pauses[: len(route["breaks"])]
+
+
+def test_work_longer_than_the_work_time_is_explained() -> None:
+    locations = line_locations([0, 10, 20])
+    locations[1]["service_time"] = 90
+    cfg = with_break_after(locations, 80, 10)
+    result = solve(cfg)
+    assert result["status"] == "no_solution"
+    assert result["warnings"] == [
+        "The work at location 1 takes 90, more than the `work_time` of any vehicle."
+    ]
+
+    result = solve({**cfg, "allow_partial_solution": True})
+    assert result["dropped_location_ids"] == [1]
+
+    cfg["vehicles"].append({"id": 2})
+    result = solve(cfg)
+    assert result["warnings"] == []
+    assert 1 in route_of(result, 1)
+
+
+def test_loading_longer_than_the_work_time_is_explained() -> None:
+    locations = line_locations([0, 10])
+    locations[0]["loading_time"] = 90
+    result = solve(with_break_after(locations, 80, 10))
+
+    assert result["status"] == "no_solution"
+    [warning] = result["warnings"]
+    assert warning.startswith("Vehicle 1 can't be used, because loading or unloading takes 90")
+
+
+def test_second_attempt_plans_breaks_around_tight_work_times() -> None:
+    """Paying for overtime first leaves the solver with countless times to try."""
+    points = [(24, 7), (19, 20), (21, 16), (17, 22), (19, 14)]
+    work = [8, 0, 5, 3, 5]
+    result = solve({
+        "locations": [
+            {"id": i, "x": x, "y": y, "service_time": work[i], "demand": demand}
+            for i, ((x, y), demand) in enumerate(zip(points, (0, 2, 1, 1, 2), strict=True))
+        ],
+        "vehicles": [
+            {"id": 1, "capacity": 4, "break_after": {"work_time": 35, "duration": 14}},
+            {
+                "id": 2,
+                "capacity": 10,
+                "break_after": {"work_time": 19, "duration": 11},
+                "overtime": {"after": 67, "cost": 0.5},
+            },
+        ],
+        "constraints": {"capacity": True},
+        "objective": {"weights": {"distance": 0.5}},
+    })
+    assert result["status"] == "success"
+
+
+# --- overtime -------------------------------------------------------------
+
+
+def with_overtime(after: int, cost: float, **settings: Any) -> dict[str, Any]:
+    """Two vehicles, 1 with overtime, and one stop on each side of the depot."""
+    vehicles = [{"id": 1, "overtime": {"after": after, "cost": cost}}, {"id": 2}]
+    return {"locations": line_locations([0, 50, -50]), "vehicles": vehicles, **settings}
+
+
+def test_overtime_costs_extra() -> None:
+    cfg = with_overtime(150, 2)
+    cfg["vehicles"].pop()
+    result = solve(cfg)
+
+    assert result["routes"][0]["overtime"] == 50
+    assert result["objective"] == 200 + 50 * 2
+
+
+def test_overtime_is_used_only_when_it_is_cheaper() -> None:
+    weights = {"objective": {"weights": {"distance": 1, "vehicles_used": 60}}}
+    for cost, used in ((1, 1), (2, 2)):  # 50 or 100 for overtime, 60 for another vehicle
+        cfg = with_overtime(150, cost, **weights)
+        cfg["vehicles"][1]["overtime"] = {"after": 150, "cost": cost}
+        result = solve(cfg)
+        assert sum(route["used"] for route in result["routes"]) == used
+        assert sum(route["overtime"] for route in result["routes"]) == (50 if used == 1 else 0)
+
+
+def test_overtime_counts_from_the_start_of_the_route() -> None:
+    cfg = with_overtime(150, 0.25, constraints={"time_windows": True})
+    cfg["vehicles"].pop()
+    cfg["locations"][1]["time_window"] = [500, 510]
+    [route] = solve(cfg)["routes"]
+
+    assert route["overtime"] == 50
+    assert route["arrival_times"][-1] - route["arrival_times"][0] == 200
+
+
+def test_unused_vehicle_has_no_overtime() -> None:
+    cfg = with_overtime(10, 1)
+    cfg["vehicles"][0]["end_id"] = 1  # a trip of 50, if it were used
+    idle = solve(cfg)["routes"][0]
+
+    assert not idle["used"]
+    assert idle["overtime"] == 0
+
+
 def test_per_vehicle_max_route_distance(line5: list[dict[str, Any]]) -> None:
     cfg = {
         "locations": line5,
@@ -700,6 +883,33 @@ def test_pickup_and_delivery_respect_time_windows(line5: list[dict[str, Any]]) -
     assert arrival[1] >= 100
 
 
+def test_last_in_first_out_keeps_goods_in_reach() -> None:
+    cfg: dict[str, Any] = {
+        "locations": line_locations([0, 10, 20, 30, 40, 50]),
+        "vehicles": [{"id": 1, "end_id": 5}],
+        "pickups_deliveries": [
+            {"pickup_id": 1, "delivery_id": 3},
+            {"pickup_id": 2, "delivery_id": 4},
+        ],
+    }
+    assert route_of(solve(cfg), 0) == [0, 1, 2, 3, 4, 5]
+
+    # At 3, the goods from 2 would be in the way.
+    result = solve({**cfg, "constraints": {"last_in_first_out": True}})
+    assert route_of(result, 0) in ([0, 1, 2, 4, 3, 5], [0, 1, 3, 2, 4, 5])
+    assert result["objective"] == 70
+
+
+def test_last_in_first_out_ignores_other_stops() -> None:
+    cfg = {
+        "locations": line_locations([0, 10, 20, 30]),
+        "vehicles": [{"id": 1}],
+        "pickups_deliveries": [{"pickup_id": 1, "delivery_id": 3}],
+        "constraints": {"last_in_first_out": True},
+    }
+    assert solve(cfg)["objective"] == 60
+
+
 def with_ride(locations: list[dict[str, Any]], limit: int | None, **settings: Any) -> Any:
     """One vehicle that brings something from location 1 to location 2."""
     pair = {"pickup_id": 1, "delivery_id": 2, "max_ride_time": limit}
@@ -1073,6 +1283,24 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
         "breaks at the same time",
         lambda c: c["vehicles"][0].update(breaks=[{"duration": 15, "time_window": [10, 20]}] * 2),
         "Vehicle 1 has two breaks that always overlap",
+    ),
+    (
+        "two kinds of breaks",
+        lambda c: c["vehicles"][0].update(
+            breaks=[{"duration": 5, "time_window": [10, 20]}],
+            break_after={"work_time": 60, "duration": 5},
+        ),
+        "Vehicle 1 has both `breaks` and `break_after`",
+    ),
+    (
+        "break after no work",
+        lambda c: c["vehicles"][0].update(break_after={"work_time": 0, "duration": 5}),
+        "`vehicle 1 break_after work_time` must be above 0, got 0",
+    ),
+    (
+        "overtime without a cost",
+        lambda c: c["vehicles"][0].update(overtime={"after": 60}),
+        "`vehicle 1 overtime` needs `cost`",
     ),
     (
         "goods kept apart from themselves",

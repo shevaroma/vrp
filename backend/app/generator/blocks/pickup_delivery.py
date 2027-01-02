@@ -27,6 +27,11 @@ for pd in data.get("pickups_deliveries") or []:
         solver.Add(pickup_time * served <= pd_time_dimension.CumulVar(delivery_index))
 """
 
+_LAST_IN_FIRST_OUT = """
+# Last in, first out: a delivery only when nothing picked up after it is still on board
+routing.SetPickupAndDeliveryPolicyOfAllVehicles(routing.PICKUP_AND_DELIVERY_LIFO)
+"""
+
 _LONGEST_RIDES = """
 # Longest rides: from the end of the pickup until the delivery starts
 for number, pd in enumerate(data.get("pickups_deliveries") or []):
@@ -54,6 +59,11 @@ for number, pd in enumerate(data.get("pickups_deliveries") or []):
 def generate_pickup_delivery_block(cfg: RoutingConfig) -> str:
     if not cfg.pickups_deliveries:
         return ""
-    if any(pair.max_ride_time for pair in cfg.pickups_deliveries):
-        return _TIMES + _PAIRS + _LONGEST_RIDES
-    return _PAIRS
+    has_rides = any(pair.max_ride_time for pair in cfg.pickups_deliveries)
+    segments = [
+        _TIMES if has_rides else "",
+        _PAIRS,
+        _LAST_IN_FIRST_OUT if cfg.constraints.last_in_first_out else "",
+        _LONGEST_RIDES if has_rides else "",
+    ]
+    return "".join(segments)
