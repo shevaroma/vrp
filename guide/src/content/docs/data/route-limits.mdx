@@ -14,7 +14,7 @@ Set them for all vehicles together, or for one vehicle only.
 
 ## Example
 
-Nobody may be away for more than 100 minutes. Vehicle 3 is electric and may drive only 20 km.
+You choose the limits. In this example, nobody may be away for more than 100 minutes. Vehicle 3 is electric and may drive only 20 km.
 
 <Plan example="route-limits" mark={['"max_route_time": 100', '"max_route_distance": 20']} />
 
@@ -43,4 +43,4 @@ One vehicle is back at 97. The other one needs 107 minutes, which is 7 minutes o
 - The limits for all vehicles are **Max route distance** and **Max route time** under **Constraints**. An empty box or 0 means no limit.
 - A limit on a vehicle replaces the common one. A 0 there means that this vehicle has no limit.
 - A time limit and overtime need a [speed](../time-windows/#what-to-fill-in), [real roads](../real-coordinates/#real-roads) or a [table of travel times](../distance-and-time-tables/).
-- With real coordinates, the distance is in **meters**: 20000 is 20 km.
+- With real coordinates, the distance is in **meters**. For a limit of 30 km, enter 30000.

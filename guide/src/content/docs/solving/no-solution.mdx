@@ -5,9 +5,9 @@ description: Find out which rule makes the plan impossible.
 
 import { Steps } from "@astrojs/starlight/components";
 
-## "No plan can serve every stop within these limits"
+## "No routes can serve every stop within its limits"
 
-Your rules contradict each other somewhere. To find the place:
+The file is fine, but your rules contradict each other somewhere. To find the place:
 
 <Steps>
 
@@ -19,7 +19,7 @@ Your rules contradict each other somewhere. To find the place:
 
    | Reason | What to do |
    |---|---|
-   | All `demand` together is more than all `capacity` | Add a vehicle, or raise the capacity |
+   | All `demand` together is more than all `capacity` | Add a vehicle, or raise the capacity. The red message gives both totals |
    | One stop needs more than any vehicle holds | [Split it in two](../../data/capacity/#a-stop-that-is-too-big) |
    | The `time_window` closes before anyone can get there | Open it longer, or start earlier |
    | The working day at the depot is too short | Widen the `time_window` of the depot |
@@ -33,11 +33,12 @@ Your rules contradict each other somewhere. To find the place:
 
 </Steps>
 
-## "The solver needs more time"
+## "No solution found in time"
 
-The search stopped before it found any plan. That doesn't mean that there is none.
+The search stopped before it found any plan. Either there is none, or the search needs longer.
 
-- Raise **Search time**. The app uses at most 60 seconds, and a [downloaded script](../running-the-script/) can go on longer.
+- Turn on **Allow partial solutions** to see which stops don't fit, as in the steps above.
+- Raise **Search time**, to 3600 seconds (1 hour) at most.
 - Try another **First solution strategy**, such as `PARALLEL_CHEAPEST_INSERTION`.
 - Loosen the tightest limits.
 
@@ -59,6 +60,7 @@ For mistakes in the way the data is written, such as a missing comma, see [When 
 | The pickup at location 2 and its delivery at location 3 have goods that are kept apart | They share a vehicle, so they can't have [goods kept apart](../../data/goods-kept-apart/). Correct the `goods` of one |
 | `keep_apart` needs two different goods | The same word is there twice. Correct one of them |
 | Real coordinates need an average speed | Enter a [speed](../../data/real-coordinates/#speed) |
+| Choose the unit of your times | The plan comes from an older file or link that doesn't say whether its times are seconds, minutes or hours. Choose the unit under **Times are in** |
 | Location 3 and location 4 are 0.0001 apart, which rounds to 0 | They are very close together. Raise the [distance scale](../../data/locations/#short-distances) |
 | Use either `time_matrix` or `speed`, not both | Remove one of them |
 | Real roads come with their own travel times | Remove every `speed`, also from the vehicles |
@@ -71,6 +73,12 @@ Real roads come from a free public server on the internet. Check your connection
 ## "... km from the nearest road"
 
 The longitude and the latitude are probably [the wrong way round](../../data/real-coordinates/#finding-the-coordinates), or one of the numbers has a typo. You also get this when no road connects two places, such as Paris and New York.
+
+## "This link is damaged or cut off"
+
+A link to a plan contains all its data, and some chat and mail programs shorten long links. Copy the whole link again, or ask for the plan's JSON file and open it with **Load JSON**.
+
+The address stays as it is, so you can still copy it, until you press **Start a new plan** or load a file.
 
 ## "Could not reach the backend"
 

@@ -21,6 +21,16 @@ Now add **Longest route** with a weight of 10. The app keeps the longest route a
 
 Together, the vehicles now drive 67 instead of 58. But the longest route is 34 instead of 58, so everyone is home much earlier.
 
+With these goals, the second plan really is the better one. The app adds up what each plan costs, and the lower sum wins:
+
+| | One vehicle | Two vehicles |
+|---|---|---|
+| Distance | 58 | 67 |
+| Longest route, times 10 | 58 × 10 = 580 | 34 × 10 = 340 |
+| **Objective** | **638** | **407** |
+
+To see the same sum in the app, download the second example above, load it, solve it and click the **Objective**.
+
 In a file, that is:
 
 ```json

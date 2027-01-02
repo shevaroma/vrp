@@ -24,18 +24,12 @@ The app reads your data as **JSON**, a simple way to write lists as text. There 
 Line breaks and spaces don't matter, but one item per line is the easiest to read.
 
 :::tip[Start from an example]
-Load an example and change its lines instead of typing everything yourself.
+Download an example from this guide, load it, and change its lines instead of typing everything yourself.
 :::
 
-## Many stops? Use a spreadsheet
+## Many stops?
 
-Keep the stops in Excel or Google Sheets, with the number, name, x and y in columns A to D. Put this in column E, and copy it down:
-
-```text
-="{""id"": "&A2&", ""name"": """&B2&""", ""x"": "&C2&", ""y"": "&D2&"},"
-```
-
-Then copy column E into the **Locations** box, add `[` before it and `]` after it, and remove the last comma. If your spreadsheet shows decimals with a comma, switch it to the English (United States) format first.
+Keep them in Excel or Google Sheets, and [import them](../from-a-spreadsheet/).
 
 ## When something is wrong
 
@@ -55,6 +49,12 @@ These are the common messages:
 | There is no field `demnad` | The name is misspelled. Compare it with [All fields](../reference/fields/) |
 | `id` is missing | Add it. Every location and vehicle needs one |
 | This must be a list in square brackets, not fields in curly brackets | You may have pasted a whole file into one box. Use **Load JSON** for whole files |
+
+### When a file doesn't open
+
+If **Load JSON** says that a file isn't a valid plan, nothing in the app has changed. The message names the place of the mistake. **Download JSON** saves only plans that can be opened again, so it's off while something is red.
+
+A file can also open with a note, for example that it has capacities but doesn't turn them on. The app then follows the file, and the note says which switch to use if you meant something else.
 
 ## Ids
 

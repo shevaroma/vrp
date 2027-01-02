@@ -27,7 +27,7 @@ A bakery delivers to seven places in town with one vehicle. In which order shoul
 
 ![The app with the example loaded and solved: the data on the left, the map with the route on the right](../../assets/app.png)
 
-## What's in the file
+## What's in the plan
 
 <Code code={getExample("first-plan").json.trim()} lang="json" title="first-plan.json" wrap />
 
@@ -56,8 +56,20 @@ Press **Solve** again. The route now also passes the School, and is still 58 lon
 ]
 ```
 
-Solve again, and one vehicle still does everything. That's correct: one loop is the shortest way to visit all stops. A second vehicle gets work once something calls for it, such as [limited space](../data/capacity/), [opening hours](../data/time-windows/), or a [goal to share the work](../solving/goals/).
+Solve again, and one vehicle still does everything. That's correct: one loop is the shortest way to visit all stops.
+
+**Limit the space.** Now download the example on the page about [vehicle capacity](../data/capacity/) and load it. It's the same bakery, but every stop needs some boxes, and each of the three vans has room for 12. Press **Solve**, and all three leave: the stops need room for 28, and two vans carry only 24.
+
+Other things that give a second vehicle work are [opening hours](../data/time-windows/) and a [goal to share the work](../solving/goals/). Both pages have an example to load. If you don't like a change, press **Undo**.
 
 ## Save it
 
-Open **Request JSON** below the map and press **Download JSON**. That saves the whole plan as a file, which **Load JSON** opens again. You can also copy the address of the page: it contains all your data, so anyone who opens the link on a computer with the app running sees the same plan.
+Open **Request JSON** below the map and press **Download JSON**. That saves the whole plan as a file, which **Load JSON** opens again.
+
+You can also copy the address of the page: it contains all your data, so anyone who opens the link on a computer with the app running sees the same plan. With many stops, the link gets so long that chat and mail programs may cut it off. The app tells you when that is likely. Send the file then.
+
+## Use your own stops
+
+- A few stops: [write them](../writing-the-data/) into the boxes.
+- A list in Excel or Google Sheets: [import it](../from-a-spreadsheet/).
+- An idea in words: [ask an assistant](../ask-an-assistant/).

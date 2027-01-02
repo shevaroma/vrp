@@ -1,13 +1,15 @@
 ---
 interface Props {
   file: string;
+  /** Its name once downloaded; browsers open a .txt, but not a .csv. */
+  saveAs?: string;
 }
 
-const { file } = Astro.props;
+const { file, saveAs = file } = Astro.props;
 const href = `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}${file}`;
 ---
 
 <p class="file-download not-content">
-  <a class="download" href={href} download={file}>Download {file}</a>
+  <a class="download" href={href} download={saveAs}>Download {saveAs}</a>
   <a href={href} target="_blank" rel="noopener">Open in a new tab</a>
 </p>

@@ -31,6 +31,7 @@ export default defineConfig({
         "first-plan",
         "ask-an-assistant",
         "writing-the-data",
+        "from-a-spreadsheet",
         {
           label: "Describe your work",
           items: [

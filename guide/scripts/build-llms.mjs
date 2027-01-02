@@ -19,6 +19,7 @@ const PAGES = [
   "first-plan",
   "ask-an-assistant",
   "writing-the-data",
+  "from-a-spreadsheet",
   "data/locations",
   "data/vehicles-and-depots",
   "data/capacity",
@@ -52,7 +53,7 @@ Output a single JSON object. Unknown fields are rejected. Only locations and veh
 
 Never guess coordinates. If a place has only a name or an address, ask the user for its longitude and latitude. Also ask when something else is missing, such as the number of vehicles or the moment that counts as 0.
 
-With haversine, speed is in meters per time unit, not in km/h: with times in minutes, 35 km/h is 583. With roads, leave out speed, and set road_options.time_unit if anything uses times.
+With haversine, speed is in meters per time unit, not in km/h: with times in minutes, 35 km/h is 583. Set time_unit to seconds, minutes or hours as well, so that the app shows the speed in km/h. With roads, leave out speed, and set road_options.time_unit if anything uses times.
 </SYSTEM>`;
 
 const jsonFence = async (name) => {
@@ -83,8 +84,8 @@ const toMarkdown = async (source, slug) => {
   let body = match[2];
   body = body.replace(/^import .+$/gm, "");
   body = body.replace(
-    /<DownloadFile\s+file="([^"]+)"\s*\/>/g,
-    (_, file) => `[Download ${file}](${SITE}/${file})`,
+    /<DownloadFile\s+file="([^"]+)"(?:\s+saveAs="([^"]+)")?\s*\/>/g,
+    (_, file, name = file) => `[Download ${name}](${SITE}/${file})`,
   );
   body = body.replace(/<Gallery\s+items=\{\[[\s\S]*?\]\}\s*\/>/, (block) =>
     [...block.matchAll(/title: "([^"]+)", href: "([^"]+)"/g)]

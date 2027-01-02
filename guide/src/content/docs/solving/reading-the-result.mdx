@@ -9,14 +9,27 @@ After **Solve**, the map shows one line per vehicle. With real roads, the lines 
 |---|---|
 | **Objective** | The sum of everything that counts, see [Goals](../goals/). Lower is better. It's only useful for comparing plans for the same stops |
 | **Total distance** | All routes together. In meters or km with real coordinates, otherwise in your own unit |
-| **Vehicles used** | For example 2 / 3: two of your three vehicles leave the depot |
-| **Dropped** | How many stops are skipped. They have a red cross on the map |
+| **Vehicles used** | For example 2 / 3: two of your three vehicles leave the depot. |
+| **Dropped** | How many stops are skipped. Their names are below the numbers, and they have a red cross on the map |
 
 If the objective and the distance are the same, only distance counts in your plan.
 
+### What the objective adds up
+
+If more than distance counts, the objective is underlined. Click it to see its parts. For [two vehicles that share the work](../goals/#shortest-or-fair), they are:
+
+| | | |
+|---|---|---|
+| Distance | | 67 |
+| Longest route | 34 × 10 | 340 |
+
+Together, that is 407. The middle column is what was counted, times the weight that you gave it. To change the plan, change the weight of the largest part first.
+
+With a [distance scale](../../data/locations/#short-distances), all parts are larger by the same factor.
+
 ## The routes
 
-Each row is one vehicle, with its stops from left to right. Click a vehicle's number to bring its route to the front of the map.
+Each vehicle has its own part, with its stops in order and its distance on the right. Click a vehicle's name to bring its route to the front of the map.
 
 If your plan uses times, there is a **time under each stop**: the moment when the vehicle starts there, after any waiting. It uses the same unit and the same 0 as your data. If 0 is 8:00 and you count in minutes, 95 means 9:35.
 
@@ -27,7 +40,24 @@ The app writes the unit, as in `95 min`, if you chose it under **Times are in**.
 - The first time is when the vehicle starts at the depot, including loading.
 - The last time is when it is back and done.
 - **Break** between two stops is a [driver's break](../../data/driver-breaks/), with the times when it starts and ends. Breaks before the start or after the end of a route aren't shown.
-- **Overtime** below the stops is how much longer than normal the route takes, if the vehicle has [that rule](../../data/route-limits/#overtime).
+
+### Load and time
+
+The line below the stops says how full the vehicle is and how long it's on the road. **Load 12 of 12** means that nothing more fits in. It's the most that is on board at once.
+
+Click the line to see where the time goes:
+
+| | |
+|---|---|
+| **Driving** | On the way between the stops |
+| **At stops** | The `service_time` of all stops |
+| **Loading** | At the [depot](../../data/loading-at-the-depot/), before and after the trip |
+| **Breaks** | The [driver's breaks](../../data/driver-breaks/) |
+| **Waiting** | The vehicle is early and waits until a stop opens |
+
+Together, they are the whole time of the route. Much waiting means that the opening hours don't fit together well, or that another vehicle could be used better.
+
+**Overtime** is how much longer than normal the route takes, and **Late** is how much its stops miss their time windows by, all together.
 
 ## Yellow messages
 

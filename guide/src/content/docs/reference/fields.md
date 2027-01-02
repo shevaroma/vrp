@@ -17,6 +17,7 @@ This page lists everything that a file for **Load JSON**, the API or a downloade
 | `distance_matrix` | Distances between locations, for `matrix` | None |
 | `distance_scale` | Multiplies distances and every cost before rounding to whole numbers. It only adds precision: 10 keeps one decimal | 1 |
 | `speed` | Distance per unit of time | 1. Required for `haversine` when times are used, see [Real coordinates](../../data/real-coordinates/#speed). Not allowed with `roads` or a `time_matrix` |
+| `time_unit` | `seconds`, `minutes` or `hours`: the unit of every time in the file, for `haversine`. The solver doesn't need it. It tells people and the app what the `speed` means, as in [Real coordinates](../../data/real-coordinates/#speed) | Unknown |
 | `road_options` | How to travel, for [`roads`](#road_options) | By car, distances only |
 | `time_matrix` | Travel times between locations. Replaces `speed` and the times of `roads` | None |
 | `constraints` | The [rules that are on](#constraints) | None |
@@ -113,7 +114,7 @@ Limits apply only to vehicles that are used.
 |---|---|---|
 | `first_solution_strategy` | How the first plan is made, one of the [OR-Tools strategies](https://developers.google.com/optimization/routing/routing_options#first_solution_strategy) | `PATH_CHEAPEST_ARC` |
 | `local_search_metaheuristic` | How it is improved, one of the [OR-Tools options](https://developers.google.com/optimization/routing/routing_options#local_search_options). All but `AUTOMATIC` and `GREEDY_DESCENT` use the whole time limit, so it must be above 0 | `AUTOMATIC` |
-| `time_limit_seconds` | From 0 (no limit) to 3600. The app uses at most 60 | 10 |
+| `time_limit_seconds` | From 0 (no limit) to 3600. The app stops after 3600 in any case | 10 |
 | `log_search` | `true` prints technical messages | `false` |
 
 ## The result
@@ -124,12 +125,39 @@ This is what a downloaded script prints and what the API returns.
 |---|---|
 | `status` | `success`, `no_solution` or `error` |
 | `objective` | The sum of all costs, multiplied by `distance_scale`. The internal cost of `allow_partial_solution` isn't included |
+| `costs` | What the objective [consists of](#costs). Missing in the rare case that the parts don't explain the whole sum |
 | `total_distance` | Distance of all routes, multiplied by `distance_scale` |
-| `routes` | One for each vehicle: `vehicle_id`, `vehicle_index` (its position in the list), `used`, `location_ids` in the order they are visited, `distance`, `arrival_times` if times are used, the `breaks` taken on the way, each with its `start` and `duration`, and the `overtime` if the vehicle has that rule. With real roads, the API also returns `path`: for each leg, the `[longitude, latitude]` points of its line on the map |
+| `routes` | One for each vehicle: `vehicle_id`, `vehicle_index` (its position in the list), `used`, `location_ids` in the order they are visited, `distance`, `arrival_times` and [`time_use`](#time_use) if times are used, the `breaks` taken on the way, each with its `start` and `duration`, the `overtime` if the vehicle has that rule, `late` (the time by which its stops miss their time windows) if `tardiness` has a weight, and its [`limits`](#limits). With real roads, the API also returns `path`: for each leg, the `[longitude, latitude]` points of its line on the map |
 | `dropped_location_ids` | Skipped stops |
 | `warnings` | Settings that have no effect, and other things worth knowing |
 | `solver_status` | Only with `no_solution`. 4 means that time ran out. Any other number means that no plan fits the limits |
-| `error_type`, `message` | Only with `error`: what is wrong |
+| `reason` | Only with `no_solution`, and only if it's known: why no plan can work, and what helps |
+| `error_type`, `message` | Only with `error`: what is wrong. `MissingRuleError` means that a downloaded script is [too old for the file](../../solving/running-the-script/#new-data-same-script) |
+
+### costs
+
+One entry for each goal with a weight, and for overtime and penalties if the plan has them. The `cost` of all entries adds up to the `objective`, before it's rounded to a whole number.
+
+| Field | Meaning |
+|---|---|
+| `name` | A goal, such as `distance` or `minimize_max_route`, or `overtime` or `penalties` |
+| `amount` | What was counted, for example the total distance or the number of skipped stops |
+| `measure` | What `amount` is: `distance`, `time`, `vehicles`, `stops`, `cost` or `units` |
+| `cost` | What it adds to the objective |
+
+### time_use
+
+Where the time of a route goes: `driving`, `service`, `loading`, `breaks` and `waiting`. Together, they are the time from its start to its end.
+
+### limits
+
+One entry for each limit that is on, for vehicles that are used.
+
+| Field | Meaning |
+|---|---|
+| `name` | `capacity`, `resource`, `max_route_distance` or `max_route_time` |
+| `used` | The most that is on board at once, or the distance or time of the route |
+| `limit` | The limit of this vehicle, or `null` if it has none |
 
 ## Older files
 

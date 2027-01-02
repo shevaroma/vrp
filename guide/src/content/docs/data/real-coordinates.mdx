@@ -53,7 +53,12 @@ With **Haversine**, named after the formula for distances on a globe, the app ne
 
 As soon as anything depends on time, such as opening hours, the plan needs an average speed. In the app, enter it in **km/h** and choose the unit of your times under **Times are in**. It starts at 35 km/h, a usual average in a city with traffic.
 
-In a file, `speed` is in **meters per time unit**:
+In a file, `speed` is in **meters per time unit**, and `time_unit` says which unit that is:
+
+```json
+"speed": 583,
+"time_unit": "minutes"
+```
 
 | Times are in | 35 km/h is | Formula |
 |---|---|---|
@@ -63,7 +68,11 @@ In a file, `speed` is in **meters per time unit**:
 
 To make up for the longer roads, choose a somewhat lower speed than you really drive.
 
+:::note[Files without `time_unit`]
+Older files and links have only the `speed`, and 9.72 could mean a car and seconds, or something very slow and minutes. If only one unit gives a usual speed, the app uses it and tells you. Otherwise, it asks you to choose. The routes are the same either way.
+:::
+
 ## Good to know
 
-- Results are shown in kilometers, or in meters below 1 km, but **Max route distance** is entered in **meters**: 20000 is 20 km.
+- Results are shown in kilometers, or in meters below 1 km, but **Max route distance** is entered in **meters**. For a limit of 30 km, enter 30000. If the box is empty, there is no limit.
 - Times are whole numbers, like [distances](../locations/#short-distances). For short trips in a city, use minutes or seconds, not hours. If too many trips would round to 0, you get an error.

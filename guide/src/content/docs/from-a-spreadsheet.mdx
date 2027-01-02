@@ -1,0 +1,81 @@
+---
+title: From a spreadsheet
+description: Import your stops from Excel or Google Sheets as a CSV file.
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import DownloadFile from "../../components/DownloadFile.astro";
+
+If your stops are in a table, you don't have to type them again. Save the table as a **CSV** file, a simple format that every spreadsheet program can write, and import it.
+
+## Try it
+
+This file has seven places in Paris:
+
+<DownloadFile file="stops.txt" saveAs="stops.csv" />
+
+<Steps>
+
+1. Press **Import CSV** next to **Locations** and pick the file, or drag it onto the page.
+
+2. Check the table that appears. It shows the first stops, and which column each value comes from.
+
+3. Press **Import**. If you already have stops, the button says **Replace the locations**.
+
+4. Press **Solve**.
+
+</Steps>
+
+Nothing changes before step 3, and you can press **Undo** after it. Your vehicles stay as they are. If there are none yet, you get one.
+
+## Your own table
+
+The first row must name the columns, and every other row is one stop:
+
+| name | longitude | latitude | demand | service_time |
+|---|---|---|---|---|
+| Gare de Lyon | 2.3735 | 48.8443 | | |
+| Notre-Dame | 2.3499 | 48.8530 | 4 | 5 |
+
+The order of the columns doesn't matter, and neither do capital letters. These names are known:
+
+| Column | Also called | Needed? |
+|---|---|---|
+| `longitude` | `lon`, `lng`, `x` | Yes |
+| `latitude` | `lat`, `y` | Yes |
+| `name` | `location`, `stop`, `customer`, `address` | No |
+| `id` | `stop id`, `customer id`, `number` | No. Without it, the stops are numbered from 1 |
+| `demand` | `quantity`, `qty`, `amount`, `load` | No. It's for [vehicle capacity](../data/capacity/) |
+| `service_time` | `service`, `duration` | No. It's the time that the stop takes |
+
+Other columns aren't imported, and the app lists them. To add more, such as [opening hours](../data/time-windows/), write them into the **Locations** box afterwards.
+
+- **The first stop is the depot**, unless you choose another one under **Depot**.
+- **Use coordinates, not addresses.** The app can't look up an address. [Finding the coordinates](../data/real-coordinates/#finding-the-coordinates) shows how.
+- **With `longitude` and `latitude`, the app plans with real places.** If it was set to a sketch before, it changes to straight lines between real places. For streets, choose [Real roads](../data/real-coordinates/#real-roads) under **Distance metric**.
+- **With `x` and `y`, it's a sketch**, like on squared paper.
+
+:::caution[Which one is the longitude?]
+Google Maps shows the **latitude first**. Put the first number in the `latitude` column and the second one in `longitude`. Then the order of the columns can't go wrong.
+:::
+
+## Saving the file
+
+- **Excel:** File → Save As → **CSV UTF-8**. The plain CSV format can break letters such as é or ї.
+- **Google Sheets:** File → Download → **Comma-separated values (.csv)**.
+
+Commas inside a name are fine, because these programs put quotes around it. Some versions of Excel separate the columns with semicolons and write decimals with a comma, such as `2,35`. The app understands that too.
+
+## When a row is wrong
+
+The app names the rows with mistakes, counted as in your spreadsheet, and imports nothing until they are fixed.
+
+| The message says | What to do |
+|---|---|
+| The first row must name the columns | Add the names above the first stop |
+| Row 3: `latitude` is empty | Fill in the cell, or delete the row |
+| Row 3: `demand` must be a number, not `"4 kg"` | Write only the number |
+| Row 3: `id` must be a number, not `"A17"` | Rename the column to `name`. An `id` is a whole number |
+| Row 3: The `id` 5 is already in row 2 | Give one of them another number |
+| The latitude must be between -90 and 90 | The two coordinates are probably the wrong way round |
+| There are more cells than columns | A name contains a comma without quotes around it |

@@ -5,7 +5,7 @@ description: Use the plan without the app.
 
 import { Steps } from "@astrojs/starlight/components";
 
-**Download script** gives you a small Python program that solves your plan without the app. Use it to search longer than 60 seconds, to plan every morning automatically, or as a start for your own program.
+**Download script** gives you a small Python program that solves your plan without the app. Use it to plan every morning automatically, or as a start for your own program.
 
 <Steps>
 
@@ -27,6 +27,16 @@ With [real roads](../../data/real-coordinates/#real-roads), the program looks th
 
 ## New data, same script
 
-You can change the stops and vehicles in the JSON file and run the same script again. If the file has a mistake, such as a misspelled field or a missing coordinate, the script says where it is and ends with exit code 1, so a scheduled run can notice it.
+You can change the JSON file and run the same script again. Stops, vehicles, limits, weights and all other numbers can change, and you can turn off a rule.
 
-If you start using a *new kind of rule*, such as time windows, download the script again. The program contains only the rules that your plan used when you downloaded it, and warns you if one is missing.
+If you start using a *new kind of rule*, such as time windows, or give a weight to a goal that had none, download the script again. The program contains only the rules that your plan used when you downloaded it. It never leaves out a rule silently. Instead, it stops with a message:
+
+```json
+{
+  "status": "error",
+  "error_type": "MissingRuleError",
+  "message": "This script was generated without `time_windows`, so it can't follow that setting. Download the script again."
+}
+```
+
+If the file has a mistake, such as a misspelled field or a missing coordinate, the script says where it is. In both cases, it ends with exit code 1, so a scheduled run can notice it.
