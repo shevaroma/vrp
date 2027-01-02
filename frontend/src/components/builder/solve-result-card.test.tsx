@@ -316,7 +316,7 @@ describe("SolveResultCard", () => {
 
   it.each([
     [4, /the solver needs more time/],
-    [3, /no plan can serve every stop within these limits/],
+    [3, /the plan is valid, but no routes can serve every stop/],
   ])("explains a missing solution with status %i", (solver_status, text) => {
     renderDone({ status: "no_solution", solver_status, warnings: [] });
 

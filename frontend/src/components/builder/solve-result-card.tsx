@@ -113,8 +113,8 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
             {solve.result.status === "no_solution" ? (
               <p className="text-red-600">
                 {solve.result.solver_status === TIMED_OUT
-                  ? "No solution yet: the solver needs more time. Raise the search time (up to 60 s here, longer in a downloaded script), try another first solution strategy, or loosen the limits."
-                  : "No solution: no plan can serve every stop within these limits. Loosen them, add vehicles, or allow partial solutions."}
+                  ? "No solution yet: the plan is valid, but the solver needs more time. Raise the search time (up to 60 s here, longer in a downloaded script), try another first solution strategy, or loosen the limits."
+                  : "No solution: the plan is valid, but no routes can serve every stop within its limits. Loosen them, add vehicles, or allow partial solutions."}
               </p>
             ) : null}
             {solve.result.status !== "error" &&

@@ -16,7 +16,9 @@ export function FieldError({ control, name, problem }: FieldErrorProps) {
   const formState = useFormState({ control, name });
   const message =
     control.getFieldState(name, formState).error?.message ??
-    (problem?.place === name ? problem.message : undefined);
+    (problem?.place === name && !problem.isUnfinished
+      ? problem.message
+      : undefined);
   if (!message) {
     return null;
   }

@@ -14,6 +14,8 @@ interface RequestPreviewCardProps {
   error: string | null;
   onDownloadJson: () => void;
   disableDownload: boolean;
+  /** The file could be saved and loaded again, but not solved. */
+  isRejected: boolean;
 }
 
 export function RequestPreviewCard({
@@ -21,6 +23,7 @@ export function RequestPreviewCard({
   error,
   onDownloadJson,
   disableDownload,
+  isRejected,
 }: RequestPreviewCardProps) {
   const [isOpen, setIsOpen] = useState(false);
   const json = isOpen && payload ? JSON.stringify(payload, null, 2) : "";
@@ -58,6 +61,17 @@ export function RequestPreviewCard({
         >
           <Download className="h-4 w-4" /> Download JSON
         </Button>
+        {error ? (
+          <p className="text-xs text-muted-foreground">
+            A file needs a plan without these mistakes. Until then, the address
+            of this page keeps your work.
+          </p>
+        ) : isRejected ? (
+          <p className="text-xs text-muted-foreground">
+            You can save this plan and load it again, but it can&apos;t be
+            solved until the mistake in the form is fixed.
+          </p>
+        ) : null}
       </div>
     </details>
   );

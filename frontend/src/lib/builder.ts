@@ -3,22 +3,24 @@ import { create } from "zustand";
 import {
   zDistanceMatrix,
   zKeepApart,
-  zLocation,
+  zLocations,
   zPenaltyNode,
   zPickupDeliveryPair,
   zResourceConstraint,
   zTimeMatrix,
-  zVehicle,
+  zVehicles,
 } from "@/api/schemas";
 import { cloneEditorDefaults } from "@/lib/builder-defaults";
 import {
   buildObjective,
   parseEditorJSON,
   parseOptionalJSON,
-  parseRequiredArray,
+  parseRequiredJSON,
   PayloadError,
 } from "@/lib/payload-utils";
+import { valueAt } from "@/lib/problems";
 import { fromKmh } from "@/lib/speed";
+import { builderFormSchema, withUsedFields } from "@/schemas/builder-form";
 
 import type { Location, RoutingConfigPayload, Vehicle } from "@/api/schemas";
 import type { TimeUnit } from "@/lib/speed";
@@ -28,6 +30,7 @@ import type {
   BuilderStore,
   ConstraintAvailability,
   EditorKey,
+  FormField,
   Problem,
 } from "@/types/builder-models";
 import type { z } from "zod";
@@ -69,16 +72,41 @@ export const resultTimeUnit = (
   return known ? values.time_unit : null;
 };
 
+/** The elements of the form's numbers, by the name of their field. */
+const NUMBER_IDS: Partial<Record<string, FormField>> = {
+  distance_scale: "distance_scale",
+  speed: "speed",
+  speed_kmh: "speed_kmh",
+  max_route_distance: "max_route_distance",
+  max_route_time: "max_route_time",
+  time_limit_seconds: "time_limit",
+};
+
+/** Throws on a number that a saved file couldn't hold, or that the backend refuses. */
+const checkFields = (values: BuilderFormValues, editors: BuilderEditors) => {
+  const used = withUsedFields(values, editors);
+  const issue = builderFormSchema.safeParse(used).error?.issues.at(0);
+  if (!issue) {
+    return;
+  }
+  throw new PayloadError(NUMBER_IDS[String(issue.path.at(-1))] ?? null, {
+    message: issue.message,
+    mistakes: [],
+    hidden: 0,
+    isUnfinished: Number.isNaN(valueAt(used, issue.path)),
+  });
+};
+
 export const buildPayload = (
   values: BuilderFormValues,
   editors: BuilderEditors,
 ) => {
-  const locations = parseRequiredArray(
+  const locations = parseRequiredJSON(
     "locations",
     editors.locations,
-    zLocation,
+    zLocations,
   );
-  const vehicles = parseRequiredArray("vehicles", editors.vehicles, zVehicle);
+  const vehicles = parseRequiredJSON("vehicles", editors.vehicles, zVehicles);
 
   const { depot_id } = values;
   if (depot_id !== null && !locations.some(({ id }) => id === depot_id)) {
@@ -90,13 +118,7 @@ export const buildPayload = (
 
   let distance_matrix: number[][] | null = null;
   if (values.distance_metric === "matrix") {
-    if (!editors.distanceMatrix.trim()) {
-      throw new PayloadError(
-        "distanceMatrix",
-        "Distance matrix cannot be empty.",
-      );
-    }
-    distance_matrix = parseEditorJSON(
+    distance_matrix = parseRequiredJSON(
       "distanceMatrix",
       editors.distanceMatrix,
       zDistanceMatrix,
@@ -143,6 +165,8 @@ export const buildPayload = (
       values.constraints.last_in_first_out && pickups_deliveries != null,
   };
 
+  checkFields(values, editors);
+
   const onRoads = values.distance_metric === "roads";
 
   return {
@@ -181,8 +205,8 @@ export const buildPayload = (
 };
 
 const EDITOR_SCHEMAS: Record<EditorKey, z.ZodType> = {
-  locations: zLocation.array(),
-  vehicles: zVehicle.array(),
+  locations: zLocations,
+  vehicles: zVehicles,
   distanceMatrix: zDistanceMatrix,
   pickupsDeliveries: zPickupDeliveryPair.array(),
   keepApart: zKeepApart,

@@ -52,14 +52,17 @@ export interface BuilderStore {
   setSolve: (solve: SolveState) => void;
 }
 
-/** Fields of the form that can have a mistake only the whole request shows; also their ids. */
+/** Ids of the form's fields that can have a mistake. */
 export type FormField =
   | "depot_id"
   | "distance_metric"
   | "distance_scale"
   | "speed"
   | "speed_kmh"
-  | "time_unit";
+  | "time_unit"
+  | "max_route_distance"
+  | "max_route_time"
+  | "time_limit";
 
 /** Where a mistake can be fixed; also the id of its element. */
 export type Place = EditorKey | FormField;
@@ -80,6 +83,8 @@ export interface Problem {
   mistakes: Mistake[];
   /** How many more mistakes there are. */
   hidden: number;
+  /** Something is only missing so far. */
+  isUnfinished?: boolean;
 }
 
 export interface ConstraintAvailability {

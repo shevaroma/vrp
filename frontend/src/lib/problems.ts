@@ -57,6 +57,9 @@ const describeIssue = (
     const isSmall = issue.code === "too_small";
     const limit = isSmall ? issue.minimum : issue.maximum;
     if (Array.isArray(value)) {
+      if (isSmall && value.length === 0) {
+        return `${subject} cannot be empty.`;
+      }
       const needs = isSmall ? "needs at least" : "cannot have more than";
       return `${subject} ${needs} ${count(limit)}, got ${value.length.toString()}.`;
     }
@@ -74,7 +77,10 @@ const describeIssue = (
   return `${issue.message}.`.replace(/\.\.$/, ".");
 };
 
-const valueAt = (value: unknown, path: readonly PropertyKey[]): unknown =>
+export const valueAt = (
+  value: unknown,
+  path: readonly PropertyKey[],
+): unknown =>
   path.reduce<unknown>(
     (parent, key) =>
       typeof parent === "object" && parent !== null

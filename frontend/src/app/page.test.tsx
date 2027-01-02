@@ -115,17 +115,17 @@ describe("BuilderPage", () => {
     await fillData();
     await user.type(screen.getByLabelText("Travel speed"), "0");
     await user.tab();
+    const message = "Travel speed must be greater than 0.";
+    expect(summary()).toHaveTextContent(message);
     expect(
-      await screen.findByText("Speed must be greater than 0."),
-    ).toBeInTheDocument();
+      screen.getByLabelText("Travel speed").parentElement,
+    ).toHaveTextContent(message);
 
     const name = "Travel time matrix";
     await user.click(screen.getByRole("switch", { name }));
     await user.click(screen.getByRole("textbox", { name }));
     await user.paste("[[0, 5], [5, 0]]");
-    expect(
-      screen.queryByText("Speed must be greater than 0."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Solve" }));
 
     await waitFor(() => {
@@ -164,20 +164,99 @@ describe("BuilderPage", () => {
   });
 
   it("asks for a number when a number field is left empty", async () => {
-    const { user } = setup();
+    const { user, preview, fillData } = setup();
+    await fillData();
     const scale = screen.getByLabelText("Distance scale");
+    const message = "Distance scale needs a number.";
 
+    // Not red yet: the user may be about to type another number.
     await user.clear(scale);
+    expect(summary()).toHaveTextContent(message);
+    expect(summary()).not.toHaveClass("text-red-600");
+    expect(preview()).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Download JSON" }),
+    ).toBeDisabled();
     await user.tab();
-
-    expect(await screen.findByText("Enter a number.")).toBeInTheDocument();
-    expect(screen.queryByText(/received NaN/)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(scale.parentElement).toHaveTextContent(message);
+    });
 
     await user.type(scale, "10");
     await user.tab();
     await waitFor(() => {
-      expect(screen.queryByText("Enter a number.")).not.toBeInTheDocument();
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
     });
+    expect(preview()).toMatchObject({ distance_scale: 10 });
+  });
+
+  it("leads to a route limit that is wrong", async () => {
+    const { user, fillData } = setup();
+    await fillData();
+    await user.type(screen.getByLabelText("Max route time"), "1.5");
+
+    expect(summary()).toHaveTextContent(
+      "Max route time must be a whole number.",
+    );
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByLabelText("Max route time")).toHaveFocus();
+  });
+
+  it("doesn't save a plan that couldn't be loaded again", async () => {
+    const { fillData } = setup();
+    await fillData("[]");
+
+    expect(summary()).toHaveTextContent(
+      "Locations, line 1: This cannot be empty.",
+    );
+    expect(
+      screen.getByRole("button", { name: "Download JSON" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/the address of this page keeps your work/),
+    ).toBeInTheDocument();
+  });
+
+  it("still saves a plan that only the backend refuses", async () => {
+    stubFetch(fetch, () =>
+      Promise.resolve(
+        Response.json(
+          { detail: { id: "op", errors: [{ msg: "Value error, Odd." }] } },
+          { status: 422 },
+        ),
+      ),
+    );
+    const { fillData } = setup();
+    await fillData();
+
+    expect(await screen.findByText("Odd.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download JSON" })).toBeEnabled();
+    expect(
+      screen.getByText(/save this plan and load it again/),
+    ).toBeInTheDocument();
+  });
+
+  it("follows a file that turns nothing on, and says so", async () => {
+    const { user, preview } = setup();
+    await user.upload(
+      screen.getByLabelText("JSON file"),
+      new File(
+        [`{"locations": ${LOCATIONS}, "vehicles": ${VEHICLES}}`],
+        "plan.json",
+      ),
+    );
+
+    const note = await screen.findByRole("alert");
+    expect(note).toHaveTextContent(
+      "The file has vehicle capacities but doesn't turn on constraints.capacity",
+    );
+    expect(
+      screen.getByRole("switch", { name: "Vehicle capacity" }),
+    ).not.toBeChecked();
+    expect(preview()).toMatchObject({ constraints: { capacity: false } });
+
+    await user.click(within(note).getByRole("button", { name: "OK" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("flags an editor only once it has content", async () => {
@@ -401,7 +480,8 @@ describe("BuilderPage", () => {
     );
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Couldn't load bad.json");
+    expect(alert).toHaveTextContent("bad.json isn't a valid plan");
+    expect(alert).toHaveTextContent("Line 2: locations cannot be empty.");
     expect(alert).toHaveTextContent(
       "Line 3: vehicles must be a list in square brackets, not 5.",
     );

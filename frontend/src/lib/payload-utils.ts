@@ -14,7 +14,7 @@ import type { z } from "zod";
 export class PayloadError extends Error {
   readonly problem: Problem;
 
-  constructor(place: Place, problem: string | Omit<Problem, "place">) {
+  constructor(place: Place | null, problem: string | Omit<Problem, "place">) {
     const details =
       typeof problem === "string"
         ? { message: problem, mistakes: [], hidden: 0 }
@@ -52,15 +52,20 @@ export const parseOptionalJSON = <S extends z.ZodType>(
   return raw.trim() ? parseEditorJSON(editor, raw, schema) : null;
 };
 
-export const parseRequiredArray = <S extends z.ZodType>(
+export const parseRequiredJSON = <S extends z.ZodType>(
   editor: EditorKey,
   raw: string,
   schema: S,
-): z.input<S>[] => {
+): z.input<S> => {
   if (!raw.trim()) {
-    throw new PayloadError(editor, `${editorLabels[editor]} cannot be empty.`);
+    throw new PayloadError(editor, {
+      message: `${editorLabels[editor]} cannot be empty.`,
+      mistakes: [],
+      hidden: 0,
+      isUnfinished: true,
+    });
   }
-  return parseEditorJSON(editor, raw, schema.array());
+  return parseEditorJSON(editor, raw, schema);
 };
 
 interface ObjectiveContext {

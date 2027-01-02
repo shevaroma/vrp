@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { zPenaltyNode, zVehicle } from "@/api/schemas";
+import { zPenaltyNode, zVehicles } from "@/api/schemas";
 import { cloneFormDefaults } from "@/lib/builder-defaults";
 import {
   buildObjective,
   parseOptionalJSON,
-  parseRequiredArray,
+  parseRequiredJSON,
   PayloadError,
 } from "@/lib/payload-utils";
 
@@ -132,22 +132,22 @@ describe("parseOptionalJSON", () => {
   });
 });
 
-describe("parseRequiredArray", () => {
+describe("parseRequiredJSON", () => {
   it("requires a value", () => {
-    expect(() => parseRequiredArray("vehicles", "", zVehicle)).toThrow(
+    expect(() => parseRequiredJSON("vehicles", "", zVehicles)).toThrow(
       "Vehicles cannot be empty.",
     );
   });
 
   it("parses an array of items", () => {
     expect(
-      parseRequiredArray("vehicles", '[{"id": 1, "capacity": 10}]', zVehicle),
+      parseRequiredJSON("vehicles", '[{"id": 1, "capacity": 10}]', zVehicles),
     ).toEqual([{ id: 1, capacity: 10 }]);
   });
 
   it("tags errors with the editor and names the offending field", () => {
     const caught = catchError(() =>
-      parseRequiredArray("vehicles", '[{"id": "one"}]', zVehicle),
+      parseRequiredJSON("vehicles", '[{"id": "one"}]', zVehicles),
     );
     expect(caught).toBeInstanceOf(PayloadError);
     expect((caught as PayloadError).problem.place).toBe("vehicles");
@@ -158,20 +158,20 @@ describe("parseRequiredArray", () => {
 
   it("points to an unknown key's line, counting leading blank lines", () => {
     expect(() =>
-      parseRequiredArray(
+      parseRequiredJSON(
         "vehicles",
         '\n[\n{"id": 1,\n"colour": "red"}]',
-        zVehicle,
+        zVehicles,
       ),
     ).toThrow("Vehicles, line 4: There is no field `colour`.");
   });
 
   it("lists only the first few problems", () => {
     const caught = catchError(() =>
-      parseRequiredArray(
+      parseRequiredJSON(
         "vehicles",
         `[${Array(8).fill("{}").join()}]`,
-        zVehicle,
+        zVehicles,
       ),
     );
     const { problem, message } = caught as PayloadError;

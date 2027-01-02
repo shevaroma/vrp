@@ -37,6 +37,8 @@ export {
 };
 
 /** What these editors hold: their fields without null and undefined. */
+export const zLocations = zRoutingConfig.shape.locations;
+export const zVehicles = zRoutingConfig.shape.vehicles;
 export const zDistanceMatrix = zRoutingConfig.shape.distance_matrix
   .unwrap()
   .unwrap();

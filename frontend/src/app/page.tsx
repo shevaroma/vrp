@@ -9,6 +9,8 @@ import { AdvancedConstraintsCard } from "@/components/builder/advanced-constrain
 import { ConstraintsCard } from "@/components/builder/constraints-card";
 import { DataBlocksCard } from "@/components/builder/data-blocks-card";
 import { DownloadToast } from "@/components/builder/download-toast";
+import { Message } from "@/components/builder/message";
+import { Notice } from "@/components/builder/notice";
 import { ProblemSummary } from "@/components/builder/problem-summary";
 import { RequestPreviewCard } from "@/components/builder/request-preview-card";
 import { RouteMark } from "@/components/builder/route-mark";
@@ -25,10 +27,10 @@ import { useSolve } from "@/hooks/use-solve";
 import { useBuilderStore } from "@/lib/builder";
 import { cloneEditorDefaults, cloneFormDefaults } from "@/lib/builder-defaults";
 import { parseConfig } from "@/lib/load-config";
-import { isEditor, locateRejection, summarize } from "@/lib/problems";
+import { locateRejection, summarize } from "@/lib/problems";
 import { formValuesToParams } from "@/lib/share-state";
 import { cn } from "@/lib/utils";
-import { builderFormSchema } from "@/schemas/builder-form";
+import { builderFormSchema, withUsedFields } from "@/schemas/builder-form";
 
 import type {
   BuilderEditors,
@@ -50,14 +52,11 @@ interface Undo {
 
 const checkForm = zodResolver(builderFormSchema) as Resolver<BuilderFormValues>;
 
-// A travel time matrix replaces the speed and disables its field, so it isn't checked.
-const resolver: Resolver<BuilderFormValues> = (values, ...rest) => {
-  const { timeMatrix } = useBuilderStore.getState().editors;
-  return checkForm(
-    timeMatrix.trim() ? { ...values, speed: null, speed_kmh: null } : values,
+const resolver: Resolver<BuilderFormValues> = (values, ...rest) =>
+  checkForm(
+    withUsedFields(values, useBuilderStore.getState().editors),
     ...rest,
   );
-};
 
 const count = (n: number, noun: string) =>
   `${n.toString()} ${noun}${n === 1 ? "" : "s"}`;
@@ -73,6 +72,7 @@ export default function BuilderPage() {
   const [resetCount, setResetCount] = useState(0);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
 
   // One object for the page's lifetime: useShareableUrl's effects depend on it.
   const [initialValues] = useState(cloneFormDefaults);
@@ -110,6 +110,7 @@ export default function BuilderPage() {
       solve: { status: "idle" },
     });
     setLoadError(null);
+    setNotes([]);
     setResetCount((count) => count + 1);
   };
 
@@ -133,10 +134,13 @@ export default function BuilderPage() {
 
   const handleLoadFile = async (file: File) => {
     try {
-      const loaded = parseConfig(await file.text());
+      const { notes, ...loaded } = parseConfig(await file.text());
       replaceWithUndo(loaded, `Loaded ${file.name}.`);
+      setNotes(notes);
     } catch (error) {
-      setLoadError(`Couldn't load ${file.name}\n${(error as Error).message}`);
+      setLoadError(
+        `${file.name} isn't a valid plan, so nothing was changed.\n${(error as Error).message}`,
+      );
     }
   };
 
@@ -144,11 +148,7 @@ export default function BuilderPage() {
     void handleLoadFile(file);
   });
 
-  // An empty editor isn't a mistake yet.
-  const isUnfinished =
-    problem?.place != null &&
-    isEditor(problem.place) &&
-    !editors[problem.place].trim();
+  const isUnfinished = problem?.isUnfinished ?? false;
 
   const canUndo =
     undo !== null && isSame(undo.after, { values: preview.values, editors });
@@ -159,6 +159,22 @@ export default function BuilderPage() {
         <RouteMark />
         VRP Builder
       </h1>
+
+      {notes.length > 0 ? (
+        <Notice
+          key={resetCount}
+          action="OK"
+          onAction={() => {
+            setNotes([]);
+          }}
+        >
+          {notes.map((note) => (
+            <p key={note}>
+              <Message text={note} />
+            </p>
+          ))}
+        </Notice>
+      ) : null}
 
       <div className="grid gap-8 lg:grid-cols-2">
         <form
@@ -292,6 +308,7 @@ export default function BuilderPage() {
             error={previewProblem ? summarize(previewProblem) : null}
             onDownloadJson={handleDownloadJson}
             disableDownload={previewProblem !== undefined}
+            isRejected={rejection !== null}
           />
         </div>
       </div>

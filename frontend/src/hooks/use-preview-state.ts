@@ -1,6 +1,6 @@
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { zLocation, zResourceConstraint, zVehicle } from "@/api/schemas";
+import { zLocations, zResourceConstraint, zVehicles } from "@/api/schemas";
 import {
   buildPayload,
   constraintAvailability,
@@ -8,7 +8,7 @@ import {
 } from "@/lib/builder";
 import {
   parseOptionalJSON,
-  parseRequiredArray,
+  parseRequiredJSON,
   PayloadError,
 } from "@/lib/payload-utils";
 
@@ -66,12 +66,12 @@ export const usePreviewState = (
   const locations =
     preview.payload?.locations ??
     tryParse(() =>
-      parseRequiredArray("locations", editors.locations, zLocation),
+      parseRequiredJSON("locations", editors.locations, zLocations),
     ) ??
     [];
   const vehicles =
     preview.payload?.vehicles ??
-    tryParse(() => parseRequiredArray("vehicles", editors.vehicles, zVehicle));
+    tryParse(() => parseRequiredJSON("vehicles", editors.vehicles, zVehicles));
 
   const availability: ConstraintAvailability = constraintAvailability(
     locations,

@@ -9,9 +9,13 @@ import { findMistakes, listMistakes } from "@/lib/problems";
 import { toKmh } from "@/lib/speed";
 
 import type { RoutingConfigPayload } from "@/api/schemas";
-import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
+import type {
+  BuilderEditors,
+  BuilderFormValues,
+  ConstraintAvailability,
+} from "@/types/builder-models";
 
-const weight = z.number().nonnegative();
+const weight = z.number().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const wholeWeight = z.int().nonnegative();
 
 /** Search option names in any case, as the backend accepts them. */
@@ -84,10 +88,51 @@ const loadTravel = (
   return { speed: null, speed_kmh: kmh, time_unit: unit };
 };
 
+/** What the form does with a file that the user may not expect. */
+const findNotes = (
+  raw: RoutingConfigPayload,
+  config: z.output<typeof zConfigFile>,
+  available: ConstraintAvailability,
+): string[] => {
+  const { constraints, distance_metric, speed, time_matrix } = config;
+  const weights = config.objective?.weights ?? {};
+  const notes: [boolean, string][] = [
+    [
+      available.capacity && raw.constraints?.capacity === undefined,
+      "The file has vehicle capacities but doesn't turn on `constraints.capacity`, so they don't limit the routes. To use them, turn on “Vehicle capacity” under “Constraints”.",
+    ],
+    [
+      available.timeWindows && raw.constraints?.time_windows === undefined,
+      "The file has time windows but doesn't turn on `constraints.time_windows`, so the routes ignore them. To use them, turn on “Time windows” under “Constraints”.",
+    ],
+    [
+      Boolean(weights.tardiness) &&
+        !(constraints.time_windows && available.timeWindows),
+      "The file has a `tardiness` weight, which needs time windows, so it isn't used yet.",
+    ],
+    [
+      Boolean(weights.resource_usage) && config.resources == null,
+      "The file has a `resource_usage` weight, which needs `resources`, so it isn't used yet.",
+    ],
+    [
+      speed != null && (time_matrix != null || distance_metric === "roads"),
+      time_matrix != null
+        ? "The file has both a `speed` and a `time_matrix`. Only the matrix is used."
+        : "The file has a `speed`, but real roads have their own travel times, so it isn't used.",
+    ],
+  ];
+  return notes.filter(([applies]) => applies).map(([, note]) => note);
+};
+
+interface LoadedConfig {
+  values: BuilderFormValues;
+  editors: BuilderEditors;
+  /** Full sentences about what the user may not expect. */
+  notes: string[];
+}
+
 /** Splits a request file into form values and editor contents. Throws a readable error. */
-export const parseConfig = (
-  text: string,
-): { values: BuilderFormValues; editors: BuilderEditors } => {
+export const parseConfig = (text: string): LoadedConfig => {
   let raw: RoutingConfigPayload;
   let config: z.output<typeof zConfigFile>;
   try {
@@ -113,17 +158,14 @@ export const parseConfig = (
       distance_metric: config.distance_metric,
       distance_scale: config.distance_scale,
       ...loadTravel(config, defaults),
-      constraints: raw.constraints
-        ? {
-            // Off only because the data lacked it: keep the preference on.
-            capacity: config.constraints.capacity || !available.capacity,
-            time_windows:
-              config.constraints.time_windows || !available.timeWindows,
-            max_route_distance: config.constraints.max_route_distance ?? null,
-            max_route_time: config.constraints.max_route_time ?? null,
-            last_in_first_out: config.constraints.last_in_first_out,
-          }
-        : defaults.constraints,
+      constraints: {
+        // Off as in the file, unless the data has nothing to use yet: then it turns on with it.
+        capacity: config.constraints.capacity || !available.capacity,
+        time_windows: config.constraints.time_windows || !available.timeWindows,
+        max_route_distance: config.constraints.max_route_distance ?? null,
+        max_route_time: config.constraints.max_route_time ?? null,
+        last_in_first_out: config.constraints.last_in_first_out,
+      },
       solver_options: config.solver_options,
       allow_partial_solution: config.allow_partial_solution,
       objective_distance_weight: weights.distance ?? 0,
@@ -144,5 +186,6 @@ export const parseConfig = (
       resources: toEditorText(raw.resources),
       timeMatrix: toEditorText(raw.time_matrix),
     },
+    notes: findNotes(raw, config, available),
   };
 };
