@@ -357,6 +357,12 @@ class RoutingConfig(_Model):
         default=None,
         description="Unscaled distance units per time unit, so travel time = distance / speed (default 1; haversine has no default when times are used).",
     )
+    time_unit: TimeUnit | None = Field(
+        default=None,
+        description="With haversine, the unit of every time in the configuration, so `speed` is "
+        "in meters per this unit. Only a label: no number is converted. Roads have their own, "
+        "in `road_options`.",
+    )
     time_matrix: list[list[Quantity]] | None = Field(
         default=None,
         description="Travel times between locations; replaces distance / speed, and road times.",

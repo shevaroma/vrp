@@ -458,6 +458,56 @@ describe("BuilderPage", () => {
     });
   });
 
+  it("lets the user choose the unit of an older file's times", async () => {
+    const { user, preview } = setup();
+    await user.upload(
+      screen.getByLabelText("JSON file"),
+      new File(
+        [
+          `{"locations": ${LOCATIONS}, "vehicles": [{"id": 1}], "distance_metric": "haversine", "speed": 33.33333333}`,
+        ],
+        "walk.json",
+      ),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Its speed of 33.33 could be 120 km/h with seconds or 2 km/h with minutes.",
+    );
+    const unit = screen.getByRole("combobox", { name: "Times are in" });
+    const speed = screen.getByLabelText("Average speed (km/h)");
+    expect(unit).toHaveTextContent("Choose a unit");
+    expect(speed).toHaveValue(null);
+    expect(screen.getByText(/33\.33 meters per time unit/)).toBeVisible();
+    expect(preview()).toMatchObject({ speed: 33.33333333 }); // solves as before
+    expect(preview()).not.toHaveProperty("time_unit");
+
+    await user.click(unit);
+    await user.click(screen.getByRole("option", { name: "minutes" }));
+    expect(speed).toHaveValue(2);
+    expect(preview()).toMatchObject({
+      speed: 33.33333333,
+      time_unit: "minutes",
+    });
+  });
+
+  it("asks for the unit before it uses a new speed", async () => {
+    const { user, preview } = setup();
+    await user.upload(
+      screen.getByLabelText("JSON file"),
+      new File(
+        [
+          `{"locations": ${LOCATIONS}, "vehicles": [{"id": 1}], "distance_metric": "haversine"}`,
+        ],
+        "far.json",
+      ),
+    );
+    await screen.findByText("Loaded far.json.");
+    await user.type(screen.getByLabelText("Average speed (km/h)"), "5");
+
+    expect(summary()).toHaveTextContent("Choose the unit of your times");
+    expect(preview()).toBeNull();
+  });
+
   it("loads a file dropped on the page", async () => {
     setup();
     const file = new File(

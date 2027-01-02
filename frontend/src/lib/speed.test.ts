@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatTime, fromKmh, TIME_UNIT_OPTIONS, toKmh } from "@/lib/speed";
+import {
+  formatTime,
+  fromKmh,
+  readOldSpeed,
+  TIME_UNIT_OPTIONS,
+  toKmh,
+} from "@/lib/speed";
 
 describe("travel speed", () => {
   it.each([
@@ -11,12 +17,43 @@ describe("travel speed", () => {
     expect(fromKmh(35, unit)).toBe(speed);
   });
 
-  it("recognizes the time unit of any road speed", () => {
+  it("finds the same speed again in every unit", () => {
     for (const unit of TIME_UNIT_OPTIONS) {
-      for (const kmh of [4, 15, 35, 50, 90, 130, 179]) {
-        expect(toKmh(fromKmh(kmh, unit))).toEqual({ kmh, unit });
+      for (const kmh of [0.5, 2, 4.8, 15, 35, 90, 120, 299.5]) {
+        expect(toKmh(fromKmh(kmh, unit), unit)).toBe(kmh);
+      }
+      for (const speed of [1, 7.123456789, 33, 583, 1234.56789]) {
+        expect(fromKmh(toKmh(speed, unit), unit)).toBe(speed);
       }
     }
+  });
+});
+
+describe("readOldSpeed", () => {
+  it.each([
+    [9.722222222, "seconds", 35],
+    [83.33333333, "minutes", 5], // 300 km/h with seconds
+    [583.3333333, "minutes", 35],
+    [35000, "hours", 35],
+  ] as const)("knows that %s can only be per %s", (speed, unit, kmh) => {
+    const { fields, note } = readOldSpeed(speed, "file");
+    expect(fields).toEqual({ speed: null, speed_kmh: kmh, time_unit: unit });
+    expect(note).toContain(`They are read as ${unit}`);
+    expect(note).toContain(`is then ${kmh.toString()} km/h`);
+  });
+
+  it.each([
+    [33.33333333, "could be 120 km/h with seconds or 2 km/h with minutes."],
+    [2000, "could be 120 km/h with minutes or 2 km/h with hours."],
+    [
+      0.1,
+      "could be 0.36 km/h with seconds, 0.006 km/h with minutes or 0.0001 km/h with hours.",
+    ],
+  ])("leaves the unit of %s to the user", (speed, readings) => {
+    const { fields, note } = readOldSpeed(speed, "link");
+    expect(fields).toEqual({ speed, speed_kmh: null, time_unit: null });
+    expect(note).toContain("The link doesn't say");
+    expect(note).toContain(readings);
   });
 });
 

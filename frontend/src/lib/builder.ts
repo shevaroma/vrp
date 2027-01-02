@@ -49,11 +49,10 @@ const travelSpeed = (values: BuilderFormValues): number | null => {
     case "roads":
       return null; // the roads come with their own travel times
     case "haversine":
-      return (
-        values.speed_kmh &&
-        values.time_unit &&
-        fromKmh(values.speed_kmh, values.time_unit)
-      );
+      // A loaded speed without a unit is sent as it was.
+      return values.time_unit === null
+        ? values.speed
+        : values.speed_kmh && fromKmh(values.speed_kmh, values.time_unit);
     default:
       return values.speed;
   }
@@ -64,11 +63,11 @@ export const resultTimeUnit = (
   values: BuilderFormValues,
   payload: RoutingConfigPayload,
 ): TimeUnit | null => {
-  // A time matrix has its own unit, and so may the speeds of single vehicles.
+  // A time matrix has its own unit.
   const known =
     payload.time_matrix == null &&
     (payload.distance_metric === "roads" ||
-      (payload.distance_metric === "haversine" && payload.speed != null));
+      payload.distance_metric === "haversine");
   return known ? values.time_unit : null;
 };
 
@@ -168,6 +167,14 @@ export const buildPayload = (
   checkFields(values, editors);
 
   const onRoads = values.distance_metric === "roads";
+  const onStraightLines = values.distance_metric === "haversine";
+  const { speed_kmh, time_unit } = values;
+  if (onStraightLines && !time_matrix && !time_unit && speed_kmh) {
+    throw new PayloadError(
+      "time_unit",
+      "Choose the unit of your times, so that the average speed can be used.",
+    );
+  }
 
   return {
     name: values.name,
@@ -178,10 +185,10 @@ export const buildPayload = (
     distance_metric: values.distance_metric,
     distance_matrix,
     distance_scale: onRoads ? 1 : values.distance_scale,
-    road_options: onRoads
-      ? { travel_by: values.travel_by, time_unit: values.time_unit }
-      : null,
+    road_options: onRoads ? { travel_by: values.travel_by, time_unit } : null,
     speed: time_matrix ? null : travelSpeed(values),
+    // Only where it applies, so that scripts from before this field read other plans.
+    ...(onStraightLines && !time_matrix && time_unit ? { time_unit } : {}),
     time_matrix,
     constraints,
     objective: buildObjective(values, {

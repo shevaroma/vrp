@@ -105,6 +105,9 @@ def setting_warnings(data: dict[str, Any]) -> list[str]:
     if data.get("road_options") and metric != "roads":
         warnings.append("`road_options` have no effect unless `distance_metric` is `roads`.")
 
+    if data.get("time_unit") and metric != "haversine":
+        warnings.append("`time_unit` has no effect unless `distance_metric` is `haversine`.")
+
     time_users = {"time_windows", "breaks", "max_route_time", "max_ride_time", "loading_slots"}
     time_users |= {"break_after", "overtime", "total_time weight", "minimize_max_route weight"}
     if not time_users & set(used):

@@ -96,7 +96,14 @@ export default function BuilderPage() {
   const problem = problems.at(0) ?? null;
   const previewProblem = preview.problems.at(0);
 
-  useShareableUrl(form, initialValues, preview.values, editors, setEditor);
+  useShareableUrl(
+    form,
+    initialValues,
+    preview.values,
+    editors,
+    setEditor,
+    setNotes,
+  );
 
   const isBlank =
     Object.values(editors).every((text: string) => !text.trim()) &&

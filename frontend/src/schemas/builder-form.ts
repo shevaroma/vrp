@@ -38,7 +38,7 @@ const formFields = z.object({
   distance_metric: zDistanceMetric,
   distance_scale: positive("Distance scale"),
   speed: positive("Travel speed").nullable(),
-  // Used instead of `speed` with real coordinates.
+  // Used instead of `speed` with real coordinates, once `time_unit` is known.
   speed_kmh: positive("Average speed").nullable(),
   time_unit: z.enum(TIME_UNIT_OPTIONS).nullable(),
   travel_by: zTravelBy,
@@ -102,6 +102,10 @@ export const builderFormSchema = z.preprocess(
   (values: z.input<typeof formFields>) => ({
     ...values,
     ...HIDDEN_FIELDS[values.distance_metric],
+    // Without a unit, a loaded speed stays as it is and is still used.
+    ...(values.distance_metric === "haversine" && values.time_unit === null
+      ? { speed: values.speed }
+      : {}),
   }),
   formFields,
 );

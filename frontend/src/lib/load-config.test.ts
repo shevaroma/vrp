@@ -6,6 +6,7 @@ import { zRoutingConfig } from "@/api/schemas";
 import { buildPayload } from "@/lib/builder";
 import { cloneFormDefaults } from "@/lib/builder-defaults";
 import { parseConfig } from "@/lib/load-config";
+import { TIME_UNIT_OPTIONS } from "@/lib/speed";
 
 import type { RoutingConfigPayload } from "@/api/schemas";
 
@@ -242,14 +243,48 @@ describe("parseConfig", () => {
     expect(new Set(outcomes)).toEqual(new Set(["saved", "refused"]));
   });
 
-  it("shows the speed of a file with real coordinates in km/h", () => {
-    const config = { ...MINIMAL, distance_metric: "haversine" };
-    const { values, editors } = load({ ...config, speed: 583 });
-    expect(values).toMatchObject({ speed_kmh: 34.98, time_unit: "minutes" });
-    expect(buildPayload(values, editors).speed).toBe(583);
+  const ON_EARTH = { ...MINIMAL, distance_metric: "haversine" };
 
-    expect(load(config).values.speed_kmh).toBeNull();
-    expect(load({ ...config, time_matrix: [[0]] }).values.speed_kmh).toBe(35);
+  it("shows the speed of a file with real coordinates in km/h", () => {
+    const { values, notes } = load({ ...ON_EARTH, speed: 583 });
+    expect(values).toMatchObject({ speed_kmh: 34.98, time_unit: "minutes" });
+    expect(notes).toEqual([expect.stringContaining("read as minutes")]);
+    expect(requestFor({ ...ON_EARTH, speed: 583 })).toMatchObject({
+      speed: 583,
+      time_unit: "minutes",
+    });
+
+    const nothing = { speed_kmh: null, time_unit: null };
+    expect(load(ON_EARTH).values).toMatchObject(nothing);
+    const withTable = { ...ON_EARTH, time_matrix: [[0]] };
+    expect(load(withTable).values.speed_kmh).toBe(35);
+  });
+
+  it.each(TIME_UNIT_OPTIONS)("reloads any speed with times in %s", (unit) => {
+    for (const kmh of [2, 5, 35, 120, 250]) {
+      const form = { ...cloneFormDefaults(), speed_kmh: kmh, time_unit: unit };
+      form.distance_metric = "haversine";
+      const saved = buildPayload(form, load(MINIMAL).editors);
+      const { values, notes } = load(saved);
+      expect(values).toMatchObject({ speed_kmh: kmh, time_unit: unit });
+      expect(notes).toEqual([]);
+      expect(requestFor(saved)).toEqual(saved);
+    }
+  });
+
+  it("doesn't decide between two units for an older file", () => {
+    const old = { ...ON_EARTH, speed: 33.33333333 };
+    const { values, notes } = load(old);
+    expect(values).toMatchObject({
+      speed: 33.33333333,
+      speed_kmh: null,
+      time_unit: null,
+    });
+    expect(notes).toEqual([
+      expect.stringContaining("120 km/h with seconds or 2 km/h with minutes"),
+    ]);
+    expect(requestFor(old).speed).toBe(33.33333333);
+    expect(requestFor(old)).not.toHaveProperty("time_unit");
   });
 
   it("restores how to travel on real roads", () => {

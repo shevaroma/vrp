@@ -65,6 +65,7 @@ def with_location(node: int, **fields: Any) -> dict[str, Any]:
             {**with_location(1, goods="food"), "keep_apart": [["food", "paint"]]},
             "goods that no location has: `paint`",
         ),
+        (config(time_unit="minutes"), "`time_unit` has no effect unless"),
         (
             with_location(1, allowed_vehicle_ids=[], name="Shop"),
             r"allows every vehicle: location 1 \(Shop\)",

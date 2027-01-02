@@ -159,6 +159,33 @@ describe("travel model", () => {
     expect(speedOf({ speed_kmh: null })).toBeNull();
   });
 
+  it("says which unit the times are in only where that is known", () => {
+    const payloadOf = (
+      overrides: Partial<BuilderFormValues>,
+      timeMatrix = "",
+    ) => buildPayload(values(overrides), editors({ timeMatrix }));
+    const haversine = { distance_metric: "haversine" } as const;
+    expect(payloadOf(haversine)).toMatchObject({ time_unit: "minutes" });
+    for (const payload of [
+      payloadOf({}),
+      payloadOf({ distance_metric: "roads" }),
+      payloadOf({ ...haversine, time_unit: null, speed_kmh: null, speed: 30 }),
+      payloadOf(haversine, "[[0, 7], [7, 0]]"),
+    ]) {
+      expect(payload).not.toHaveProperty("time_unit");
+    }
+  });
+
+  it("needs the unit for a speed in km/h", () => {
+    const form = values({ distance_metric: "haversine", time_unit: null });
+    expect(() => buildPayload(form, editors())).toThrow(
+      "Choose the unit of your times",
+    );
+    expect(
+      buildPayload({ ...form, speed_kmh: null, speed: 30 }, editors()).speed,
+    ).toBe(30);
+  });
+
   it("asks for road times instead of sending a speed", () => {
     const payload = buildPayload(
       values({
@@ -188,7 +215,11 @@ describe("travel model", () => {
     expect(unitOf({ distance_metric: "haversine" })).toBe("seconds");
     expect(unitOf({ distance_metric: "haversine" }, table)).toBeNull();
     expect(
-      unitOf({ distance_metric: "haversine", speed_kmh: null }),
+      unitOf({
+        distance_metric: "haversine",
+        speed_kmh: null,
+        time_unit: null,
+      }),
     ).toBeNull();
     expect(unitOf({ distance_metric: "euclidean" })).toBeNull();
   });

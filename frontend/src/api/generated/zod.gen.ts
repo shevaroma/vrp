@@ -340,6 +340,7 @@ export const zRoutingConfig = z.strictObject({
     distance_matrix: z.array(z.array(z.int().gte(0).lte(9007199254740991))).nullish(),
     distance_scale: z.number().gt(0).lte(9007199254740991).optional().default(1),
     speed: z.number().gt(0).nullish(),
+    time_unit: zTimeUnit.nullish(),
     time_matrix: z.array(z.array(z.int().gte(0).lte(9007199254740991))).nullish(),
     road_options: zRoadOptions.nullish(),
     constraints: zConstraints.optional().default({

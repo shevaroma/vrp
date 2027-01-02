@@ -5,7 +5,7 @@ import {
   zTravelBy,
 } from "@/api/schemas";
 import { cloneEditorDefaults } from "@/lib/builder-defaults";
-import { TIME_UNIT_OPTIONS, toKmh } from "@/lib/speed";
+import { readOldSpeed, TIME_UNIT_OPTIONS, toTravelFields } from "@/lib/speed";
 
 import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 
@@ -93,6 +93,9 @@ const setPath = (target: Tree, path: string, value: unknown) => {
   node[last] = value;
 };
 
+const hasKnownUnit = (values: BuilderFormValues) =>
+  values.distance_metric === "haversine" && values.time_unit !== null;
+
 /** Query params for every field that differs from its default. */
 export const formValuesToParams = (
   values: BuilderFormValues,
@@ -100,8 +103,8 @@ export const formValuesToParams = (
 ): URLSearchParams => {
   const params = new URLSearchParams();
   for (const { path, kind, clearable } of SHARED_FIELDS) {
-    if (path === "speed" && values.distance_metric === "haversine") {
-      continue; // unused; only older links have it, see paramsToFormValues
+    if (path === "speed" && hasKnownUnit(values)) {
+      continue; // unused; older links have it, see paramsToFormValues
     }
     const value = getPath(values, path);
     const fallback = getPath(defaults, path);
@@ -128,7 +131,7 @@ export const formValuesToParams = (
 export const paramsToFormValues = (
   params: URLSearchParams,
   defaults: BuilderFormValues,
-): BuilderFormValues => {
+): { values: BuilderFormValues; notes: string[] } => {
   const values = structuredClone(defaults);
   for (const { path, kind, options, clearable } of SHARED_FIELDS) {
     const raw = params.get(path);
@@ -150,12 +153,16 @@ export const paramsToFormValues = (
       setPath(values, path, raw === "true");
     }
   }
-  // An older link has the speed in meters per time unit.
-  if (values.distance_metric === "haversine" && values.speed) {
-    const { kmh, unit } = toKmh(values.speed);
-    return { ...values, speed: null, speed_kmh: kmh, time_unit: unit };
+  if (values.distance_metric !== "haversine" || values.speed === null) {
+    return { values, notes: [] };
   }
-  return values;
+  // An older link has the speed in meters per time unit, without the unit.
+  if (!params.has("time_unit")) {
+    const { fields, note } = readOldSpeed(values.speed, "link");
+    return { values: { ...values, ...fields }, notes: [note] };
+  }
+  const fields = toTravelFields(values.speed, values.time_unit);
+  return { values: { ...values, ...fields }, notes: [] };
 };
 
 const toBase64Url = (bytes: Uint8Array): string => {

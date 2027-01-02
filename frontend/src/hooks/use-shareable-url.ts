@@ -25,6 +25,7 @@ export const useShareableUrl = (
   values: BuilderFormValues,
   editors: BuilderEditors,
   setEditor: (key: EditorKey, value: string) => void,
+  onNotes: (notes: string[]) => void,
 ) => {
   const [restored, setRestored] = useState(false);
 
@@ -34,7 +35,9 @@ export const useShareableUrl = (
     const restore = async () => {
       const params = new URLSearchParams(window.location.search);
       if (params.size > 0) {
-        form.reset(paramsToFormValues(params, initialValues));
+        const shared = paramsToFormValues(params, initialValues);
+        form.reset(shared.values);
+        onNotes(shared.notes);
       }
 
       const encoded = new URLSearchParams(window.location.hash.slice(1)).get(
@@ -68,7 +71,7 @@ export const useShareableUrl = (
     return () => {
       cancelled = true;
     };
-  }, [form, initialValues, setEditor]);
+  }, [form, initialValues, setEditor, onNotes]);
 
   useEffect(() => {
     if (!restored) {

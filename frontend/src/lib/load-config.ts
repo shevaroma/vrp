@@ -6,9 +6,10 @@ import { cloneFormDefaults } from "@/lib/builder-defaults";
 import { toEditorText } from "@/lib/editor-text";
 import { upgradeConfig } from "@/lib/legacy-positions";
 import { findMistakes, listMistakes } from "@/lib/problems";
-import { toKmh } from "@/lib/speed";
+import { readOldSpeed, toTravelFields } from "@/lib/speed";
 
 import type { RoutingConfigPayload } from "@/api/schemas";
+import type { TravelFields } from "@/lib/speed";
 import type {
   BuilderEditors,
   BuilderFormValues,
@@ -67,25 +68,27 @@ const zConfigFile = zRoutingConfig
 const loadTravel = (
   config: z.output<typeof zConfigFile>,
   defaults: BuilderFormValues,
-) => {
+): {
+  fields: TravelFields & Partial<BuilderFormValues>;
+  note?: string;
+} => {
   const { speed_kmh, time_unit } = defaults;
   if (config.distance_metric === "roads") {
     // Without a unit in the file it stays empty, so that the user chooses one.
     const { travel_by = defaults.travel_by, time_unit: unit = null } =
       config.road_options ?? {};
-    return { speed_kmh, travel_by, time_unit: unit };
+    return { fields: { speed: null, speed_kmh, travel_by, time_unit: unit } };
   }
   const speed = config.speed ?? null;
   if (config.distance_metric !== "haversine") {
-    return { speed, speed_kmh, time_unit };
+    return { fields: { speed, speed_kmh, time_unit } };
   }
-  if (speed === null) {
-    // A time matrix needs no speed; otherwise show that the file has none.
-    const kmh = config.time_matrix ? speed_kmh : null;
-    return { speed, speed_kmh: kmh, time_unit };
+  if (config.time_matrix) {
+    return { fields: { speed: null, speed_kmh, time_unit } }; // it needs neither
   }
-  const { kmh, unit } = toKmh(speed);
-  return { speed: null, speed_kmh: kmh, time_unit: unit };
+  return speed !== null && config.time_unit == null
+    ? readOldSpeed(speed, "file")
+    : { fields: toTravelFields(speed, config.time_unit ?? null) };
 };
 
 /** What the form does with a file that the user may not expect. */
@@ -147,17 +150,17 @@ export const parseConfig = (text: string): LoadedConfig => {
   const defaults = cloneFormDefaults();
   const available = constraintAvailability(raw.locations, raw.vehicles);
   const weights = config.objective?.weights ?? { distance: 1 };
+  const travel = loadTravel(config, defaults);
 
   return {
     values: {
       name: raw.name ?? defaults.name,
       description: config.description ?? defaults.description,
       depot_id: config.depot_id ?? null,
-      speed: null,
       travel_by: defaults.travel_by,
       distance_metric: config.distance_metric,
       distance_scale: config.distance_scale,
-      ...loadTravel(config, defaults),
+      ...travel.fields,
       constraints: {
         // Off as in the file, unless the data has nothing to use yet: then it turns on with it.
         capacity: config.constraints.capacity || !available.capacity,
@@ -186,6 +189,9 @@ export const parseConfig = (text: string): LoadedConfig => {
       resources: toEditorText(raw.resources),
       timeMatrix: toEditorText(raw.time_matrix),
     },
-    notes: findNotes(raw, config, available),
+    notes: [
+      ...findNotes(raw, config, available),
+      ...(travel.note ? [travel.note] : []),
+    ],
   };
 };

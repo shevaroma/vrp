@@ -17,10 +17,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DISTANCE_METRICS, TRAVEL_MODES } from "@/lib/builder-constants";
-import { TIME_UNIT_OPTIONS } from "@/lib/speed";
+import { formatSpeed, TIME_UNIT_OPTIONS, toTravelFields } from "@/lib/speed";
 import { cn } from "@/lib/utils";
 
 import type { Location } from "@/api/schemas";
+import type { TimeUnit } from "@/lib/speed";
 import type { BuilderFormValues, Problem } from "@/types/builder-models";
 
 type NumberInputProps = Omit<
@@ -79,10 +80,15 @@ export function ScenarioBasicsCard({
   timeMatrixProvided = false,
   problem,
 }: ScenarioBasicsCardProps) {
-  const [metric, timeUnit] = useWatch({
+  const [metric, timeUnit, rawSpeed] = useWatch({
     control: form.control,
-    name: ["distance_metric", "time_unit"],
+    name: ["distance_metric", "time_unit", "speed"],
   });
+  // From a file or link that doesn't say per which time unit it is.
+  const loadedSpeed =
+    metric === "haversine" && timeUnit === null && !timeMatrixProvided
+      ? rawSpeed
+      : null;
   const onRoads = metric === "roads";
   const realCoordinates = metric === "haversine" || onRoads;
   const speed = realCoordinates
@@ -90,7 +96,10 @@ export function ScenarioBasicsCard({
         name: "speed_kmh",
         label: "Average speed (km/h)",
         placeholder: "",
-        hint: "An average with traffic included.",
+        hint:
+          loadedSpeed === null
+            ? "An average with traffic included."
+            : `${formatSpeed(loadedSpeed)} meters per time unit, as loaded. Choose the unit to see it in km/h.`,
       } as const)
     : ({
         name: "speed",
@@ -250,6 +259,12 @@ export function ScenarioBasicsCard({
                       placeholder={speed.placeholder}
                       disabled={timeMatrixProvided}
                       {...field}
+                      onChange={(value) => {
+                        if (loadedSpeed !== null) {
+                          form.setValue("speed", null);
+                        }
+                        field.onChange(value);
+                      }}
                     />
                   )}
                 />
@@ -280,9 +295,16 @@ export function ScenarioBasicsCard({
                     disabled={timeMatrixProvided}
                     onValueChange={(value) => {
                       // As above: ignore the "" a form reset reports.
-                      if (value) {
-                        field.onChange(value);
+                      if (!value) {
+                        return;
                       }
+                      if (loadedSpeed !== null) {
+                        const unit = value as TimeUnit;
+                        const { speed_kmh } = toTravelFields(loadedSpeed, unit);
+                        form.setValue("speed_kmh", speed_kmh);
+                        form.setValue("speed", null);
+                      }
+                      field.onChange(value);
                     }}
                   >
                     <SelectTrigger id="time_unit" className="w-full">

@@ -1313,6 +1313,11 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
         "`keep_apart[0]` needs 2 values, got 3",
     ),
     (
+        "unknown time unit",
+        lambda c: c.update(time_unit="days"),
+        "`time_unit` cannot be `days`. Use one of `seconds`",
+    ),
+    (
         "half a time window",
         lambda c: c["locations"][1].update(time_window=[20]),
         "`location 1 time_window` needs 2 values, got 1",
@@ -1990,6 +1995,18 @@ def test_script_and_api_use_the_same_defaults(
 
 
 # --- travel model ---------------------------------------------------------
+
+
+def test_time_unit_is_only_a_label() -> None:
+    cfg = {
+        "locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1, "x": 0, "y": 0.1}],
+        "vehicles": [{"id": 1}],
+        "distance_metric": "haversine",
+        "speed": 500,
+    }
+    plain = solve(cfg)
+    for unit in ("seconds", "minutes", "hours"):
+        assert solve({**cfg, "time_unit": unit}) == plain
 
 
 def test_haversine_distance_between_cities() -> None:

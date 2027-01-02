@@ -33,7 +33,7 @@ describe("form values in the query string", () => {
 
     const params = formValuesToParams(values, defaults);
     expect(params.get("constraints.capacity")).toBe("false");
-    expect(paramsToFormValues(params, defaults)).toEqual(values);
+    expect(paramsToFormValues(params, defaults).values).toEqual(values);
   });
 
   it("keeps defaults for invalid or unknown params", () => {
@@ -41,7 +41,7 @@ describe("form values in the query string", () => {
     const params = new URLSearchParams(
       "distance_scale=abc&depot_id=&constraints.capacity=maybe&distance_metric=bogus&solver_options.first_solution_strategy=BOGUS&unknown=1",
     );
-    expect(paramsToFormValues(params, defaults)).toEqual(defaults);
+    expect(paramsToFormValues(params, defaults).values).toEqual(defaults);
   });
 
   it("keeps the average speed, also when it was cleared", () => {
@@ -51,7 +51,7 @@ describe("form values in the query string", () => {
       values.distance_metric = "haversine";
       values.time_unit = "seconds";
       const params = formValuesToParams(values, defaults);
-      expect(paramsToFormValues(params, defaults)).toEqual(values);
+      expect(paramsToFormValues(params, defaults).values).toEqual(values);
     }
   });
 
@@ -60,16 +60,34 @@ describe("form values in the query string", () => {
     const values = { ...cloneFormDefaults(), time_unit: null };
     values.distance_metric = "roads";
     const params = formValuesToParams(values, defaults);
-    expect(paramsToFormValues(params, defaults)).toEqual(values);
+    expect(paramsToFormValues(params, defaults).values).toEqual(values);
   });
 
   it("converts the speed of an older link with real coordinates", () => {
     const params = new URLSearchParams("distance_metric=haversine&speed=500");
-    expect(paramsToFormValues(params, cloneFormDefaults())).toMatchObject({
+    const { values, notes } = paramsToFormValues(params, cloneFormDefaults());
+    expect(values).toMatchObject({
       speed: null,
       speed_kmh: 30,
       time_unit: "minutes",
     });
+    expect(notes).toEqual([expect.stringContaining("read as minutes")]);
+  });
+
+  it("keeps the speed of an older link that could be in two units", () => {
+    const defaults = cloneFormDefaults();
+    const old = new URLSearchParams("distance_metric=haversine&speed=33.3");
+    const { values, notes } = paramsToFormValues(old, defaults);
+    expect(values).toMatchObject({
+      speed: 33.3,
+      speed_kmh: null,
+      time_unit: null,
+    });
+    expect(notes).toEqual([expect.stringContaining("Choose the unit")]);
+
+    // The page writes its own link, which must not decide it either.
+    const params = formValuesToParams(values, defaults);
+    expect(paramsToFormValues(params, defaults)).toEqual({ values, notes: [] });
   });
 
   it("does not mutate the defaults", () => {
