@@ -7,11 +7,7 @@ from typing import Any
 
 import pytest
 
-from app.generator.settings_check import setting_warnings, used_settings
-from app.models import RoutingConfig
-
-from .conftest import generate, line_locations, solve
-from .test_random_configs import SEEDS, random_config
+from .conftest import line_locations, solve
 
 
 def config(**overrides: Any) -> dict[str, Any]:
@@ -138,22 +134,30 @@ def test_settings_turned_off_on_purpose_get_no_warning() -> None:
     assert solve(cfg)["warnings"] == []
 
 
-def test_script_warns_about_settings_it_was_generated_without() -> None:
-    raw = config(
-        vehicles=[{"id": 1, "capacity": 1}],
-        constraints={"capacity": True},
-        solver_options={"time_limit_seconds": 1},
-    )
-    [warning] = solve(config(), raw_cfg=raw)["warnings"]
-    assert "generated without `capacity`" in warning
+CONSTANT_COST = "`resource_usage` weight doesn't change the routes"
 
 
-def test_used_settings_determine_the_script() -> None:
-    """Otherwise the warning above would miss a setting."""
-    scripts: dict[tuple[str, ...], set[str]] = {}
-    for seed in SEEDS:
-        cfg = random_config(seed)
-        data = RoutingConfig.model_validate(cfg).model_dump(mode="json")
-        assert not [w for w in setting_warnings(data, used_settings(data)) if "generated" in w]
-        scripts.setdefault(tuple(used_settings(data)), set()).add(generate(cfg))
-    assert all(len(found) == 1 for found in scripts.values())
+def with_usage(usage: list[int], capacity: int = 10, **overrides: Any) -> dict[str, Any]:
+    return {
+        "locations": line_locations(list(range(len(usage)))),
+        "vehicles": [{"id": 1}],
+        "resources": {"usage": usage, "capacities": [capacity]},
+        "objective": {"weights": {"distance": 1, "resource_usage": 1}},
+        **overrides,
+    }
+
+
+def test_refills_make_the_resource_cost_depend_on_the_order() -> None:
+    cfg = with_usage([0, -10, 10])
+    result = solve(cfg)
+    assert result["routes"][0]["location_ids"] == [0, 2, 1, 0]
+    assert result["objective"] == result["total_distance"]  # everything is given back
+    assert result["warnings"] == []
+
+    cfg["objective"] = {"weights": {"distance": 1}}
+    assert solve(cfg)["routes"][0]["location_ids"] == [0, 1, 2, 0]
+
+
+def test_resource_cost_is_constant_without_refills() -> None:
+    [warning] = solve(with_usage([0, 4, 6]))["warnings"]
+    assert CONSTANT_COST in warning

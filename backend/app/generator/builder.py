@@ -1,51 +1,61 @@
 from __future__ import annotations
 
+import json
 import re
 import textwrap
 from typing import TYPE_CHECKING
 
 from .base_template import BASE_TEMPLATE
-from .blocks.capacity import generate_capacity_block
-from .blocks.depot_loading import generate_depot_loading_block
-from .blocks.driver_breaks import generate_driver_breaks_block
-from .blocks.keep_apart import generate_keep_apart_block
-from .blocks.max_route_distance import generate_max_route_distance_block
-from .blocks.max_route_time import generate_max_route_time_block
-from .blocks.objectives import generate_objectives_block
-from .blocks.overtime import generate_overtime_block
-from .blocks.pdp_capacity import generate_pdp_capacity_block
-from .blocks.penalties import generate_penalties_block
-from .blocks.pickup_delivery import generate_pickup_delivery_block
-from .blocks.resource_constraints import generate_resource_constraints_block
-from .blocks.skills import generate_skills_block
-from .blocks.time_windows import generate_time_window_block
+from .blocks import (
+    capacity,
+    depot_loading,
+    driver_breaks,
+    keep_apart,
+    max_route_distance,
+    max_route_time,
+    objectives,
+    overtime,
+    penalties,
+    pickup_delivery,
+    resource_constraints,
+    skills,
+    time_windows,
+)
 from .data_check import SOURCE as DATA_FUNCTIONS, field_rules, rules_source
 from .road_tables import SOURCE as ROAD_FUNCTIONS
 from .settings_check import SOURCE as SETTINGS_FUNCTIONS, used_settings
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from app.models import RoutingConfig
+
+    from .blocks.block import Block
 
 
 # Time windows come before depot loading and PDP, which read the Time dimension;
 # penalties come before skills, which read drop_penalties.
-BLOCK_GENERATORS: tuple[Callable[[RoutingConfig], str], ...] = (
-    generate_capacity_block,
-    generate_pdp_capacity_block,
-    generate_resource_constraints_block,
-    generate_time_window_block,
-    generate_driver_breaks_block,
-    generate_max_route_time_block,
-    generate_overtime_block,
-    generate_max_route_distance_block,
-    generate_depot_loading_block,
-    generate_penalties_block,
-    generate_skills_block,
-    generate_keep_apart_block,
-    generate_pickup_delivery_block,
-    generate_objectives_block,
+BLOCKS: tuple[Block, ...] = (
+    capacity.BLOCK,
+    resource_constraints.BLOCK,
+    resource_constraints.USAGE_COST,
+    time_windows.BLOCK,
+    driver_breaks.START,
+    driver_breaks.SET_TIMES,
+    driver_breaks.AFTER_WORK,
+    driver_breaks.END,
+    max_route_time.BLOCK,
+    overtime.BLOCK,
+    max_route_distance.BLOCK,
+    depot_loading.BLOCK,
+    penalties.BLOCK,
+    skills.BLOCK,
+    keep_apart.BLOCK,
+    pickup_delivery.TIMES,
+    pickup_delivery.PAIRS,
+    pickup_delivery.LAST_IN_FIRST_OUT,
+    pickup_delivery.LONGEST_RIDES,
+    objectives.VEHICLE_COSTS,
+    objectives.TOTAL_TIME,
+    objectives.MINIMIZE_MAX_ROUTE,
 )
 
 
@@ -61,14 +71,25 @@ def _header(cfg: RoutingConfig, filename: str) -> str:
     return "".join(f"# {line}".rstrip() + "\n" for line in lines) + "\n"
 
 
+def _guarded(block: Block) -> str:
+    """The block's code, for a script whose data may use these settings or not."""
+    names = ", ".join(f'"{name}"' for name in block.settings)
+    condition = f"{names} in rules" if len(block.settings) == 1 else f"rules & {{{names}}}"
+    return f"if {condition}:\n{textwrap.indent(block.code.strip(chr(10)), '    ')}"
+
+
 def build_script(cfg: RoutingConfig, filename: str = "generated_vrp.py") -> str:
-    blocks = [textwrap.dedent(block).strip("\n") for fn in BLOCK_GENERATORS if (block := fn(cfg))]
-    body = textwrap.indent("\n\n".join(blocks), "    ")
+    used = set(used_settings(cfg.model_dump(mode="json")))
+    blocks = [block for block in BLOCKS if used & set(block.settings)]
+    # Blocks can share a setting, so it counts only with all of its code.
+    left_out = {name for block in BLOCKS if block not in blocks for name in block.settings}
+    included = sorted({name for block in blocks for name in block.settings} - left_out)
+    body = textwrap.indent("\n\n".join(map(_guarded, blocks)), "    ")
     parts = {
         "__HEADER__": _header(cfg, filename),
         "__ENTRY_FILENAME__": filename,
         "__BLOCKS__": body,
-        "__INCLUDED_SETTINGS__": repr(used_settings(cfg.model_dump(mode="json"))),
+        "__INCLUDED_SETTINGS__": json.dumps(included),
         "__FIELD_RULES__": rules_source(field_rules(type(cfg).model_json_schema())),
         "__DATA_FUNCTIONS__": DATA_FUNCTIONS,
         "__SETTINGS_FUNCTIONS__": SETTINGS_FUNCTIONS,

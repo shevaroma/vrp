@@ -26,7 +26,7 @@ RETRY_SECONDS = 10  # for another attempt when there is no time limit
 MAX_BREAKS_AFTER_WORK = 30  # per route
 # RoutingSearchStatus values.
 STATUS_CUT_SHORT, STATUS_FAIL, STATUS_TIMEOUT = 2, 3, 4
-# Settings this script was generated for.
+# Rules and goals in this script; each can be off, but others need a new download.
 INCLUDED_SETTINGS = __INCLUDED_SETTINGS__
 # Every field of the data file.
 FIELD_RULES: dict[str, Any] = __FIELD_RULES__
@@ -57,33 +57,13 @@ __SETTINGS_FUNCTIONS__
 
 __ROAD_FUNCTIONS__
 
-# Leave out a `depot_id` location that no vehicle uses, so it isn't visited as a stop.
-def _without_unused_depot(data: dict[str, Any]) -> dict[str, Any]:
-    locations, vehicles = data["locations"], data["vehicles"]
-    ends = [v.get(key) for v in vehicles for key in ("start_id", "end_id")]
-    if data.get("depot_id") is None or None in ends:
-        return data
-    depot_id = data["depot_id"]
-    if depot_id in ends:
-        return data
-    keep = [node for node, loc in enumerate(locations) if loc["id"] != depot_id]
-    if len(keep) != len(locations) - 1:
-        return data  # an unknown id, reported later
-
-    result = {**data, "depot_id": None, "locations": [locations[i] for i in keep]}
-    for name in ("distance_matrix", "time_matrix"):
-        if matrix := data.get(name):
-            result[name] = [[matrix[a][b] for b in keep] for a in keep]
-    if resources := data.get("resources"):
-        result["resources"] = {**resources, "usage": [resources["usage"][i] for i in keep]}
-    return result
-
 
 def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
     # The app looks up road tables beforehand.
     tables = data.get("road_tables")
     data = checked_data({k: v for k, v in data.items() if k != "road_tables"}, FIELD_RULES)
-    warnings = setting_warnings(data, INCLUDED_SETTINGS)
+    check_included(data, INCLUDED_SETTINGS)
+    warnings = setting_warnings(data)
     if data.get("distance_metric") == "roads":
         tables = tables or road_tables(data)
         warnings += tables["warnings"]
@@ -94,7 +74,7 @@ def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
             "distance_matrix": tables["distance_matrix"],
             "time_matrix": own_times or tables["time_matrix"],
         }
-    result = _solve(_without_unused_depot(data))
+    result = _solve(without_unused_depot(data))
     result["warnings"] = warnings + result.get("warnings", [])
     return result
 
@@ -179,16 +159,17 @@ def _solve(
         return round(lengths[from_node][to_node] / speed)
 
     # Depot loading happens before departure, unloading after the final arrival.
-    service_times: list[int] = []
-    unloading_times: list[int] = []
-    for node, loc in enumerate(locations):
-        service = _coerce_int(loc.get("service_time"), default=0)
-        unloading = 0
-        if node in depot_nodes:
-            service += _coerce_int(loc.get("loading_time"), default=0)
-            unloading = _coerce_int(loc.get("unloading_time"), default=0)
-        service_times.append(service)
-        unloading_times.append(unloading)
+    def depot_times(field: str) -> list[int]:
+        return [
+            _coerce_int(loc.get(field)) if node in depot_nodes else 0
+            for node, loc in enumerate(locations)
+        ]
+
+    loading_times, unloading_times = depot_times("loading_time"), depot_times("unloading_time")
+    service_times = [
+        _coerce_int(loc.get("service_time")) + loading
+        for loc, loading in zip(locations, loading_times)
+    ]
 
     max_arc = max((max(row) for row in dist_matrix), default=0)
     max_travel = (
@@ -431,7 +412,11 @@ def _solve(
             raise ValueError(f"`{field}` cannot be {_label(node)}, because it is a depot.")
         return manager.NodeToIndex(node)
 
+    # Each rule below runs only if the data uses it.
+    rules = set(used_settings(data))
+
 __BLOCKS__
+
     must_serve = [
         node
         for node in range(num_locations)

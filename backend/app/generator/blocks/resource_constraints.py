@@ -1,23 +1,15 @@
-from app.models import RoutingConfig
+from .block import Block
 
-
-def generate_resource_constraints_block(cfg: RoutingConfig) -> str:
-    if not cfg.resources:
-        return ""
-
-    has_cost = bool((cfg.objective.weights or {}).get("resource_usage"))
-    return _RESOURCE + (_USAGE_COST if has_cost else "")
-
-
-_RESOURCE = """
+BLOCK = Block(
+    ("resources",),
+    """
 # Custom resource
-resource_cfg = data.get("resources") or {}
+resource_cfg = data["resources"]
 # Vehicles start with nothing used, so there is nothing to give back.
 resource_usage = [
-    max(_coerce_int(used), 0) if node in depot_nodes else _coerce_int(used)
-    for node, used in enumerate(resource_cfg.get("usage") or [])
+    max(used, 0) if node in depot_nodes else used for node, used in enumerate(resource_cfg["usage"])
 ]
-resource_capacities = [_coerce_int(c) for c in resource_cfg.get("capacities") or []]
+resource_capacities = resource_cfg["capacities"]
 resource_name = resource_cfg.get("name") or "Resource"
 
 resource_index = register_node_transit(resource_usage)
@@ -35,9 +27,12 @@ routing.AddDimensionWithVehicleTransitAndCapacity(
     True,
     resource_name,
 )
-"""
+""",
+)
 
-_USAGE_COST = """
+USAGE_COST = Block(
+    ("resource_usage weight",),
+    """
 # Objective: total resource usage, paid when leaving a stop. Costs can't be negative, so a
 # refill is free and skipping it costs what it would have saved.
 usage_cost = cost(weight("resource_usage"))
@@ -56,4 +51,5 @@ if refill_savings:
         routing.GetDimensionOrDie(resource_name).SetSlackCostCoefficientForVehicle(
             usage_cost, vehicle_id
         )
-"""
+""",
+)

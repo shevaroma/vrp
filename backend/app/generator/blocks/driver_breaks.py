@@ -1,12 +1,18 @@
-from app.models import RoutingConfig
+from .block import Block
 
-_START = """
+START = Block(
+    ("breaks", "break_after"),
+    """
 # Driver breaks, in driving or waiting time; before or after the route the driver is free anyway
 time_dimension = ensure_time_dimension()
 solver = routing.solver()
-"""
+""",
+)
 
-_SET_TIMES = """
+SET_TIMES = Block(
+    ("breaks",),
+    """
+# Breaks at a set time
 for vehicle_id, vehicle in enumerate(vehicles):
     used = routing.ActiveVehicleVar(vehicle_id)
     end_var = time_dimension.CumulVar(routing.End(vehicle_id))
@@ -26,9 +32,12 @@ for vehicle_id, vehicle in enumerate(vehicles):
         solver.Add(
             solver.DisjunctiveConstraint(break_intervals[vehicle_id], f"breaks_{vehicle_id}")
         )
-"""
+""",
+)
 
-_AFTER_WORK = """
+AFTER_WORK = Block(
+    ("break_after",),
+    """
 # Breaks after work. OR-Tools leaves their times to trial and error, so these are in order, each
 # as late as the rule allows, and the limits show right away how many of them a route needs.
 routing.AddDimensionWithVehicleTransits(time_transits, horizon, horizon, True, "Route work")
@@ -137,19 +146,16 @@ def without_needless_waits(solution: Any, read_routes: Any) -> Any:
 
 
 improve_times.append(without_needless_waits)
-"""
+""",
+)
 
-_END = """
+END = Block(
+    ("breaks", "break_after"),
+    """
+# The breaks can't interrupt the work at a stop
 visit_times = [service_times[manager.IndexToNode(index)] for index in range(routing.Size())]
 for vehicle_id, intervals in enumerate(break_intervals):
     if intervals:
         time_dimension.SetBreakIntervalsOfVehicle(intervals, vehicle_id, visit_times)
-"""
-
-
-def generate_driver_breaks_block(cfg: RoutingConfig) -> str:
-    segments = [
-        _SET_TIMES if any(vehicle.breaks for vehicle in cfg.vehicles) else "",
-        _AFTER_WORK if any(vehicle.break_after for vehicle in cfg.vehicles) else "",
-    ]
-    return _START + "".join(segments) + _END if any(segments) else ""
+""",
+)

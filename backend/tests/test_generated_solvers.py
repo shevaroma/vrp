@@ -1382,8 +1382,8 @@ HAND_EDITS: list[tuple[str, Callable[[dict[str, Any]], object], str]] = [
     (
         "numbers too large",
         lambda c: (
-            c.update(objective={"weights": {"total_time": 2**53 - 1}}),
-            c["locations"][1].update(time_window=[0, 2**53 - 1]),
+            c.update(objective={"weights": {"distance": 2**53 - 1}}),
+            c["locations"][1].update(x=10**6),
         ),
         "more than the solver can handle",
     ),

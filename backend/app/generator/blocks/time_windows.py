@@ -1,11 +1,8 @@
-from app.models import RoutingConfig
+from .block import Block
 
-
-def generate_time_window_block(cfg: RoutingConfig) -> str:
-    if not cfg.constraints.time_windows:
-        return ""
-
-    return """
+BLOCK = Block(
+    ("time_windows",),
+    """
 # Time windows (soft ends when a tardiness weight is set)
 time_dimension = ensure_time_dimension()
 tardiness_penalty = cost(weight("tardiness"))
@@ -31,4 +28,5 @@ for node, loc in enumerate(locations):
             routing.solver().Add(time_var * used <= window_end)
         else:
             time_var.SetMax(window_end)
-"""
+""",
+)

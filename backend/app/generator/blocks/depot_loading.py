@@ -1,15 +1,8 @@
-from app.models import RoutingConfig
+from .block import Block
 
-
-def generate_depot_loading_block(cfg: RoutingConfig) -> str:
-    has_slots = any(
-        loc.loading_slots is not None and (loc.loading_time or loc.unloading_time)
-        for loc in cfg.locations
-    )
-    if not has_slots:
-        return ""
-
-    return """
+BLOCK = Block(
+    ("loading_slots",),
+    """
 # Depot loading slots
 solver = routing.solver()
 for node, loc in enumerate(locations):
@@ -45,4 +38,5 @@ for node, loc in enumerate(locations):
         solver.Add(
             solver.Cumulative(intervals, [1] * len(intervals), slots, f"depot_slots_{node}")
         )
-"""
+""",
+)

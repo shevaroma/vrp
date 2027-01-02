@@ -21,11 +21,10 @@ def used_settings(data: dict[str, Any]) -> list[str]:
         "last_in_first_out": constraints.get("last_in_first_out")
         and data.get("pickups_deliveries"),
         "resources": data.get("resources"),
-        "penalties or allow_partial_solution": data.get("penalties")
-        or data.get("allow_partial_solution"),
-        "skills or allowed_vehicle_ids": any(
-            loc.get("skills") or loc.get("allowed_vehicle_ids") for loc in locations
-        ),
+        "penalties": data.get("penalties"),
+        "allow_partial_solution": data.get("allow_partial_solution"),
+        "skills": any(loc.get("skills") for loc in locations),
+        "allowed_vehicle_ids": any(loc.get("allowed_vehicle_ids") for loc in locations),
         "keep_apart": data.get("keep_apart"),
         "breaks": any(v.get("breaks") for v in vehicles),
         "break_after": any(v.get("break_after") for v in vehicles),
@@ -34,17 +33,42 @@ def used_settings(data: dict[str, Any]) -> list[str]:
             loc.get("loading_slots") and (loc.get("loading_time") or loc.get("unloading_time"))
             for loc in locations
         ),
-        "vehicles_used or fixed_costs weight": weights.get("vehicles_used")
-        or weights.get("fixed_costs"),
     }
     for name in ("max_route_distance", "max_route_time"):
         checks[name] = constraints.get(name) or any(v.get(name) for v in vehicles)
-    for name in ("total_time", "resource_usage", "minimize_max_route"):
+    for name in (
+        "vehicles_used",
+        "fixed_costs",
+        "total_time",
+        "resource_usage",
+        "minimize_max_route",
+    ):
         checks[f"{name} weight"] = weights.get(name)
     return [name for name, used in checks.items() if used]
 
 
-def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
+def setting_code(name: str) -> str:
+    """A setting of `used_settings`, marked as code for a message."""
+    return " ".join(word if word == "weight" else f"`{word}`" for word in name.split())
+
+
+class MissingRuleError(ValueError):
+    """The data uses a setting that the script was generated without."""
+
+
+def check_included(data: dict[str, Any], included: list[str]) -> None:
+    missing = [setting_code(name) for name in used_settings(data) if name not in included]
+    if missing:
+        *rest, last = missing
+        names = f"{', '.join(rest)} and {last}" if rest else last
+        settings = "those settings" if rest else "that setting"
+        raise MissingRuleError(
+            f"This script was generated without {names}, so it can't follow {settings}. "
+            "Download the script again."
+        )
+
+
+def setting_warnings(data: dict[str, Any]) -> list[str]:
     """Settings that change nothing, or do something else than they seem to."""
     locations, vehicles = data.get("locations") or [], data.get("vehicles") or []
     constraints = data.get("constraints") or {}
@@ -60,15 +84,7 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         shown = ", ".join(label(loc["id"]) for loc in found[:3])
         return f"{shown} and {len(found) - 3} more" if len(found) > 3 else shown
 
-    def code(name: str) -> str:
-        return " ".join(word if word in {"or", "weight"} else f"`{word}`" for word in name.split())
-
-    warnings = [
-        f"This script was generated without {code(name)}, so it ignores that setting. "
-        "Download the script again."
-        for name in used
-        if name not in included
-    ]
+    warnings: list[str] = []
     if any(v.get("fixed_cost") for v in vehicles) and not weights.get("fixed_costs"):
         warnings.append("Vehicle fixed costs have no effect without a `fixed_costs` weight.")
     if "capacity" not in constraints and any(v.get("capacity") is not None for v in vehicles):
@@ -99,7 +115,7 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
         ] + (["time_matrix"] if data.get("time_matrix") else [])
         if times:
             warnings.append(
-                f"No setting uses time, so there is no effect from: {', '.join(map(code, times))}."
+                f"No setting uses time, so there is no effect from: {', '.join(map(setting_code, times))}."
             )
 
     for name, key in (("break_after", "work_time"), ("overtime", "after")):
@@ -154,24 +170,28 @@ def setting_warnings(data: dict[str, Any], included: list[str]) -> list[str]:
             f"{labels(uneven)}."
         )
 
-    usage = (data.get("resources") or {}).get("usage") or []
-    default_end = data.get("depot_id")
-    if default_end is None:
-        default_end = (locations or [{}])[0].get("id")
-    start_ids = {str(default_end if v.get("start_id") is None else v["start_id"]) for v in vehicles}
-    start_usage = any(
-        u and str(loc.get("id")) in start_ids for loc, u in zip(locations, usage, strict=False)
-    )
-    if (
-        "resource_usage weight" in used
-        and "penalties or allow_partial_solution" not in used
-        and not start_usage
-    ):
-        warnings.append(
-            "The `resource_usage` weight doesn't change the routes, because every stop must be "
-            "served and uses the same amount on any route."
+    if "resource_usage weight" in used and not {"penalties", "allow_partial_solution"} & set(used):
+        default = data.get("depot_id")
+        depot = locations[0].get("id") if default is None else default
+        starts, route_ends = (
+            {str(depot if vehicle.get(key) is None else vehicle[key]) for vehicle in vehicles}
+            for key in ("start_id", "end_id")
         )
+        usage = list(zip(by_id, data["resources"]["usage"], strict=False))
+        # A start counts once for each vehicle that leaves it.
+        from_starts = any(used_up > 0 and key in starts for key, used_up in usage)
+        # What a refill gives back depends on what was used before it.
+        depots = starts | route_ends | {str(default)}
+        refills = any(used_up < 0 and key not in depots for key, used_up in usage)
+        if not from_starts and not refills:
+            warnings.append(
+                "The `resource_usage` weight doesn't change the routes, because every stop must "
+                "be served and uses the same amount on any route."
+            )
     return warnings
 
 
-SOURCE = f"{inspect.getsource(used_settings)}\n\n{inspect.getsource(setting_warnings)}"
+SOURCE = "\n\n\n".join(
+    inspect.getsource(item)
+    for item in (used_settings, setting_code, MissingRuleError, check_included, setting_warnings)
+)

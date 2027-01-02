@@ -1,13 +1,18 @@
-from app.models import RoutingConfig
+from .block import Block
 
 # Distance is priced in the base template, tardiness and resource usage in their own blocks.
-_VEHICLE_COSTS = """
+VEHICLE_COSTS = Block(
+    ("vehicles_used weight", "fixed_costs weight"),
+    """
 # Objective: vehicles used and fixed costs
 for vehicle_id, fixed_cost in enumerate(fixed_costs):
     routing.SetFixedCostOfVehicle(cost(fixed_cost), vehicle_id)
-"""
+""",
+)
 
-_TOTAL_TIME = """
+TOTAL_TIME = Block(
+    ("total_time weight",),
+    """
 # Objective: total route time
 time_dimension, time_cost = ensure_time_dimension(), cost(weight("total_time"))
 for vehicle_id, vehicle in enumerate(vehicles):
@@ -19,9 +24,12 @@ for vehicle_id, vehicle in enumerate(vehicles):
         count.SetCumulVarSoftUpperBound(routing.End(vehicle_id), 0, per_break)
     else:
         time_dimension.SetSpanCostCoefficientForVehicle(time_cost, vehicle_id)
-"""
+""",
+)
 
-_MINIMIZE_MAX_ROUTE = """
+MINIMIZE_MAX_ROUTE = Block(
+    ("minimize_max_route weight",),
+    """
 # Objective: longest route (its time if there is any time data, else its distance)
 has_time_data = (
     time_matrix is not None
@@ -41,18 +49,5 @@ else:
     ensure_distance_dimension().SetGlobalSpanCostCoefficient(
         round(weight("minimize_max_route") * cost_precision)
     )
-"""
-
-
-def generate_objectives_block(cfg: RoutingConfig) -> str:
-    weights = cfg.objective.weights or {}
-    segments: list[str] = []
-
-    if weights.get("vehicles_used") or weights.get("fixed_costs"):
-        segments.append(_VEHICLE_COSTS)
-    if weights.get("total_time"):
-        segments.append(_TOTAL_TIME)
-    if weights.get("minimize_max_route"):
-        segments.append(_MINIMIZE_MAX_ROUTE)
-
-    return "\n".join(segments)
+""",
+)

@@ -1,11 +1,8 @@
-from app.models import RoutingConfig
+from .block import Block
 
-
-def generate_keep_apart_block(cfg: RoutingConfig) -> str:
-    if not cfg.keep_apart:
-        return ""
-
-    return """
+BLOCK = Block(
+    ("keep_apart",),
+    """
 # Goods kept apart: never on the same route
 stops_with: dict[str, list[int]] = {}
 for node, loc in enumerate(locations):
@@ -19,4 +16,5 @@ for number, kind in enumerate(kinds):
         routing.SetVisitType(index, number, routing.TYPE_ADDED_TO_VEHICLE)
 for first, second in apart:
     routing.AddHardTypeIncompatibility(kinds.index(first), kinds.index(second))
-"""
+""",
+)

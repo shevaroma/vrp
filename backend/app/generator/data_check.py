@@ -280,4 +280,29 @@ def checked_data(data: dict[str, Any], rules: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-SOURCE = "\n\n\n".join(inspect.getsource(item) for item in (checked_number, checked, checked_data))
+def without_unused_depot(data: dict[str, Any]) -> dict[str, Any]:
+    """Leaves out a `depot_id` location that no vehicle uses, so it isn't visited as a stop."""
+    locations, vehicles = data["locations"], data["vehicles"]
+    ends = [v.get(key) for v in vehicles for key in ("start_id", "end_id")]
+    if data.get("depot_id") is None or None in ends:
+        return data
+    depot_id = data["depot_id"]
+    if depot_id in ends:
+        return data
+    keep = [node for node, loc in enumerate(locations) if loc["id"] != depot_id]
+    if len(keep) != len(locations) - 1:
+        return data  # an unknown id, reported later
+
+    result = {**data, "depot_id": None, "locations": [locations[i] for i in keep]}
+    for name in ("distance_matrix", "time_matrix"):
+        if matrix := data.get(name):
+            result[name] = [[matrix[a][b] for b in keep] for a in keep]
+    if resources := data.get("resources"):
+        result["resources"] = {**resources, "usage": [resources["usage"][i] for i in keep]}
+    return result
+
+
+SOURCE = "\n\n\n".join(
+    inspect.getsource(item)
+    for item in (checked_number, checked, checked_data, without_unused_depot)
+)

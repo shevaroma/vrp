@@ -1,11 +1,8 @@
-from app.models import RoutingConfig
+from .block import Block
 
-
-def generate_penalties_block(cfg: RoutingConfig) -> str:
-    if not cfg.penalties and not cfg.allow_partial_solution:
-        return ""
-
-    return """
+BLOCK = Block(
+    ("penalties", "allow_partial_solution"),
+    """
 # Optional visits (allow_partial_solution makes every stop optional)
 for entry in data.get("penalties") or []:
     node = _node(entry.get("location_id"), "penalty location_id")
@@ -25,4 +22,5 @@ if data.get("allow_partial_solution"):
     for node in range(num_locations):
         if node not in depot_nodes and node not in drop_penalties:
             drop_penalties[node] = default_penalties[node] = default_penalty
-"""
+""",
+)

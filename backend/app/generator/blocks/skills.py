@@ -1,13 +1,8 @@
-from app.models import RoutingConfig
+from .block import Block
 
-
-def generate_skills_block(cfg: RoutingConfig) -> str:
-    has_location_skills = any(loc.skills for loc in cfg.locations)
-    has_allowed = any(loc.allowed_vehicle_ids for loc in cfg.locations)
-    if not (has_location_skills or has_allowed):
-        return ""
-
-    return """
+BLOCK = Block(
+    ("skills", "allowed_vehicle_ids"),
+    """
 # Skills and allowed vehicles (allowed_vehicle_ids are vehicle "id" values)
 for loc_idx, loc in enumerate(locations):
     required_skills = set(loc.get("skills") or [])
@@ -33,4 +28,5 @@ for loc_idx, loc in enumerate(locations):
     for v_idx in range(num_vehicles):
         if v_idx not in permitted:
             var.RemoveValue(v_idx)
-"""
+""",
+)

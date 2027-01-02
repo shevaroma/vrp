@@ -1,11 +1,8 @@
-from app.models import RoutingConfig
+from .block import Block
 
-
-def generate_overtime_block(cfg: RoutingConfig) -> str:
-    if not any(vehicle.overtime for vehicle in cfg.vehicles):
-        return ""
-
-    return """
+BLOCK = Block(
+    ("overtime",),
+    """
 # Overtime: route time that is allowed, but costs extra
 duration_dimension = ensure_duration_dimension()
 for vehicle_id, vehicle in enumerate(vehicles):
@@ -13,4 +10,5 @@ for vehicle_id, vehicle in enumerate(vehicles):
         duration_dimension.SetCumulVarSoftUpperBound(
             routing.End(vehicle_id), overtime["after"], cost(overtime["cost"])
         )
-"""
+""",
+)

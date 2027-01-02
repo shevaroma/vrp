@@ -1,11 +1,16 @@
-from app.models import RoutingConfig
+from .block import Block
 
-_TIMES = """
+TIMES = Block(
+    ("max_ride_time",),
+    """
 # The longest rides below need times
 ensure_time_dimension()
-"""
+""",
+)
 
-_PAIRS = """
+PAIRS = Block(
+    ("pickups_deliveries",),
+    """
 # Pickup & delivery: same vehicle, pickup first
 distance_dimension = ensure_distance_dimension()
 pd_time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") else None
@@ -25,14 +30,20 @@ for pd in data.get("pickups_deliveries") or []:
         served = routing.ActiveVar(pickup_index)
         pickup_time = pd_time_dimension.CumulVar(pickup_index)
         solver.Add(pickup_time * served <= pd_time_dimension.CumulVar(delivery_index))
-"""
+""",
+)
 
-_LAST_IN_FIRST_OUT = """
+LAST_IN_FIRST_OUT = Block(
+    ("last_in_first_out",),
+    """
 # Last in, first out: a delivery only when nothing picked up after it is still on board
 routing.SetPickupAndDeliveryPolicyOfAllVehicles(routing.PICKUP_AND_DELIVERY_LIFO)
-"""
+""",
+)
 
-_LONGEST_RIDES = """
+LONGEST_RIDES = Block(
+    ("max_ride_time",),
+    """
 # Longest rides: from the end of the pickup until the delivery starts
 for number, pd in enumerate(data.get("pickups_deliveries") or []):
     limit = pd.get("max_ride_time")
@@ -53,17 +64,5 @@ for number, pd in enumerate(data.get("pickups_deliveries") or []):
     pickup_index, delivery_index = manager.NodeToIndex(pickup), manager.NodeToIndex(delivery)
     ride = pd_time_dimension.CumulVar(delivery_index) - pd_time_dimension.CumulVar(pickup_index)
     solver.Add(ride * routing.ActiveVar(pickup_index) <= limit)
-"""
-
-
-def generate_pickup_delivery_block(cfg: RoutingConfig) -> str:
-    if not cfg.pickups_deliveries:
-        return ""
-    has_rides = any(pair.max_ride_time for pair in cfg.pickups_deliveries)
-    segments = [
-        _TIMES if has_rides else "",
-        _PAIRS,
-        _LAST_IN_FIRST_OUT if cfg.constraints.last_in_first_out else "",
-        _LONGEST_RIDES if has_rides else "",
-    ]
-    return "".join(segments)
+""",
+)
