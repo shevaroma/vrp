@@ -29,6 +29,7 @@ const DEFAULT_FORM_VALUES: BuilderFormValues = {
     time_windows: true,
     max_route_distance: null,
     max_route_time: null,
+    last_in_first_out: false,
   },
   solver_options: {
     first_solution_strategy: "PATH_CHEAPEST_ARC",

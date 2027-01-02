@@ -189,6 +189,7 @@ export default function BuilderPage() {
           <ConstraintsCard form={form} availability={preview.availability} />
 
           <AdvancedConstraintsCard
+            form={form}
             key={resetCount}
             editors={editors}
             problems={problems}

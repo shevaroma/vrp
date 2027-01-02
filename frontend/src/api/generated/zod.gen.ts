@@ -3,13 +3,22 @@
 import * as z from 'zod';
 
 /**
+ * BreakAfterWork
+ */
+export const zBreakAfterWork = z.strictObject({
+    work_time: z.int().gt(0).lte(9007199254740991),
+    duration: z.int().gt(0).lte(9007199254740991)
+});
+
+/**
  * Constraints
  */
 export const zConstraints = z.strictObject({
     capacity: z.boolean().optional().default(false),
     time_windows: z.boolean().optional().default(false),
     max_route_distance: z.number().gte(0).nullish(),
-    max_route_time: z.int().gte(0).lte(9007199254740991).nullish()
+    max_route_time: z.int().gte(0).lte(9007199254740991).nullish(),
+    last_in_first_out: z.boolean().optional().default(false)
 });
 
 /**
@@ -118,6 +127,14 @@ export const zObjective = z.strictObject({
 });
 
 /**
+ * Overtime
+ */
+export const zOvertime = z.strictObject({
+    after: z.int().gte(0).lte(9007199254740991),
+    cost: z.number().gt(0).lte(9007199254740991)
+});
+
+/**
  * PenaltyNode
  */
 export const zPenaltyNode = z.strictObject({
@@ -162,6 +179,7 @@ export const zRoute = z.object({
     distance: z.int(),
     arrival_times: z.array(z.int()).nullish(),
     breaks: z.array(zRouteBreak).optional().default([]),
+    overtime: z.int().nullish(),
     path: z.array(z.array(z.tuple([z.number(), z.number()]))).nullish()
 });
 
@@ -244,7 +262,9 @@ export const zVehicle = z.strictObject({
     max_route_time: z.int().gte(0).lte(9007199254740991).nullish(),
     skills: z.array(z.string()).nullish(),
     speed: z.number().gt(0).nullish(),
-    breaks: z.array(zDriverBreak).nullish()
+    breaks: z.array(zDriverBreak).nullish(),
+    break_after: zBreakAfterWork.nullish(),
+    overtime: zOvertime.nullish()
 });
 
 /**
@@ -262,7 +282,11 @@ export const zRoutingConfig = z.strictObject({
     speed: z.number().gt(0).nullish(),
     time_matrix: z.array(z.array(z.int().gte(0).lte(9007199254740991))).nullish(),
     road_options: zRoadOptions.nullish(),
-    constraints: zConstraints.optional().default({ capacity: false, time_windows: false }),
+    constraints: zConstraints.optional().default({
+        capacity: false,
+        time_windows: false,
+        last_in_first_out: false
+    }),
     objective: zObjective.optional().default({ weights: { distance: 1 } }),
     solver_options: zSolverOptions.optional().default({
         first_solution_strategy: 'PATH_CHEAPEST_ARC',

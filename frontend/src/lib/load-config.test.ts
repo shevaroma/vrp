@@ -37,6 +37,7 @@ const FULL: RoutingConfigPayload = {
     time_windows: true,
     max_route_distance: 50.5,
     max_route_time: 60,
+    last_in_first_out: true,
   },
   objective: { weights: { vehicles_used: 200, tardiness: 3 } },
   solver_options: {

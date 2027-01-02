@@ -353,6 +353,11 @@ function SolveSuccessView({
                       label={label}
                       timeUnit={timeUnit}
                     />
+                    {route.overtime ? (
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        Overtime: {formatTime(route.overtime, timeUnit)}
+                      </p>
+                    ) : null}
                   </td>
                   <td className="py-2 text-right font-mono whitespace-nowrap">
                     {formatDistance(route.distance)}

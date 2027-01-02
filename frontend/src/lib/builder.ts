@@ -139,6 +139,8 @@ export const buildPayload = (
     time_windows: values.constraints.time_windows && availability.timeWindows,
     max_route_distance: values.constraints.max_route_distance,
     max_route_time: values.constraints.max_route_time,
+    last_in_first_out:
+      values.constraints.last_in_first_out && pickups_deliveries != null,
   };
 
   const onRoads = values.distance_metric === "roads";

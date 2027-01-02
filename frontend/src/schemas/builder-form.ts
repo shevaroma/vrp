@@ -33,6 +33,7 @@ const formFields = z.object({
     time_windows: z.boolean(),
     max_route_distance: numberOrNull,
     max_route_time: intOrNull,
+    last_in_first_out: z.boolean(),
   }),
   solver_options: z
     .object({

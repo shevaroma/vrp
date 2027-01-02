@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Controller, type UseFormReturn } from "react-hook-form";
 
 import { DataEditor } from "@/components/builder/data-editor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,12 +8,14 @@ import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
 
 import type {
   BuilderEditors,
+  BuilderFormValues,
   EditorKey,
   Problem,
 } from "@/types/builder-models";
 import type { ReactNode } from "react";
 
 interface AdvancedConstraintsCardProps {
+  form: UseFormReturn<BuilderFormValues>;
   editors: BuilderEditors;
   problems: Problem[];
   onEditorChange: (key: EditorKey, value: string) => void;
@@ -51,6 +54,7 @@ const SECTIONS = [
 }[];
 
 export function AdvancedConstraintsCard({
+  form,
   editors,
   problems,
   onEditorChange,
@@ -90,10 +94,44 @@ export function AdvancedConstraintsCard({
               problems={problems}
               structureExample={example}
             />
+            {key === "pickupsDeliveries" ? (
+              <LastInFirstOutSwitch form={form} />
+            ) : null}
           </ConstraintToggleSection>
         ))}
       </CardContent>
     </Card>
+  );
+}
+
+function LastInFirstOutSwitch({
+  form,
+}: Pick<AdvancedConstraintsCardProps, "form">) {
+  const id = useId();
+  return (
+    <Controller
+      control={form.control}
+      name="constraints.last_in_first_out"
+      render={({ field }) => (
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <label htmlFor={id} className="text-sm font-medium">
+              Last in, first out
+            </label>
+            <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+              Deliver only what was picked up last, so nothing is in the way.
+            </p>
+          </div>
+          <Switch
+            id={id}
+            aria-describedby={`${id}-hint`}
+            checked={field.value}
+            onCheckedChange={field.onChange}
+            onBlur={field.onBlur}
+          />
+        </div>
+      )}
+    />
   );
 }
 

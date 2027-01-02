@@ -104,6 +104,23 @@ describe("SolveResultCard", () => {
     ]);
   });
 
+  it("shows overtime under its route", () => {
+    const [route, unused] = SUCCESS.routes;
+    const withOvertime = (overtime: number | null) => ({
+      ...SUCCESS,
+      routes: [
+        { ...route, overtime },
+        { ...unused, overtime: 0 },
+      ],
+    });
+    const { unmount } = renderDone(withOvertime(4), {}, false, "minutes");
+    expect(screen.getByText("Overtime: 4 min")).toBeInTheDocument();
+    unmount();
+
+    renderDone(withOvertime(0));
+    expect(screen.queryByText(/Overtime/)).not.toBeInTheDocument();
+  });
+
   it("shows the totals, a route table and a map of the routes", () => {
     renderDone(SUCCESS);
 

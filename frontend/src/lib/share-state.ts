@@ -40,6 +40,7 @@ const SHARED_FIELDS: {
   { path: "constraints.time_windows", kind: "boolean" },
   { path: "constraints.max_route_distance", kind: "number" },
   { path: "constraints.max_route_time", kind: "number" },
+  { path: "constraints.last_in_first_out", kind: "boolean" },
   {
     path: "solver_options.first_solution_strategy",
     kind: "text",

@@ -86,6 +86,17 @@ describe("buildPayload", () => {
     expect(payload.resources).toEqual({ usage: [0, 1], capacities: [5] });
   });
 
+  it("asks for last in, first out only with pairs", () => {
+    const form = values();
+    form.constraints.last_in_first_out = true;
+    const pairs = { pickupsDeliveries: '[{"pickup_id": 1, "delivery_id": 0}]' };
+
+    const rule = (data: Partial<BuilderEditors>) =>
+      buildPayload(form, editors(data)).constraints.last_in_first_out;
+    expect(rule(pairs)).toBe(true);
+    expect(rule({})).toBe(false);
+  });
+
   it("requires the depot to be one of the locations", () => {
     expect(buildPayload(values({ depot_id: 1 }), editors()).depot_id).toBe(1);
     expect(() => buildPayload(values({ depot_id: 5 }), editors())).toThrow(

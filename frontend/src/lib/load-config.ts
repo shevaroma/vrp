@@ -121,6 +121,7 @@ export const parseConfig = (
               config.constraints.time_windows || !available.timeWindows,
             max_route_distance: config.constraints.max_route_distance ?? null,
             max_route_time: config.constraints.max_route_time ?? null,
+            last_in_first_out: config.constraints.last_in_first_out,
           }
         : defaults.constraints,
       solver_options: config.solver_options,
