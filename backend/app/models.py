@@ -862,6 +862,9 @@ class SolveNoSolution(BaseModel):
     solver_status: int = Field(
         description="OR-Tools `RoutingSearchStatus` value; 4 means that time ran out."
     )
+    reason: str | None = Field(
+        default=None, description="Why no plan can work, and what helps. Null if it isn't known."
+    )
     warnings: list[str] = Field(default=[], description=_WARNINGS)
 
 

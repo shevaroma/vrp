@@ -390,13 +390,30 @@ describe("SolveResultCard", () => {
   });
 
   it.each([
-    [4, /the solver needs more time/],
+    [4, /No solution found in time/],
     [3, /the plan is valid, but no routes can serve every stop/],
   ])("explains a missing solution with status %i", (solver_status, text) => {
     renderDone({ status: "no_solution", solver_status, warnings: [] });
 
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("says in one message why there is no solution", () => {
+    renderDone({
+      status: "no_solution",
+      solver_status: 3,
+      reason: "The stops have a `demand` of 55 together. Add vehicles.",
+      warnings: [],
+    });
+
+    expect(screen.getByText(/^No solution: the stops have/)).toHaveTextContent(
+      "No solution: the stops have a demand of 55 together. Add vehicles.",
+    );
+    expect(screen.queryByText(/the plan is valid/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("list", { name: "Warnings" }),
+    ).not.toBeInTheDocument();
   });
 
   it("lists the warnings, with or without a solution", () => {

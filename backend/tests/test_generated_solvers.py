@@ -54,6 +54,45 @@ def test_capacity_too_small_has_no_solution(line5: list[dict[str, Any]]) -> None
     assert solve(cfg)["status"] == "no_solution"
 
 
+def test_too_little_capacity_is_reported_without_a_search() -> None:
+    cfg: dict[str, Any] = {
+        "locations": line_locations([0, 10, 20, 30], demand=5),
+        "vehicles": [{"id": 1, "capacity": 7}, {"id": 2, "capacity": 7}],
+        "constraints": {"capacity": True},
+        "solver_options": {
+            "local_search_metaheuristic": "GUIDED_LOCAL_SEARCH",
+            "time_limit_seconds": 60,
+        },
+    }
+    started = time.monotonic()
+    result = solve(cfg)
+    assert time.monotonic() - started < 30
+    assert (result["status"], result["solver_status"]) == ("no_solution", 3)
+    assert result["warnings"] == []
+    assert result["reason"] == (
+        "The stops have a `demand` of 15 together, but the vehicles have a `capacity` of only 14. "
+        "Add vehicles, raise their capacity, or allow partial solutions."
+    )
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"allow_partial_solution": True},
+        {"penalties": [{"location_id": 1, "penalty": 5}]},
+        {"vehicles": [{"id": 1, "capacity": 7}, {"id": 2}]},
+        {"pickups_deliveries": [{"pickup_id": 1, "delivery_id": 2}]},
+    ],
+)
+def test_capacity_total_counts_only_when_it_decides(change: dict[str, Any]) -> None:
+    cfg = {
+        "locations": line_locations([0, 10, 20], demand=5),
+        "vehicles": [{"id": 1, "capacity": 7}],
+        "constraints": {"capacity": True},
+    }
+    assert solve(cfg | change)["status"] == "success"
+
+
 @pytest.mark.parametrize("pairs", [None, [{"pickup_id": 1, "delivery_id": 2}]])
 def test_depot_demand_does_not_use_capacity(pairs: list[dict[str, int]] | None) -> None:
     locations = line_locations([0, 10, 20], demand=5)
@@ -1953,7 +1992,7 @@ def test_real_coordinates_without_a_speed_in_raw_config_are_an_error() -> None:
     [
         {},
         {"constraints": {"capacity": True, "time_windows": True, "max_route_time": 500}},
-        {  # infeasible unless locations may be dropped
+        {  # infeasible unless locations may be dropped, so neither searches
             "constraints": {"capacity": True},
             "locations": [{"id": 0, "x": 0, "y": 0}, {"id": 1, "x": 5, "y": 0, "demand": 1}],
         },
@@ -1990,8 +2029,7 @@ def test_script_and_api_use_the_same_defaults(
     from_file = namespace["solve_from_config"](cfg)
     assert {**result, "warnings": []} == {**from_file, "warnings": []}
     assert_feasible(cfg, result)
-    from_models, from_script = search_params
-    assert from_models == from_script
+    assert search_params[:1] == search_params[1:]
 
 
 # --- travel model ---------------------------------------------------------

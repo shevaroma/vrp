@@ -226,6 +226,7 @@ export const zSolveError = z.object({
 export const zSolveNoSolution = z.object({
     status: z.literal('no_solution'),
     solver_status: z.int(),
+    reason: z.string().nullish(),
     warnings: z.array(z.string()).optional().default([])
 });
 

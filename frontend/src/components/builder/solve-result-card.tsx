@@ -17,6 +17,7 @@ import type {
   DistanceMetric,
   Location,
   RoutingConfigPayload,
+  SolveNoSolution,
   SolveRoute,
   SolveSuccess,
 } from "@/api/schemas";
@@ -25,6 +26,15 @@ import type { SolveState } from "@/types/builder-models";
 
 /** The OR-Tools status when the search time ran out. */
 const TIMED_OUT = 4;
+
+const describeFailure = ({ reason, solver_status }: SolveNoSolution) => {
+  if (reason) {
+    return `No solution: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`;
+  }
+  return solver_status === TIMED_OUT
+    ? "No solution found in time: either the limits are too tight for any plan, or the search needs longer. Loosen the limits, allow partial solutions, or raise the search time (up to 60 s here, longer in a downloaded script)."
+    : "No solution: the plan is valid, but no routes can serve every stop within its limits. Loosen them, add vehicles, or allow partial solutions.";
+};
 
 interface StopsMapProps {
   locations: Location[];
@@ -106,9 +116,7 @@ export function SolveResultCard({ solve, stops, stale }: SolveResultCardProps) {
             ) : null}
             {solve.result.status === "no_solution" ? (
               <p className="text-red-600">
-                {solve.result.solver_status === TIMED_OUT
-                  ? "No solution yet: the plan is valid, but the solver needs more time. Raise the search time (up to 60 s here, longer in a downloaded script), try another first solution strategy, or loosen the limits."
-                  : "No solution: the plan is valid, but no routes can serve every stop within its limits. Loosen them, add vehicles, or allow partial solutions."}
+                <Message text={describeFailure(solve.result)} />
               </p>
             ) : null}
             {solve.result.status !== "error" &&

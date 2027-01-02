@@ -18,6 +18,7 @@ import type {
   zObjective,
   zObjectiveName,
   zRoute,
+  zSolveNoSolution,
   zSolveSuccess,
 } from "@/api/generated/zod.gen";
 import type { z } from "zod";
@@ -57,5 +58,6 @@ export type ObjectiveName = z.infer<typeof zObjectiveName>;
 export type DistanceMetric = z.infer<typeof zDistanceMetric>;
 
 export type SolveResult = z.infer<typeof zSolveResult>;
+export type SolveNoSolution = z.infer<typeof zSolveNoSolution>;
 export type SolveSuccess = z.infer<typeof zSolveSuccess>;
 export type SolveRoute = z.infer<typeof zRoute>;

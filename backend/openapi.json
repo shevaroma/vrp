@@ -1256,6 +1256,18 @@
             "title": "Solver Status",
             "description": "OR-Tools `RoutingSearchStatus` value; 4 means that time ran out."
           },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why no plan can work, and what helps. Null if it isn't known."
+          },
           "warnings": {
             "items": {
               "type": "string"

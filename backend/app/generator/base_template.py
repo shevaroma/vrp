@@ -470,6 +470,20 @@ __BLOCKS__
     if any(break_intervals) or (weight("tardiness") > 0 and weight("minimize_max_route") > 0):
         search_params.disable_scheduling_beware_this_may_degrade_performance = True
 
+    # Pairs free their space again, so their total says nothing.
+    room = [limits.get("capacity") for limits in route_limits]
+    if "capacity" in changes and not data.get("pickups_deliveries") and None not in room:
+        demand, capacity = sum(changes["capacity"][node] for node in must_serve), sum(room)
+        if demand > capacity:
+            return {
+                "status": "no_solution",
+                "solver_status": STATUS_FAIL,
+                "reason": f"The stops have a `demand` of {demand} together, but the vehicles have "
+                f"a `capacity` of only {capacity}. Add vehicles, raise their capacity, or allow "
+                "partial solutions.",
+                "warnings": warnings,
+            }
+
     if deadline is None:
         deadline = started + (time_limit_seconds or RETRY_SECONDS)
     else:
