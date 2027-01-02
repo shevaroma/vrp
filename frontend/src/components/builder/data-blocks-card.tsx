@@ -1,9 +1,9 @@
 import { FolderOpen } from "lucide-react";
-import { useRef } from "react";
 
+import { CsvImport } from "@/components/builder/csv-import";
 import { DataEditor } from "@/components/builder/data-editor";
+import { FileButton } from "@/components/builder/file-button";
 import { Message } from "@/components/builder/message";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DATA_PLACEHOLDERS } from "@/lib/builder-constants";
 
@@ -13,6 +13,7 @@ import type {
   EditorKey,
   Problem,
 } from "@/types/builder-models";
+import type { ComponentProps } from "react";
 
 interface DataBlocksCardProps {
   editors: BuilderEditors;
@@ -20,8 +21,12 @@ interface DataBlocksCardProps {
   distanceMetric: BuilderFormValues["distance_metric"];
   onEditorChange: (key: EditorKey, value: string) => void;
   onLoadFile: (file: File) => void;
+  /** Opens a file with a table of locations. */
+  onLoadTable: (file: File) => void;
   /** Why the last file could not be loaded. */
   loadError: string | null;
+  /** A CSV file that waits for the user's decision. */
+  csvImport: ComponentProps<typeof CsvImport> | null;
 }
 
 export function DataBlocksCard({
@@ -30,39 +35,22 @@ export function DataBlocksCard({
   distanceMetric,
   onEditorChange,
   onLoadFile,
+  onLoadTable,
   loadError,
+  csvImport,
 }: DataBlocksCardProps) {
-  const fileInput = useRef<HTMLInputElement>(null);
-
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle>Data</CardTitle>
-        <div className="-my-3">
-          <Button
-            type="button"
-            variant="outline"
-            className="gap-2"
-            onClick={() => fileInput.current?.click()}
-          >
-            <FolderOpen className="h-4 w-4" /> Load JSON
-          </Button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".json,application/json"
-            aria-label="JSON file"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              // Cleared so the same file can be picked again after a fix.
-              event.target.value = "";
-              if (file) {
-                onLoadFile(file);
-              }
-            }}
-          />
-        </div>
+        <FileButton
+          label="JSON file"
+          accept=".json,application/json"
+          className="-my-3 gap-2"
+          onFile={onLoadFile}
+        >
+          <FolderOpen className="h-4 w-4" /> Load JSON
+        </FileButton>
       </CardHeader>
       <CardContent className="space-y-6">
         {loadError ? (
@@ -73,6 +61,7 @@ export function DataBlocksCard({
             <Message text={loadError} />
           </p>
         ) : null}
+        {csvImport ? <CsvImport {...csvImport} /> : null}
         <DataEditor
           id="locations"
           label="Locations"
@@ -83,6 +72,16 @@ export function DataBlocksCard({
           rows={13}
           problems={problems}
           structureExample={DATA_PLACEHOLDERS.locations}
+          action={
+            <FileButton
+              label="CSV file with locations"
+              accept=".csv,.tsv,.txt,text/csv"
+              variant="link"
+              onFile={onLoadTable}
+            >
+              Import CSV
+            </FileButton>
+          }
         />
         <DataEditor
           id="vehicles"

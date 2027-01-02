@@ -405,6 +405,108 @@ describe("BuilderPage", () => {
     expect(editors()).toHaveLength(2);
   });
 
+  describe("with a CSV file", () => {
+    const pick = (user: ReturnType<typeof setup>["user"], text: string) =>
+      user.upload(
+        screen.getByLabelText("CSV file with locations"),
+        new File([text], "stops.csv"),
+      );
+    const TABLE =
+      'Name,Lon,Lat,Demand,Service time\n"Depot, north",2.35,48.85,,\nLouvre,2.33,48.86,4,5\n';
+
+    it("shows what it would import, and only then replaces the locations", async () => {
+      const { user, editors, preview, fillData } = setup();
+      await fillData();
+      await pick(user, TABLE);
+
+      const section = await screen.findByRole("region", {
+        name: "Import locations",
+      });
+      expect(section).toHaveTextContent("stops.csv: 2 locations");
+      expect(
+        within(section).getByRole("columnheader", {
+          name: /x \(longitude\).*from “Lon”/,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(section).getByRole("cell", { name: "Depot, north" }),
+      ).toBeInTheDocument();
+      expect(section).toHaveTextContent(
+        "“Distance metric” changes to Haversine",
+      );
+      expect(editors()[0]).toHaveValue(LOCATIONS);
+
+      await user.click(
+        within(section).getByRole("button", { name: "Replace the locations" }),
+      );
+      expect(section).not.toBeInTheDocument();
+      expect(preview()).toMatchObject({
+        distance_metric: "haversine",
+        locations: [
+          { id: 1, name: "Depot, north", x: 2.35, y: 48.85 },
+          {
+            id: 2,
+            name: "Louvre",
+            x: 2.33,
+            y: 48.86,
+            demand: 4,
+            service_time: 5,
+          },
+        ],
+        vehicles: [{ id: 1, capacity: 10 }],
+        constraints: { capacity: true },
+      });
+
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      expect(editors()[0]).toHaveValue(LOCATIONS);
+      expect(preview()).toMatchObject({ distance_metric: "euclidean" });
+    });
+
+    it("can be solved right away in an empty plan", async () => {
+      const { user, preview } = setup();
+      await pick(user, TABLE);
+      await user.click(await screen.findByRole("button", { name: "Import" }));
+      expect(preview()).toMatchObject({ vehicles: [{ id: 1 }] });
+      expect(
+        screen.getByText("Imported 2 locations from stops.csv."),
+      ).toBeInTheDocument();
+    });
+
+    it("lists the rows with mistakes and changes nothing", async () => {
+      const { user, editors, fillData } = setup();
+      await fillData();
+      await pick(user, "name,x,y\nA,1,2\nB,one,2\n");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        'Row 3: x must be a number, not "one".',
+      );
+      expect(
+        screen.queryByRole("button", { name: /Import$|Replace/ }),
+      ).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      expect(
+        screen.queryByRole("region", { name: "Import locations" }),
+      ).not.toBeInTheDocument();
+      expect(editors()[0]).toHaveValue(LOCATIONS);
+    });
+
+    it("says when a dropped table has no coordinates", async () => {
+      const { editors, fillData } = setup();
+      await fillData();
+      fireEvent.drop(window, {
+        dataTransfer: { files: [new File(["name\nA\n"], "stops.csv")] },
+      });
+      expect(
+        await screen.findByText(
+          /stops.csv can't be imported, so nothing was changed/,
+        ),
+      ).toHaveTextContent(
+        "There is none for longitude (or x) or latitude (or y).",
+      );
+      expect(editors()[0]).toHaveValue(LOCATIONS);
+    });
+  });
+
   it("says why a loaded file can't be solved, next to Undo", async () => {
     stubFetch(fetch, () =>
       Promise.resolve(

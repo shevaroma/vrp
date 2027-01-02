@@ -1,0 +1,8 @@
+﻿name,longitude,latitude,demand,service_time
+Gare de Lyon,2.3735,48.8443,,
+Notre-Dame,2.3499,48.8530,4,5
+"Café de Flore, Saint-Germain",2.3326,48.8541,3,5
+Louvre,2.3376,48.8606,5,5
+Eiffel Tower,2.2945,48.8584,4,5
+Arc de Triomphe,2.2950,48.8738,3,5
+Sacré-Cœur,2.3431,48.8867,5,5

@@ -28,11 +28,17 @@ import { useSolve } from "@/hooks/use-solve";
 import { useBuilderStore } from "@/lib/builder";
 import { cloneEditorDefaults, cloneFormDefaults } from "@/lib/builder-defaults";
 import { parseConfig } from "@/lib/load-config";
+import {
+  isCsvFile,
+  parseLocationsCsv,
+  withLocations,
+} from "@/lib/locations-csv";
 import { locateRejection, summarize } from "@/lib/problems";
 import { formValuesToParams } from "@/lib/share-state";
 import { cn } from "@/lib/utils";
 import { builderFormSchema, withUsedFields } from "@/schemas/builder-form";
 
+import type { CsvLocations } from "@/lib/locations-csv";
 import type {
   BuilderEditors,
   BuilderFormValues,
@@ -49,6 +55,12 @@ interface Undo {
   message: string;
   before: Snapshot;
   after: Snapshot;
+}
+
+/** A file with locations that the user hasn't decided on. */
+interface CsvFile {
+  name: string;
+  csv: CsvLocations;
 }
 
 const checkForm = zodResolver(builderFormSchema) as Resolver<BuilderFormValues>;
@@ -74,6 +86,7 @@ export default function BuilderPage() {
   const [undo, setUndo] = useState<Undo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
+  const [csvFile, setCsvFile] = useState<CsvFile | null>(null);
 
   // One object for the page's lifetime: useShareableUrl's effects depend on it.
   const [initialValues] = useState(cloneFormDefaults);
@@ -109,6 +122,7 @@ export default function BuilderPage() {
       solve: { status: "idle" },
     });
     setLoadError(null);
+    setCsvFile(null);
     setNotes([]);
     setResetCount((count) => count + 1);
   };
@@ -150,7 +164,36 @@ export default function BuilderPage() {
     }
   };
 
+  const handleCsvFile = async (file: File) => {
+    try {
+      const csv = parseLocationsCsv(
+        await file.text(),
+        form.getValues("distance_metric"),
+      );
+      setLoadError(null);
+      setCsvFile({ name: file.name, csv });
+    } catch (error) {
+      setCsvFile(null);
+      setLoadError(
+        `${file.name} can't be imported, so nothing was changed.\n${(error as Error).message}`,
+      );
+    }
+  };
+
+  const handleImport = ({ name, csv }: CsvFile) => {
+    replaceLink();
+    const { plan } = withLocations(csv, { values: form.getValues(), editors });
+    showWithUndo(
+      plan,
+      `Imported ${count(csv.locations.length, "location")} from ${name}.`,
+    );
+  };
+
   const handleLoadFile = async (file: File) => {
+    if (isCsvFile(file)) {
+      await handleCsvFile(file);
+      return;
+    }
     try {
       const { notes, ...loaded } = parseConfig(await file.text());
       replaceLink();
@@ -229,7 +272,27 @@ export default function BuilderPage() {
             onLoadFile={(file) => {
               void handleLoadFile(file);
             }}
+            onLoadTable={(file) => {
+              void handleCsvFile(file);
+            }}
             loadError={loadError}
+            csvImport={
+              csvFile && {
+                fileName: csvFile.name,
+                csv: csvFile.csv,
+                changes: withLocations(csvFile.csv, {
+                  values: preview.values,
+                  editors,
+                }).changes,
+                isReplacing: editors.locations.trim() !== "",
+                onImport: () => {
+                  handleImport(csvFile);
+                },
+                onCancel: () => {
+                  setCsvFile(null);
+                },
+              }
+            }
           />
           <ScenarioBasicsCard
             form={form}

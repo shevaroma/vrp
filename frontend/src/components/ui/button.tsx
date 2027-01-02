@@ -9,11 +9,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-white hover:bg-primary/90",
+        link: "cursor-pointer underline underline-offset-2 hover:text-primary",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
         outline: "border border-input bg-card hover:bg-muted",
       },
       size: {
         default: "h-10 px-4 py-2",
+        inline: "",
       },
     },
     defaultVariants: {

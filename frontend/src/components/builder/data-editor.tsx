@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { show } from "@/lib/problems";
 
 import type { EditorKey, Problem } from "@/types/builder-models";
+import type { ReactNode } from "react";
 
 interface DataEditorProps {
   id: EditorKey;
@@ -22,6 +23,8 @@ interface DataEditorProps {
   /** All problems of the form; some may be in other places. */
   problems: Problem[];
   structureExample: string;
+  /** Another way to fill the editor, next to its label. */
+  action?: ReactNode;
 }
 
 export function DataEditor({
@@ -33,6 +36,7 @@ export function DataEditor({
   rows,
   problems,
   structureExample,
+  action,
 }: DataEditorProps) {
   const problem = problems.find(({ place }) => place === id);
   const mistakes = problem?.mistakes ?? [];
@@ -40,7 +44,12 @@ export function DataEditor({
   const errorId = `${id}-error`;
   return (
     <div className="space-y-1">
-      {hideLabel ? null : <Label htmlFor={id}>{label}</Label>}
+      {hideLabel ? null : (
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={id}>{label}</Label>
+          {action}
+        </div>
+      )}
       <Accordion type="single" collapsible>
         <AccordionItem value="structure">
           <AccordionTrigger className="py-2 text-xs text-muted-foreground">
