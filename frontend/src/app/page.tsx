@@ -45,6 +45,9 @@ import type {
   EditorKey,
 } from "@/types/builder-models";
 
+/** Half of the window; on a small one, a part of the page. */
+const PANE = "relative min-w-0 px-4 sm:px-6 split:overflow-y-auto";
+
 interface Snapshot {
   values: BuilderFormValues;
   editors: BuilderEditors;
@@ -216,182 +219,184 @@ export default function BuilderPage() {
     undo !== null && isSame(undo.after, { values: preview.values, editors });
 
   return (
-    <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
-      <h1 className="flex items-center gap-3 text-lg font-semibold tracking-tight">
-        <RouteMark />
-        VRP Builder
-      </h1>
-
-      {isDamaged ? (
-        <Notice
-          action={isBlank ? "Start a new plan" : "Go on with this plan"}
-          onAction={replaceLink}
-        >
-          <p className="font-medium">
-            This link is damaged or cut off, so its plan can&apos;t be opened.
-          </p>
-          <p>
-            Copy the whole link again, or ask for the plan&apos;s JSON file. The
-            address stays as it is until you{" "}
-            {isBlank ? "start a new plan" : "go on with this one"} or load a
-            file. What you enter before that isn&apos;t kept in it.
-          </p>
-        </Notice>
-      ) : null}
-      {notes.length > 0 ? (
-        <Notice
-          key={resetCount}
-          action="OK"
-          onAction={() => {
-            setNotes([]);
-          }}
-        >
-          {notes.map((note) => (
-            <p key={note}>
-              <Message text={note} />
-            </p>
-          ))}
-        </Notice>
-      ) : null}
-
-      <div className="grid gap-8 lg:grid-cols-2">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-          }}
-          className="min-w-0"
-        >
-          <DataBlocksCard
-            editors={editors}
-            problems={problems}
-            distanceMetric={preview.values.distance_metric}
-            onEditorChange={(key, value) => {
-              setLoadError(null);
-              setEditor(key, value);
-            }}
-            onLoadFile={(file) => {
-              void handleLoadFile(file);
-            }}
-            onLoadTable={(file) => {
-              void handleCsvFile(file);
-            }}
-            loadError={loadError}
-            csvImport={
-              csvFile && {
-                fileName: csvFile.name,
-                csv: csvFile.csv,
-                changes: withLocations(csvFile.csv, {
-                  values: preview.values,
-                  editors,
-                }).changes,
-                isReplacing: editors.locations.trim() !== "",
-                onImport: () => {
-                  handleImport(csvFile);
-                },
-                onCancel: () => {
-                  setCsvFile(null);
-                },
-              }
-            }
-          />
-          <ScenarioBasicsCard
-            form={form}
-            locations={preview.locations}
-            timeMatrixProvided={editors.timeMatrix.trim() !== ""}
-            problem={problem}
-          />
-          <ConstraintsCard form={form} availability={preview.availability} />
-
-          <AdvancedConstraintsCard
-            form={form}
-            key={resetCount}
-            editors={editors}
-            problems={problems}
-            onEditorChange={setEditor}
-          />
-
-          <SolverObjectiveCard
-            form={form}
-            timeWindowsActive={preview.timeWindowsActive}
-            resourcesProvided={preview.resourcesProvided}
-          />
-
-          <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-md">
-            <div
-              className={cn(
-                "min-w-0 flex-1 basis-44 text-sm break-words text-muted-foreground",
-                problem && !isUnfinished && "basis-full",
-              )}
+    <main className="split:grid split:h-dvh split:grid-cols-2">
+      <div className={cn(PANE, "pt-5 split:pr-4")}>
+        <div className="mx-auto max-w-148 space-y-5 split:mr-0">
+          <h1 className="flex items-center gap-3 text-lg font-semibold tracking-tight">
+            <RouteMark />
+            VRP Builder
+          </h1>
+          {isDamaged ? (
+            <Notice
+              action={isBlank ? "Start a new plan" : "Go on with this plan"}
+              onAction={replaceLink}
             >
-              {canUndo ? (
-                <p>
-                  {undo.message}{" "}
-                  <button
-                    type="button"
-                    className="font-medium text-foreground underline"
-                    onClick={() => {
-                      showPlan(undo.before);
-                      setUndo(null);
-                    }}
-                  >
-                    Undo
-                  </button>
+              <p className="font-medium">
+                This link is damaged or cut off, so its plan can&apos;t be
+                opened.
+              </p>
+              <p>
+                Copy the whole link again, or ask for the plan&apos;s JSON file.
+                The address stays as it is until you{" "}
+                {isBlank ? "start a new plan" : "go on with this one"} or load a
+                file. What you enter before that isn&apos;t kept in it.
+              </p>
+            </Notice>
+          ) : null}
+          {notes.length > 0 ? (
+            <Notice
+              key={resetCount}
+              action="OK"
+              onAction={() => {
+                setNotes([]);
+              }}
+            >
+              {notes.map((note) => (
+                <p key={note}>
+                  <Message text={note} />
                 </p>
-              ) : null}
-              {problem && !(canUndo && isBlank) ? (
-                <ProblemSummary problem={problem} isQuiet={isUnfinished} />
-              ) : null}
-              {problem || canUndo ? null : (
-                <p>
-                  {`${count(preview.locations.length, "location")}, ${count(preview.vehicleCount, "vehicle")}`}
-                </p>
-              )}
-            </div>
-            <div className="ml-auto flex justify-end gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
-              <Button
-                type="button"
-                variant="ghost"
-                className="gap-2"
-                onClick={handleReset}
-              >
-                <RefreshCcw className="h-4 w-4" /> Reset
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="gap-2"
-                disabled={isGenerating || problem !== null}
-                onClick={() => {
-                  void form.handleSubmit(onSubmit)();
-                }}
-              >
-                {isGenerating ? (
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="h-4 w-4" />
+              ))}
+            </Notice>
+          ) : null}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+            }}
+            className="@container"
+          >
+            <DataBlocksCard
+              editors={editors}
+              problems={problems}
+              distanceMetric={preview.values.distance_metric}
+              onEditorChange={(key, value) => {
+                setLoadError(null);
+                setEditor(key, value);
+              }}
+              onLoadFile={(file) => {
+                void handleLoadFile(file);
+              }}
+              onLoadTable={(file) => {
+                void handleCsvFile(file);
+              }}
+              loadError={loadError}
+              csvImport={
+                csvFile && {
+                  fileName: csvFile.name,
+                  csv: csvFile.csv,
+                  changes: withLocations(csvFile.csv, {
+                    values: preview.values,
+                    editors,
+                  }).changes,
+                  isReplacing: editors.locations.trim() !== "",
+                  onImport: () => {
+                    handleImport(csvFile);
+                  },
+                  onCancel: () => {
+                    setCsvFile(null);
+                  },
+                }
+              }
+            />
+            <ScenarioBasicsCard
+              form={form}
+              locations={preview.locations}
+              timeMatrixProvided={editors.timeMatrix.trim() !== ""}
+              problem={problem}
+            />
+            <ConstraintsCard form={form} availability={preview.availability} />
+
+            <AdvancedConstraintsCard
+              form={form}
+              key={resetCount}
+              editors={editors}
+              problems={problems}
+              onEditorChange={setEditor}
+            />
+
+            <SolverObjectiveCard
+              form={form}
+              timeWindowsActive={preview.timeWindowsActive}
+              resourcesProvided={preview.resourcesProvided}
+            />
+
+            <div className="sticky bottom-4 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-md">
+              <div
+                className={cn(
+                  "min-w-0 flex-1 basis-44 text-sm break-words text-muted-foreground",
+                  problem && !isUnfinished && "basis-full",
                 )}
-                Download script
-              </Button>
-              <Button
-                type="button"
-                className="gap-2"
-                disabled={isSolving || problem !== null}
-                onClick={() => {
-                  void form.handleSubmit(onSolve)();
-                }}
               >
-                {isSolving ? (
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Play className="h-4 w-4" />
+                {canUndo ? (
+                  <p>
+                    {undo.message}{" "}
+                    <button
+                      type="button"
+                      className="font-medium text-foreground underline"
+                      onClick={() => {
+                        showPlan(undo.before);
+                        setUndo(null);
+                      }}
+                    >
+                      Undo
+                    </button>
+                  </p>
+                ) : null}
+                {problem && !(canUndo && isBlank) ? (
+                  <ProblemSummary problem={problem} isQuiet={isUnfinished} />
+                ) : null}
+                {problem || canUndo ? null : (
+                  <p>
+                    {`${count(preview.locations.length, "location")}, ${count(preview.vehicleCount, "vehicle")}`}
+                  </p>
                 )}
-                Solve
-              </Button>
+              </div>
+              <div className="ml-auto flex justify-end gap-2 @max-lg:w-full @max-lg:[&>button]:flex-1 @max-lg:[&>button]:px-2 @max-[22rem]:[&_svg:not(.animate-spin)]:hidden">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="gap-2"
+                  onClick={handleReset}
+                >
+                  <RefreshCcw className="h-4 w-4" /> Reset
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="gap-2"
+                  disabled={isGenerating || problem !== null}
+                  onClick={() => {
+                    void form.handleSubmit(onSubmit)();
+                  }}
+                >
+                  {isGenerating ? (
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  Download script
+                </Button>
+                <Button
+                  type="button"
+                  className="gap-2"
+                  disabled={isSolving || problem !== null}
+                  onClick={() => {
+                    void form.handleSubmit(onSolve)();
+                  }}
+                >
+                  {isSolving ? (
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                  Solve
+                </Button>
+              </div>
             </div>
-          </div>
-        </form>
-        {/* Sized to fit under the title, so its end shows before the page scrolls. */}
-        <div className="min-w-0 space-y-4 lg:sticky lg:top-5 lg:max-h-[calc(100vh-5.5rem)] lg:self-start lg:overflow-y-auto lg:[scrollbar-width:none]">
+          </form>
+        </div>
+      </div>
+      <div className={cn(PANE, "py-5 split:pl-4")}>
+        <div className="@container mx-auto max-w-148 space-y-4 split:ml-0">
           <SolveResultCard
             solve={solve}
             stops={{

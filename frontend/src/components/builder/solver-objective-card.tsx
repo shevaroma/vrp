@@ -106,7 +106,7 @@ export function SolverObjectiveCard({
         <CardTitle>Solver &amp; objective</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 @md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="strategy">
               First solution{" "}
@@ -239,7 +239,7 @@ export function SolverObjectiveCard({
             ))}
           </div>
         </div>
-        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-4 @md:grid-cols-2">
           <Controller
             control={form.control}
             name="solver_options.log_search"

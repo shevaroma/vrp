@@ -74,7 +74,7 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
         <CardTitle>Constraints</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-4 @md:grid-cols-2">
           <Controller
             control={form.control}
             name="constraints.capacity"
@@ -108,7 +108,7 @@ export function ConstraintsCard({ form, availability }: ConstraintsCardProps) {
             )}
           />
         </div>
-        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-4 @md:grid-cols-2">
           <Controller
             control={form.control}
             name="constraints.max_route_distance"

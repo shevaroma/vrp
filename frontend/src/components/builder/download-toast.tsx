@@ -73,7 +73,7 @@ export function DownloadToast() {
   return (
     <div
       role="status"
-      className="fixed inset-x-4 top-4 z-20 lg:top-auto lg:right-4 lg:bottom-4 lg:left-auto lg:w-88"
+      className="fixed inset-x-4 top-4 z-20 split:top-auto split:right-4 split:bottom-4 split:left-auto split:w-88"
     >
       {submission.status === "success" || submission.status === "error" ? (
         <Toast submission={submission} />

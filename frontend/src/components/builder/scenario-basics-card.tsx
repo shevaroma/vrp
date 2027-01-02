@@ -113,7 +113,7 @@ export function ScenarioBasicsCard({
         <CardTitle>Scenario basics</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 @md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="name">Scenario name</Label>
             <Controller
@@ -168,7 +168,7 @@ export function ScenarioBasicsCard({
         <div
           className={cn(
             "grid gap-4",
-            metric === "haversine" ? "sm:grid-cols-2" : "sm:grid-cols-3",
+            metric === "haversine" ? "@md:grid-cols-2" : "@lg:grid-cols-3",
           )}
         >
           <div className="space-y-2">

@@ -85,12 +85,11 @@ function PointLabels({
         x={isNearRightEdge ? x - 8 : x + 8}
         y={y - 6}
         textAnchor={isNearRightEdge ? "end" : "start"}
-        fontSize={11}
         fill="var(--foreground)"
         stroke="var(--card)"
         strokeWidth={3}
         paintOrder="stroke"
-        className="font-mono"
+        className="font-mono text-[20px] @sm:text-[16px] @md:text-[13px] @lg:text-[11px]"
         aria-hidden="true"
       >
         {shorten(locationLabel(location))}

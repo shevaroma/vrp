@@ -4,6 +4,13 @@
 /* No dark theme: keeps `dark:` classes from following the OS. */
 @custom-variant dark (&:is(.dark *));
 
+/* Form and result side by side, each scrolling on its own; fits half a laptop screen. */
+@custom-variant split {
+  @media screen and (min-width: 44rem) and (min-height: 30rem) {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
