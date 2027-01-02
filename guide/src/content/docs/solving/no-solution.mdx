@@ -24,9 +24,10 @@ Your rules contradict each other somewhere. To find the place:
    | The `time_window` closes before anyone can get there | Open it longer, or start earlier |
    | The working day at the depot is too short | Widen the `time_window` of the depot |
    | A [driver's break](../../data/driver-breaks/) leaves too little time for the stop | Allow the break to start earlier or later |
+   | One stop takes longer than a driver may work [without a break](../../data/driver-breaks/#after-some-time-at-work) | Raise `work_time`, or split the stop in two. A warning names the stop |
    | The trip from a pickup to its delivery is longer than the [longest ride](../../data/pickups-and-deliveries/#longest-ride) | Raise `max_ride_time`. A warning names the pair |
    | Too few vehicles for [goods kept apart](../../data/goods-kept-apart/) | Add a vehicle |
-   | The way there and back is longer than the route limit | Raise the [limit](../../data/route-limits/) for one vehicle |
+   | The way there and back is longer than the route limit | Raise the [limit](../../data/route-limits/) for one vehicle, or allow [overtime](../../data/route-limits/#overtime) instead |
 
 4. Turn **Allow partial solutions** off again when every stop is served.
 
@@ -54,6 +55,7 @@ For mistakes in the way the data is written, such as a missing comma, see [When 
 | `distance_matrix` needs one row for each location | A [table](../../data/distance-and-time-tables/) needs one row and one column for each location |
 | `usage` needs one value for each location | A number is missing in the [custom limit](../../data/custom-limits/) |
 | Vehicle 1 has two breaks that always overlap | A driver can't take two [breaks](../../data/driver-breaks/) at once. Change the times of one |
+| Vehicle 1 has both `breaks` and `break_after` | Choose [one of the two ways](../../data/driver-breaks/) and remove the other |
 | The pickup at location 2 and its delivery at location 3 have goods that are kept apart | They share a vehicle, so they can't have [goods kept apart](../../data/goods-kept-apart/). Correct the `goods` of one |
 | `keep_apart` needs two different goods | The same word is there twice. Correct one of them |
 | Real coordinates need an average speed | Enter a [speed](../../data/real-coordinates/#speed) |

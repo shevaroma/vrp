@@ -32,9 +32,9 @@ Rows and columns of tables follow the order of `locations`.
 
 ## Numbers
 
-- **Most numbers are whole numbers.** Decimals are allowed only in `x`, `y`, `speed`, `distance_scale`, `max_route_distance`, `fixed_cost`, and the weights `distance` and `fixed_costs`.
+- **Most numbers are whole numbers.** Decimals are allowed only in `x`, `y`, `speed`, `distance_scale`, `max_route_distance`, `fixed_cost`, the `cost` of overtime, and the weights `distance` and `fixed_costs`.
 - **Most numbers are 0 or more.** Only `x`, `y`, an `id` and the `usage` of a resource can be negative.
-- **Some must be above 0:** `penalty`, `loading_slots`, `speed`, `distance_scale` and the `duration` of a break.
+- **Some must be above 0:** `penalty`, `loading_slots`, `speed`, `distance_scale` and the `work_time` and `duration` of a break, and the `cost` of overtime.
 
 ## A location
 
@@ -65,6 +65,8 @@ Rows and columns of tables follow the order of `locations`.
 | `speed` | Its own speed, instead of the common one. Not allowed with `roads` or a `time_matrix` |
 | `fixed_cost` | The cost of using it, for the `fixed_costs` goal |
 | `breaks` | List of `{"duration", "time_window"}`: the length of a [break](../../data/driver-breaks/), and the `[earliest, latest]` time to start it. Both are required |
+| `break_after` | `{"work_time", "duration"}`: a [break](../../data/driver-breaks/#after-some-time-at-work) of this length whenever the driver would work for longer than `work_time` without one. Both are required. Not together with `breaks`, and at most 30 breaks on a route |
+| `overtime` | `{"after", "cost"}`: each unit of route time beyond `after` [costs](../../data/route-limits/#overtime) this much. Both are required |
 
 Limits apply only to vehicles that are used.
 
@@ -82,6 +84,7 @@ Limits apply only to vehicles that are used.
 | `capacity` | `true` turns on `demand` and `capacity` |
 | `time_windows` | `true` turns on `time_window` |
 | `max_route_distance`, `max_route_time` | Limits for every vehicle. 0 means no limit |
+| `last_in_first_out` | `true` lets a vehicle deliver only what it [picked up last](../../data/pickups-and-deliveries/#last-in-first-out). Needs `pickups_deliveries` |
 
 ## objective
 
@@ -94,7 +97,7 @@ Limits apply only to vehicles that are used.
 | `resource_usage` | Whole number. Needs `resources` |
 | `tardiness` | Whole number. Needs `time_windows`, and allows late visits |
 
-`minimize_max_route` uses each route's time when there is any time data (a speed, a time matrix, a `time_unit` for roads, service times, loading times, breaks or a `max_ride_time`), otherwise its distance.
+`minimize_max_route` uses each route's time when there is any time data (a speed, a time matrix, a `time_unit` for roads, service times, loading times, breaks, overtime or a `max_ride_time`), otherwise its distance.
 
 ## resources
 
@@ -102,7 +105,7 @@ Limits apply only to vehicles that are used.
 |---|---|
 | `usage` | One whole number per location, in their order. Can be negative |
 | `capacities` | One whole number per vehicle, in their order |
-| `name` | Any name except `Time`, `Distance`, `Capacity`, `Load` and `Route duration` |
+| `name` | Any name except `Time`, `Distance`, `Capacity`, `Load`, `Route duration`, `Route work` and `Route breaks` |
 
 ## solver_options
 
@@ -122,7 +125,7 @@ This is what a downloaded script prints and what the API returns.
 | `status` | `success`, `no_solution` or `error` |
 | `objective` | The sum of all costs, multiplied by `distance_scale`. The internal cost of `allow_partial_solution` isn't included |
 | `total_distance` | Distance of all routes, multiplied by `distance_scale` |
-| `routes` | One for each vehicle: `vehicle_id`, `vehicle_index` (its position in the list), `used`, `location_ids` in the order they are visited, `distance`, `arrival_times` if times are used, and the `breaks` taken on the way, each with its `start` and `duration`. With real roads, the API also returns `path`: for each leg, the `[longitude, latitude]` points of its line on the map |
+| `routes` | One for each vehicle: `vehicle_id`, `vehicle_index` (its position in the list), `used`, `location_ids` in the order they are visited, `distance`, `arrival_times` if times are used, the `breaks` taken on the way, each with its `start` and `duration`, and the `overtime` if the vehicle has that rule. With real roads, the API also returns `path`: for each leg, the `[longitude, latitude]` points of its line on the map |
 | `dropped_location_ids` | Skipped stops |
 | `warnings` | Settings that have no effect, and other things worth knowing |
 | `solver_status` | Only with `no_solution`. 4 means that time ran out. Any other number means that no plan fits the limits |

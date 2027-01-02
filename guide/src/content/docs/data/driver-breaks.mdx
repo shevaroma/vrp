@@ -5,7 +5,12 @@ description: Time for lunch and for rest.
 
 import Plan from "../../../components/Plan.astro";
 
-Use this when drivers need a lunch break or a rest at a certain time of the day.
+Use this when drivers need a lunch break or a rest. There are two ways to ask for it:
+
+- **At a certain time of the day**, such as lunch between 12:00 and 13:00: [`breaks`](#at-a-certain-time).
+- **After some time at work**, such as 30 minutes of rest after 3 hours: [`break_after`](#after-some-time-at-work).
+
+## At a certain time
 
 Give a vehicle a list of `breaks`. Each break has:
 
@@ -14,19 +19,39 @@ Give a vehicle a list of `breaks`. Each break has:
 
 Both use the [same unit and the same 0](../time-windows/#times-are-plain-numbers) as every other time in your data.
 
-## Example
-
-Work takes an hour at each stop. Both drivers get 30 minutes for lunch and start it between 12:00 (240) and 13:00 (300).
+In this example, work takes an hour at each stop. Both drivers get 30 minutes for lunch and start it between 12:00 (240) and 13:00 (300).
 
 <Plan example="driver-breaks" mark={['"breaks"']} />
 
 Vehicle 2 finishes at Old Town at 292 (12:52), and its driver has lunch before going home. Vehicle 1 is back at 247 (12:07). Its driver has lunch after work, so there is no break on that route.
 
+- A driver who is free at that time anyway, before leaving or after coming back, needs no break on the way.
+- A driver can have several breaks, and never takes two at once: `"breaks": [{"duration": 15, "time_window": [90, 150]}, {"duration": 30, "time_window": [240, 300]}]`.
+- If a route would become longer than its [limit](../route-limits/), the vehicle may leave only after the break. To keep everyone within the working day, give the depot a [`time_window`](../time-windows/#good-to-know).
+
+## After some time at work
+
+Give a vehicle a `break_after`. It has:
+
+- **`work_time`**: the longest time at work without a break.
+- **`duration`**: how long each break takes.
+
+Here are the same stops. Now both drivers rest for 30 minutes after at most 3 hours (180) of work:
+
+<Plan example="break-after-work" mark={['"break_after"']} />
+
+Vehicle 1 reaches Harbour at 167. The hour of work there would end at 227, which is too late. So its driver rests first, and starts at Harbour at 197. Then 180 minutes count from there, and the vehicle is back after 80.
+
+- Everything except the breaks is work: driving, waiting, the stops, loading and unloading.
+- The rule repeats. After each break, the time at work starts again from 0.
+- A break comes as late as possible, or right on arrival if the next stop would take too long.
+- If one stop alone takes longer than `work_time`, this driver can't go there. If no driver can, a warning under the result names the stop.
+- A vehicle can have `breaks` or `break_after`, but not both.
+
 ## Good to know
 
 - A break can interrupt driving or waiting, but not the work at a stop, loading or unloading.
-- A driver who is free at that time anyway, before leaving or after coming back, needs no break on the way. Vehicles that aren't used need none either.
-- Breaks count toward the [route time](../route-limits/). If a route would become too long, the vehicle may leave only after the break. To keep everyone within the working day, give the depot a [`time_window`](../time-windows/#good-to-know).
-- A driver can have several breaks, and never takes two at once: `"breaks": [{"duration": 15, "time_window": [90, 150]}, {"duration": 30, "time_window": [240, 300]}]`.
+- Breaks count toward the [route time](../route-limits/).
+- Vehicles without breaks in the data have none in the plan, and vehicles that aren't used need none.
 - Breaks need travel times: a [speed](../time-windows/#what-to-fill-in), [real roads](../real-coordinates/#real-roads) or a [table of travel times](../distance-and-time-tables/).
-- There is no switch for breaks. To plan without them, remove `breaks` from the vehicle.
+- There is no switch for breaks. To plan without them, remove `breaks` or `break_after` from the vehicle.

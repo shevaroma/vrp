@@ -33,6 +33,19 @@ Without the limit, the taxi would take the first two passengers together and dri
 - If even the direct trip takes longer than the limit, a warning under the result names the pair.
 - It needs travel times: a [speed](../time-windows/#what-to-fill-in), [real roads](../real-coordinates/#real-roads) or a [table of travel times](../distance-and-time-tables/).
 
+## Last in, first out
+
+Many vans are loaded from the back. Then the driver can only reach what was loaded **last**, and everything else is behind it. Turn on **Last in, first out** (`last_in_first_out` in `constraints`), and the vehicle never delivers anything that is still blocked.
+
+Here are the three jobs from the first example again:
+
+<Plan example="last-in-first-out" mark={['"last_in_first_out": true']} />
+
+Without the rule, the vehicle loaded at Station first and at Old Town second. At Harbour, the goods from Station were behind those from Old Town. Now it visits Old Town first, so the goods from Station are at the door. That takes 55 km instead of 50.
+
+- The switch is under the pairs in **Pickup & delivery pairs**. It applies to all vehicles and all pairs.
+- It doesn't matter how much is loaded, only in which order.
+
 ## Good to know
 
 - In the app, put the pairs in **Pickup & delivery pairs** under **Advanced constraints**.

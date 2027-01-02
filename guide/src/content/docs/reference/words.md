@@ -16,6 +16,7 @@ description: Short explanations of the terms in the app and in this guide.
 | **Haversine** | The formula for the distance between two points on the globe |
 | **Euclidean** | The straight-line distance on a flat map |
 | **JSON** | A way to write data as text, see [Writing the data](../../writing-the-data/) |
+| **Last in, first out** | Only what was loaded last can be unloaded, see [Pickups and deliveries](../../data/pickups-and-deliveries/#last-in-first-out) |
 | **Location** | Any place in your data: a stop or a depot |
 | **Matrix** | A table with a distance or a time for each pair of places |
 | **Metaheuristic** | The method used to improve a plan |
@@ -23,6 +24,7 @@ description: Short explanations of the terms in the app and in this guide.
 | **OpenStreetMap** | A free map of the world, made by volunteers. The real roads come from it |
 | **OR-Tools** | The free solver from Google that finds the routes |
 | **OSRM** | The free program that finds the way along the roads |
+| **Overtime** | The part of a route that is longer than normal, see [Route limits](../../data/route-limits/#overtime) |
 | **PDP** | *Pickup and delivery problem*: planning with [pairs](../../data/pickups-and-deliveries/) |
 | **Penalty** | The price for skipping a stop |
 | **Ride time** | The time from a pickup to its delivery, see [Longest ride](../../data/pickups-and-deliveries/#longest-ride) |

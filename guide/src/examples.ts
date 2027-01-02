@@ -18,6 +18,7 @@ interface Route {
   distance: number;
   arrival_times?: number[] | null;
   breaks?: { start: number; duration: number }[];
+  overtime?: number | null;
   path?: Point[][] | null;
 }
 

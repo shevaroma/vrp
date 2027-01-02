@@ -1,6 +1,6 @@
 ---
 title: Route limits
-description: The longest distance or time for a route.
+description: The longest distance or time for a route, and overtime.
 ---
 
 import Plan from "../../../components/Plan.astro";
@@ -20,9 +20,27 @@ Nobody may be away for more than 100 minutes. Vehicle 3 is electric and may driv
 
 The last time of each route is when the vehicle is back: 97, 84 and 38 minutes, all within 100.
 
+## Overtime
+
+A limit is strict: if the work doesn't fit, there is no plan. With `overtime`, a vehicle may take longer, but it costs something. Give it to each vehicle that may do so:
+
+- **`after`**: the normal length of a route. Everything beyond it is overtime.
+- **`cost`**: the price of each unit of overtime, compared with distance. With 2, one minute costs as much as 2 km. With real coordinates, distances are in meters, so use a much larger number: 500 is like 500 m for each minute.
+
+Here only two vehicles are left. They can't finish within 100 minutes, so a limit of 100 would give no plan. With overtime they can:
+
+<Plan example="overtime" mark={['"overtime": {"after": 100, "cost": 1}']} />
+
+One vehicle is back at 97. The other one needs 107 minutes, which is 7 minutes of overtime.
+
+- The higher the `cost`, the more the app avoids overtime. With a very low one, a single vehicle does all the work here: at 0.1, a long day is cheaper than the extra distance of a second vehicle.
+- Overtime and a limit work together: `"max_route_time": 120` with `"after": 100` allows up to 20 minutes of overtime.
+- It counts from the start of the route, not from 0. Breaks, waiting and loading count as well.
+- The overtime of each route is in the result, under its stops.
+
 ## Good to know
 
 - The limits for all vehicles are **Max route distance** and **Max route time** under **Constraints**. An empty box or 0 means no limit.
 - A limit on a vehicle replaces the common one. A 0 there means that this vehicle has no limit.
-- A time limit needs a [speed](../time-windows/#what-to-fill-in), [real roads](../real-coordinates/#real-roads) or a [table of travel times](../distance-and-time-tables/).
+- A time limit and overtime need a [speed](../time-windows/#what-to-fill-in), [real roads](../real-coordinates/#real-roads) or a [table of travel times](../distance-and-time-tables/).
 - With real coordinates, the distance is in **meters**: 20000 is 20 km.
