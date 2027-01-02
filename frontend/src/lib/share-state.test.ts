@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { cloneEditorDefaults, cloneFormDefaults } from "@/lib/builder-defaults";
 import {
+  buildHash,
   decodeEditors,
   encodeEditors,
   formValuesToParams,
   paramsToFormValues,
+  readHash,
 } from "@/lib/share-state";
 
 describe("form values in the query string", () => {
@@ -132,5 +134,41 @@ describe("editors in the hash", () => {
 
   it("rejects corrupt data", async () => {
     await expect(decodeEditors("not-valid-data")).rejects.toThrow();
+  });
+});
+
+describe("the hash of a link", () => {
+  const withNames = (count: number) => ({
+    ...cloneEditorDefaults(),
+    locations: Array.from({ length: count }, (_, id) =>
+      Math.sin(id).toString(),
+    ).join(),
+  });
+
+  it("holds the editors, or says that they don't fit", async () => {
+    expect(await buildHash(cloneEditorDefaults())).toEqual({
+      hash: "",
+      size: "short",
+    });
+    const short = await buildHash(withNames(10));
+    expect(short.size).toBe("short");
+    const { encoded } = readHash(short.hash);
+    expect(await decodeEditors(encoded ?? "")).toEqual({
+      locations: withNames(10).locations,
+    });
+    expect((await buildHash(withNames(2_000))).size).toBe("long");
+
+    const left = await buildHash(withNames(120_000));
+    expect(left.size).toBe("too long");
+    expect(left.hash.length).toBeLessThan(20);
+    expect(readHash(left.hash)).toEqual({ encoded: null, isLeftOut: true });
+  });
+
+  it.each(["#d", "#data", "#data="])("knows that %s was cut off", (hash) => {
+    expect(() => readHash(hash)).toThrow();
+  });
+
+  it.each(["", "#", "#top"])("finds no plan in '%s'", (hash) => {
+    expect(readHash(hash)).toEqual({ encoded: null, isLeftOut: false });
   });
 });

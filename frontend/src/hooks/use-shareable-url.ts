@@ -1,91 +1,115 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { upgradeSharedLink } from "@/lib/legacy-positions";
 import {
+  buildHash,
   decodeEditors,
-  EDITORS_HASH_KEY,
-  encodeEditors,
   formValuesToParams,
   paramsToFormValues,
+  readHash,
 } from "@/lib/share-state";
 
-import type {
-  BuilderEditors,
-  BuilderFormValues,
-  EditorKey,
-} from "@/types/builder-models";
-import type { UseFormReturn } from "react-hook-form";
+import type { LinkSize } from "@/lib/share-state";
+import type { BuilderEditors, BuilderFormValues } from "@/types/builder-models";
 
 const WRITE_DELAY_MS = 300;
 
+interface SharedPlan {
+  values: BuilderFormValues;
+  editors: Partial<BuilderEditors>;
+  /** What the user should know about the plan. */
+  notes: string[];
+}
+
+/** The plan in the address, or null if it has none. Throws if the link is damaged. */
+const readPlan = async (
+  initialValues: BuilderFormValues,
+): Promise<SharedPlan | null> => {
+  const { search, hash } = window.location;
+  const params = new URLSearchParams(search);
+  const { encoded, isLeftOut } = readHash(hash);
+  if (params.size === 0 && !encoded && !isLeftOut) {
+    return null;
+  }
+  const { values, notes } = paramsToFormValues(params, initialValues);
+  if (isLeftOut) {
+    notes.push(
+      "This plan was too large for the address of the page, so only its settings are here. Load its JSON file to go on.",
+    );
+  }
+  const { editors, depotId } = upgradeSharedLink(
+    encoded ? await decodeEditors(encoded) : {},
+    params.get("depot_index"),
+  );
+  return {
+    values: { ...values, depot_id: depotId ?? values.depot_id },
+    editors,
+    notes,
+  };
+};
+
+type LinkState =
+  | "reading"
+  /** The address follows the form. */
+  | "synced"
+  /** The address can't be read, and stays as it is. */
+  | "damaged";
+
 /** Syncs the URL with the builder: changed fields in the query, editors (compressed) in the hash. */
 export const useShareableUrl = (
-  form: UseFormReturn<BuilderFormValues>,
   initialValues: BuilderFormValues,
   values: BuilderFormValues,
   editors: BuilderEditors,
-  setEditor: (key: EditorKey, value: string) => void,
-  onNotes: (notes: string[]) => void,
+  onPlan: (plan: SharedPlan) => void,
 ) => {
-  const [restored, setRestored] = useState(false);
+  const [state, setState] = useState<LinkState>("reading");
+  const [size, setSize] = useState<LinkSize>("short");
+  const openPlan = useEffectEvent(onPlan);
 
   useEffect(() => {
-    let cancelled = false;
+    let latest = {};
 
     const restore = async () => {
-      const params = new URLSearchParams(window.location.search);
-      if (params.size > 0) {
-        const shared = paramsToFormValues(params, initialValues);
-        form.reset(shared.values);
-        onNotes(shared.notes);
-      }
-
-      const encoded = new URLSearchParams(window.location.hash.slice(1)).get(
-        EDITORS_HASH_KEY,
-      );
-      if (encoded) {
-        try {
-          const shared = upgradeSharedLink(
-            await decodeEditors(encoded),
-            params.get("depot_index"),
-          );
-          if (!cancelled) {
-            for (const [key, value] of Object.entries(shared.editors)) {
-              setEditor(key as EditorKey, value);
-            }
-            if (shared.depotId !== null) {
-              form.setValue("depot_id", shared.depotId);
-            }
-          }
-        } catch (error) {
-          console.warn("Ignoring unreadable shared editor data", error);
+      const current = {};
+      latest = current;
+      setState("reading");
+      let next: LinkState = "synced";
+      try {
+        const plan = await readPlan(initialValues);
+        if (plan && latest === current) {
+          openPlan(plan);
         }
+      } catch {
+        next = "damaged";
       }
-
-      if (!cancelled) {
-        setRestored(true);
+      if (latest === current) {
+        setState(next);
       }
     };
 
+    // Opening another link in the same tab may change only the hash, without a reload.
+    const onHashChange = () => void restore();
+    window.addEventListener("hashchange", onHashChange);
     void restore();
     return () => {
-      cancelled = true;
+      latest = {};
+      window.removeEventListener("hashchange", onHashChange);
     };
-  }, [form, initialValues, setEditor, onNotes]);
+  }, [initialValues]);
 
   useEffect(() => {
-    if (!restored) {
+    if (state !== "synced") {
       return;
     }
     let cancelled = false;
 
     const write = async () => {
       const search = formValuesToParams(values, initialValues).toString();
-      const encoded = await encodeEditors(editors);
+      const { hash, size } = await buildHash(editors);
       if (cancelled) {
         return;
       }
-      const hash = encoded ? `#${EDITORS_HASH_KEY}=${encoded}` : "";
+      setSize(size);
       const target = `${window.location.pathname}${search ? `?${search}` : ""}${hash}`;
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (target !== current) {
@@ -100,5 +124,14 @@ export const useShareableUrl = (
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [restored, values, editors, initialValues]);
+  }, [state, values, editors, initialValues]);
+
+  return {
+    isDamaged: state === "damaged",
+    linkSize: size,
+    /** Gives up a damaged link: from now on the address follows the form. */
+    replaceLink: () => {
+      setState((current) => (current === "damaged" ? "synced" : current));
+    },
+  };
 };

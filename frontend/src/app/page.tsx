@@ -9,6 +9,7 @@ import { AdvancedConstraintsCard } from "@/components/builder/advanced-constrain
 import { ConstraintsCard } from "@/components/builder/constraints-card";
 import { DataBlocksCard } from "@/components/builder/data-blocks-card";
 import { DownloadToast } from "@/components/builder/download-toast";
+import { LongLinkNote } from "@/components/builder/long-link-note";
 import { Message } from "@/components/builder/message";
 import { Notice } from "@/components/builder/notice";
 import { ProblemSummary } from "@/components/builder/problem-summary";
@@ -96,20 +97,11 @@ export default function BuilderPage() {
   const problem = problems.at(0) ?? null;
   const previewProblem = preview.problems.at(0);
 
-  useShareableUrl(
-    form,
-    initialValues,
-    preview.values,
-    editors,
-    setEditor,
-    setNotes,
-  );
-
   const isBlank =
     Object.values(editors).every((text: string) => !text.trim()) &&
     formValuesToParams(preview.values, initialValues).size === 0;
 
-  const replaceWith = (after: Snapshot) => {
+  const showPlan = (after: Snapshot) => {
     form.reset(after.values);
     useBuilderStore.setState({
       editors: after.editors,
@@ -121,28 +113,48 @@ export default function BuilderPage() {
     setResetCount((count) => count + 1);
   };
 
-  const replaceWithUndo = (after: Snapshot, message: string) => {
+  const showWithUndo = (after: Snapshot, message: string) => {
     const before = { values: form.getValues(), editors };
     setUndo({ message, before, after });
-    replaceWith(after);
+    showPlan(after);
   };
+
+  const { isDamaged, linkSize, replaceLink } = useShareableUrl(
+    initialValues,
+    preview.values,
+    editors,
+    (shared) => {
+      const plan = {
+        values: shared.values,
+        editors: { ...cloneEditorDefaults(), ...shared.editors },
+      };
+      if (isBlank) {
+        showPlan(plan);
+      } else {
+        showWithUndo(plan, "Opened the link.");
+      }
+      setNotes(shared.notes);
+    },
+  );
 
   const handleReset = () => {
     const blank = {
       values: cloneFormDefaults(),
       editors: cloneEditorDefaults(),
     };
+    replaceLink();
     if (isBlank) {
-      replaceWith(blank);
+      showPlan(blank);
     } else {
-      replaceWithUndo(blank, "Configuration cleared.");
+      showWithUndo(blank, "Configuration cleared.");
     }
   };
 
   const handleLoadFile = async (file: File) => {
     try {
       const { notes, ...loaded } = parseConfig(await file.text());
-      replaceWithUndo(loaded, `Loaded ${file.name}.`);
+      replaceLink();
+      showWithUndo(loaded, `Loaded ${file.name}.`);
       setNotes(notes);
     } catch (error) {
       setLoadError(
@@ -167,6 +179,22 @@ export default function BuilderPage() {
         VRP Builder
       </h1>
 
+      {isDamaged ? (
+        <Notice
+          action={isBlank ? "Start a new plan" : "Go on with this plan"}
+          onAction={replaceLink}
+        >
+          <p className="font-medium">
+            This link is damaged or cut off, so its plan can&apos;t be opened.
+          </p>
+          <p>
+            Copy the whole link again, or ask for the plan&apos;s JSON file. The
+            address stays as it is until you{" "}
+            {isBlank ? "start a new plan" : "go on with this one"} or load a
+            file. What you enter before that isn&apos;t kept in it.
+          </p>
+        </Notice>
+      ) : null}
       {notes.length > 0 ? (
         <Notice
           key={resetCount}
@@ -239,7 +267,7 @@ export default function BuilderPage() {
                     type="button"
                     className="font-medium text-foreground underline"
                     onClick={() => {
-                      replaceWith(undo.before);
+                      showPlan(undo.before);
                       setUndo(null);
                     }}
                   >
@@ -317,6 +345,12 @@ export default function BuilderPage() {
             disableDownload={previewProblem !== undefined}
             isRejected={rejection !== null}
           />
+          {linkSize === "short" ? null : (
+            <LongLinkNote
+              isLost={linkSize === "too long"}
+              onDownloadJson={previewProblem ? null : handleDownloadJson}
+            />
+          )}
         </div>
       </div>
       <DownloadToast />

@@ -699,6 +699,146 @@ describe("BuilderPage", () => {
     ).toBeInTheDocument();
   });
 
+  describe("with a damaged link", () => {
+    const shared = async () => {
+      const encoded = await encodeEditors({
+        ...cloneEditorDefaults(),
+        locations: LOCATIONS,
+        vehicles: VEHICLES,
+      });
+      return `/?name=Shared#${EDITORS_HASH_KEY}=${encoded ?? ""}`;
+    };
+    const open = async (link: string) => {
+      window.history.replaceState(null, "", link);
+      const page = setup();
+      const notice = await screen.findByRole("alert");
+      expect(notice).toHaveTextContent("This link is damaged or cut off");
+      return { ...page, notice };
+    };
+    const address = () => window.location.href.replace(window.origin, "");
+    /** Longer than the page waits before it writes the address. */
+    const settle = () =>
+      act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+
+    it.each<[string, (link: string) => string]>([
+      ["half of the data", (link) => link.slice(0, -40)],
+      ["no data", (link) => link.slice(0, link.indexOf("#") + 6)],
+      ["half of the key", (link) => link.slice(0, link.indexOf("#") + 3)],
+      ["something else", (link) => `${link.split("=")[0]}=x#data=%%%`],
+      [
+        "other data",
+        (link) => link.replace(/#.*/, "#data=q1ZKy89XslJKSixSqgUA"),
+      ],
+    ])("keeps the address when it has %s", async (_label, damage) => {
+      const link = damage(await shared());
+      const { user, editors, notice } = await open(link);
+      expect(screen.getByLabelText("Scenario name")).toHaveValue("");
+
+      await user.click(editors()[0]);
+      await user.paste(LOCATIONS);
+      await settle();
+      expect(address()).toBe(link);
+
+      // What was entered in the meantime becomes the plan of the address.
+      await user.click(
+        within(notice).getByRole("button", { name: "Go on with this plan" }),
+      );
+      expect(editors()[0]).toHaveValue(LOCATIONS);
+      await waitFor(() => {
+        expect(address()).toMatch(/^\/#data=./);
+      });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("starts over on request", async () => {
+      const { user } = await open("/?name=Shared#data=x");
+      await user.click(
+        screen.getByRole("button", { name: "Start a new plan" }),
+      );
+      await waitFor(() => {
+        expect(address()).toBe("/");
+      });
+    });
+
+    it("gives the address to a loaded file", async () => {
+      const { user } = await open("/?name=Shared#data=x");
+      await user.upload(
+        screen.getByLabelText("JSON file"),
+        new File(
+          [`{"locations": ${LOCATIONS}, "vehicles": [{"id": 1}]}`],
+          "a.json",
+        ),
+      );
+      await waitFor(() => {
+        expect(address()).toMatch(/^\/#data=./);
+      });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("opens the whole link once it is pasted into the same tab", async () => {
+      const link = await shared();
+      const { editors } = await open(link.slice(0, -40));
+
+      act(() => {
+        window.location.hash = link.slice(link.indexOf("#"));
+      });
+      await waitFor(() => {
+        expect(editors()[0]).toHaveValue(LOCATIONS);
+      });
+      expect(screen.getByLabelText("Scenario name")).toHaveValue("Shared");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
+
+  it("offers the plan back when another link replaces it", async () => {
+    const { user, editors, fillData } = setup();
+    await fillData();
+    const other = '[{"id": 8, "x": 0, "y": 0}]';
+    const encoded = await encodeEditors({
+      ...cloneEditorDefaults(),
+      locations: other,
+    });
+    act(() => {
+      window.location.hash = `#data=${encoded ?? ""}`;
+    });
+
+    expect(await screen.findByText("Opened the link.")).toBeInTheDocument();
+    expect(editors()[0]).toHaveValue(other);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(editors()[0]).toHaveValue(LOCATIONS);
+  });
+
+  it("recommends a file for a plan that makes a long link", async () => {
+    const { user, editors, fillData } = setup();
+    const noise = Array.from({ length: 900 }, (_, id) => ({
+      id,
+      x: Math.sin(id) * 1000,
+      y: Math.cos(id * 7) * 1000,
+    }));
+    await fillData(JSON.stringify(noise));
+
+    expect(
+      await screen.findByText(/long link, which chat and mail programs/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Download the plan" }),
+    ).toBeInTheDocument();
+
+    await user.clear(editors()[0]);
+    await waitFor(() => {
+      expect(screen.queryByText(/long link/)).not.toBeInTheDocument();
+    });
+  });
+
+  it("says that a plan was too large for its address", async () => {
+    window.history.replaceState(null, "", "/?name=Big#too-large");
+    setup();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This plan was too large for the address of the page",
+    );
+    expect(screen.getByLabelText("Scenario name")).toHaveValue("Big");
+  });
+
   it("writes changed fields and the editors to the URL", async () => {
     const { user, fillData } = setup();
     await user.type(screen.getByLabelText("Scenario name"), "Shared run");

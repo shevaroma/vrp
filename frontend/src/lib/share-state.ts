@@ -212,6 +212,44 @@ export const encodeEditors = async (
   );
 };
 
+/** Stands in the hash for editors that are too long for it. */
+const LEFT_OUT_HASH = "#too-large";
+
+// Chat and mail programs cut off long links; browsers stop at a million or more.
+const LONG_LINK = 8_000;
+const LONGEST_LINK = 1_000_000;
+
+/** Whether a link holds the plan, and whether it is likely to arrive whole. */
+export type LinkSize = "short" | "long" | "too long";
+
+/** The part of a link that holds the editors. */
+export const buildHash = async (
+  editors: BuilderEditors,
+): Promise<{ hash: string; size: LinkSize }> => {
+  const encoded = await encodeEditors(editors);
+  if (!encoded) {
+    return { hash: "", size: "short" };
+  }
+  if (encoded.length > LONGEST_LINK) {
+    return { hash: LEFT_OUT_HASH, size: "too long" };
+  }
+  return {
+    hash: `#${EDITORS_HASH_KEY}=${encoded}`,
+    size: encoded.length > LONG_LINK ? "long" : "short",
+  };
+};
+
+/** The encoded editors in a link, null without any. Throws if the link was cut off there. */
+export const readHash = (
+  hash: string,
+): { encoded: string | null; isLeftOut: boolean } => {
+  const encoded = new URLSearchParams(hash.slice(1)).get(EDITORS_HASH_KEY);
+  if (!encoded && hash.length > 1 && `#${EDITORS_HASH_KEY}=`.startsWith(hash)) {
+    throw new Error("The link ends before its data.");
+  }
+  return { encoded, isLeftOut: hash === LEFT_OUT_HASH };
+};
+
 /** Inverse of encodeEditors; ignores unknown keys. Throws on corrupt input. */
 export const decodeEditors = async (
   encoded: string,
@@ -230,6 +268,9 @@ export const decodeEditors = async (
     if (typeof value === "string") {
       result[key] = value;
     }
+  }
+  if (Object.keys(result).length === 0) {
+    throw new Error("The link has no data for the editors.");
   }
   return result;
 };
