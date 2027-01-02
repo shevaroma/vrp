@@ -38,6 +38,7 @@ const SUCCESS: SolveSuccess = {
       distance: 34,
       arrival_times: [0, 10, 20, 34],
       breaks: [],
+      limits: [],
     },
     {
       vehicle_id: 8,
@@ -46,6 +47,7 @@ const SUCCESS: SolveSuccess = {
       location_ids: [100, 100],
       distance: 0,
       breaks: [],
+      limits: [],
     },
   ],
   dropped_location_ids: [2],

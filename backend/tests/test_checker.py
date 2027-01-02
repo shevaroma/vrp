@@ -9,7 +9,7 @@ import pytest
 
 from app.models import RoutingConfig
 
-from .checker import violations
+from .checker import violations, wrong_explanations
 from .conftest import line_locations, solve
 
 if TYPE_CHECKING:
@@ -235,6 +235,45 @@ BREAKAGES: list[tuple[str, Callable[[Data, Data], None]]] = [
 ]
 
 
+def cost(_cfg: Data, result: Data) -> None:
+    result["costs"][0]["cost"] += 1
+
+
+def cost_left_out(_cfg: Data, result: Data) -> None:
+    result["costs"].pop()
+
+
+def no_costs(_cfg: Data, result: Data) -> None:
+    result["costs"] = None
+
+
+def time_use(_cfg: Data, result: Data) -> None:
+    result["routes"][0]["time_use"]["waiting"] += 1
+
+
+def late(_cfg: Data, result: Data) -> None:
+    result["routes"][0]["late"] = 1
+
+
+def limit(_cfg: Data, result: Data) -> None:
+    result["routes"][0]["limits"][0]["used"] += 1
+
+
+def limit_left_out(_cfg: Data, result: Data) -> None:
+    result["routes"][0]["limits"].pop()
+
+
+WRONG_EXPLANATIONS: list[tuple[str, Callable[[Data, Data], None]]] = [
+    ("costs", cost),
+    ("costs", cost_left_out),
+    ("costs", no_costs),
+    ("time use", time_use),
+    ("lateness", late),
+    ("limits", limit),
+    ("limits", limit_left_out),
+]
+
+
 @pytest.fixture(scope="module")
 def solved() -> tuple[Data, Data]:
     result = solve(CONFIG)  # also checks that the unbroken solution passes
@@ -272,3 +311,19 @@ def test_checker_catches_a_broken_solution(
     found = violations(cfg, result)
 
     assert any(message.startswith(kind) for message in found), found
+
+
+@pytest.mark.parametrize(
+    ("kind", "breaks"),
+    WRONG_EXPLANATIONS,
+    ids=[breaks.__name__ for _, breaks in WRONG_EXPLANATIONS],
+)
+def test_checker_catches_a_wrong_explanation(
+    solved: tuple[Data, Data], kind: str, breaks: Callable[[Data, Data], None]
+) -> None:
+    cfg, result = copy.deepcopy(solved)
+    breaks(cfg, result)
+
+    assert violations(cfg, result) == []
+    [message] = wrong_explanations(cfg, result)
+    assert message.startswith(kind)

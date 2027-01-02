@@ -761,6 +761,25 @@ class RouteBreak(BaseModel):
     duration: int
 
 
+class TimeUse(BaseModel):
+    """How a vehicle spends its route time; the parts add up to it."""
+
+    driving: int
+    service: int = Field(description="Service time at the stops.")
+    loading: int = Field(description="Loading at the start and unloading at the end.")
+    breaks: int
+    waiting: int
+
+
+class RouteLimit(BaseModel):
+    name: Literal["capacity", "resource", "max_route_distance", "max_route_time"]
+    used: int = Field(
+        description="The most on board or in use at once, or the route's distance or time, "
+        "in solver units."
+    )
+    limit: int | None = Field(description="Null when this vehicle has no limit.")
+
+
 class Route(BaseModel):
     vehicle_id: int = Field(description="The vehicle's `id`.")
     vehicle_index: int = Field(description="The vehicle's position in `vehicles`.")
@@ -778,6 +797,16 @@ class Route(BaseModel):
         default=None,
         description="Route time past `overtime.after`; present when the vehicle has it.",
     )
+    time_use: TimeUse | None = Field(
+        default=None, description="Present for a used vehicle when times are modeled."
+    )
+    late: int | None = Field(
+        default=None,
+        description="Total lateness at the stops; present when it has a price.",
+    )
+    limits: list[RouteLimit] = Field(
+        default=[], description="How close a used vehicle gets to each limit that is on."
+    )
     path: list[list[tuple[float, float]]] | None = Field(
         default=None,
         description="The way along the roads: for each leg, its [longitude, latitude] points. "
@@ -785,10 +814,36 @@ class Route(BaseModel):
     )
 
 
+class CostPart(BaseModel):
+    """What one goal, or the penalties or overtime, adds to the objective."""
+
+    name: Literal[
+        "distance",
+        "vehicles_used",
+        "fixed_costs",
+        "total_time",
+        "overtime",
+        "tardiness",
+        "resource_usage",
+        "minimize_max_route",
+        "penalties",
+    ]
+    measure: Literal["distance", "time", "vehicles", "stops", "cost", "units"] = Field(
+        description="What `amount` counts. `minimize_max_route` is a time or a distance."
+    )
+    amount: float = Field(description="For example the total distance or the late minutes.")
+    cost: float = Field(description="In the units of `objective`.")
+
+
 class SolveSuccess(BaseModel):
     status: Literal["success"]
     objective: int = Field(
         description="Total cost in solver units, without the penalty `allow_partial_solution` uses."
+    )
+    costs: list[CostPart] | None = Field(
+        default=None,
+        description="What `objective` consists of, before rounding. "
+        "Null if the parts wouldn't add up to it.",
     )
     total_distance: int
     routes: list[Route] = Field(description="One route per vehicle, in `vehicles` order.")

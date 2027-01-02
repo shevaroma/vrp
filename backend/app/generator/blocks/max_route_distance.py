@@ -14,5 +14,7 @@ for vehicle_id, vehicle in enumerate(vehicles):
         longest = math.floor(min(float(limit) * distance_scale, distance_horizon) + 1e-6)
         idle_span = dist_matrix[starts[vehicle_id]][ends[vehicle_id]]
         limit_span(distance_dimension, vehicle_id, longest, idle_span)
+        shown = min(float(limit) * distance_scale, 2**53) + 1e-6
+        route_limits[vehicle_id]["max_route_distance"] = math.floor(shown)
 """,
 )

@@ -22,6 +22,7 @@ from .blocks import (
     time_windows,
 )
 from .data_check import SOURCE as DATA_FUNCTIONS, field_rules, rules_source
+from .report import SOURCE as REPORT_FUNCTIONS
 from .road_tables import SOURCE as ROAD_FUNCTIONS
 from .settings_check import SOURCE as SETTINGS_FUNCTIONS, used_settings
 
@@ -94,6 +95,7 @@ def build_script(cfg: RoutingConfig, filename: str = "generated_vrp.py") -> str:
         "__DATA_FUNCTIONS__": DATA_FUNCTIONS,
         "__SETTINGS_FUNCTIONS__": SETTINGS_FUNCTIONS,
         "__ROAD_FUNCTIONS__": ROAD_FUNCTIONS,
+        "__REPORT_FUNCTIONS__": REPORT_FUNCTIONS,
     }
     # A single pass, so placeholders inside the description stay as text.
     script = re.sub("|".join(parts), lambda match: parts[match[0]], BASE_TEMPLATE)

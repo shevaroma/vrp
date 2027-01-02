@@ -22,6 +22,35 @@ export const zConstraints = z.strictObject({
 });
 
 /**
+ * CostPart
+ *
+ * What one goal, or the penalties or overtime, adds to the objective.
+ */
+export const zCostPart = z.object({
+    name: z.enum([
+        'distance',
+        'vehicles_used',
+        'fixed_costs',
+        'total_time',
+        'overtime',
+        'tardiness',
+        'resource_usage',
+        'minimize_max_route',
+        'penalties'
+    ]),
+    measure: z.enum([
+        'distance',
+        'time',
+        'vehicles',
+        'stops',
+        'cost',
+        'units'
+    ]),
+    amount: z.number(),
+    cost: z.number()
+});
+
+/**
  * DistanceMetric
  */
 export const zDistanceMetric = z.enum([
@@ -169,18 +198,17 @@ export const zRouteBreak = z.object({
 });
 
 /**
- * Route
+ * RouteLimit
  */
-export const zRoute = z.object({
-    vehicle_id: z.int(),
-    vehicle_index: z.int(),
-    used: z.boolean(),
-    location_ids: z.array(z.int()),
-    distance: z.int(),
-    arrival_times: z.array(z.int()).nullish(),
-    breaks: z.array(zRouteBreak).optional().default([]),
-    overtime: z.int().nullish(),
-    path: z.array(z.array(z.tuple([z.number(), z.number()]))).nullish()
+export const zRouteLimit = z.object({
+    name: z.enum([
+        'capacity',
+        'resource',
+        'max_route_distance',
+        'max_route_time'
+    ]),
+    used: z.int(),
+    limit: z.int().nullable()
 });
 
 /**
@@ -202,18 +230,6 @@ export const zSolveNoSolution = z.object({
 });
 
 /**
- * SolveSuccess
- */
-export const zSolveSuccess = z.object({
-    status: z.literal('success'),
-    objective: z.int(),
-    total_distance: z.int(),
-    routes: z.array(zRoute),
-    dropped_location_ids: z.array(z.int()),
-    warnings: z.array(z.string()).optional().default([])
-});
-
-/**
  * SolverOptions
  */
 export const zSolverOptions = z.strictObject({
@@ -231,6 +247,50 @@ export const zTimeUnit = z.enum([
     'minutes',
     'hours'
 ]);
+
+/**
+ * TimeUse
+ *
+ * How a vehicle spends its route time; the parts add up to it.
+ */
+export const zTimeUse = z.object({
+    driving: z.int(),
+    service: z.int(),
+    loading: z.int(),
+    breaks: z.int(),
+    waiting: z.int()
+});
+
+/**
+ * Route
+ */
+export const zRoute = z.object({
+    vehicle_id: z.int(),
+    vehicle_index: z.int(),
+    used: z.boolean(),
+    location_ids: z.array(z.int()),
+    distance: z.int(),
+    arrival_times: z.array(z.int()).nullish(),
+    breaks: z.array(zRouteBreak).optional().default([]),
+    overtime: z.int().nullish(),
+    time_use: zTimeUse.nullish(),
+    late: z.int().nullish(),
+    limits: z.array(zRouteLimit).optional().default([]),
+    path: z.array(z.array(z.tuple([z.number(), z.number()]))).nullish()
+});
+
+/**
+ * SolveSuccess
+ */
+export const zSolveSuccess = z.object({
+    status: z.literal('success'),
+    objective: z.int(),
+    costs: z.array(zCostPart).nullish(),
+    total_distance: z.int(),
+    routes: z.array(zRoute),
+    dropped_location_ids: z.array(z.int()),
+    warnings: z.array(z.string()).optional().default([])
+});
 
 /**
  * TravelBy

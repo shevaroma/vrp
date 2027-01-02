@@ -18,13 +18,19 @@ Data = dict[str, Any]
 def assert_feasible(cfg: Data, result: Data) -> None:
     if result["status"] != "success":
         return
-    found = violations(RoutingConfig.model_validate(cfg).model_dump(mode="json"), result)
+    full_cfg = RoutingConfig.model_validate(cfg).model_dump(mode="json")
+    found = violations(full_cfg, result) + wrong_explanations(full_cfg, result)
     assert not found, "\n".join(found)
 
 
 def violations(cfg: Data, result: Data) -> list[str]:
     """How `result` breaks `cfg`, which must be validated and dumped with its defaults."""
     return _Check(cfg, result).run()
+
+
+def wrong_explanations(cfg: Data, result: Data) -> list[str]:
+    """Where the time use, the limits or the costs of `result` don't match its routes."""
+    return _Check(cfg, result).explanations()
 
 
 def distance_matrix(cfg: Data) -> tuple[list[list[int]], float]:
@@ -433,35 +439,123 @@ class _Check:
         times = route.get("arrival_times")
         return times[-1] - times[0] if times else route["distance"]
 
+    def costs(self) -> dict[str, tuple[float, float]]:
+        """What each goal counts, and its cost after `distance_scale`."""
+        weights, timed = self.weights, self.has_time_dimension()
+        used = [k for k, route in enumerate(self.routes) if route["used"]]
+        fixed = sum(self.vehicles[k]["fixed_cost"] or 0 for k in used)
+        overtimes = [(self.overtime(k), v["overtime"]) for k, v in enumerate(self.vehicles)]
+        late = sum(map(self.late, used))
+        longest = max(map(self.route_length, self.routes))
+        skipped = [self.penalties[node] for node in self.dropped if node in self.penalties]
+        amounts = {
+            "vehicles_used": len(used),
+            "fixed_costs": fixed,
+            "total_time": sum(self.route_length(self.routes[k]) for k in used) if timed else 0,
+            "tardiness": late,
+            "resource_usage": sum(self.resources_left(k) for k in used),
+            "minimize_max_route": longest,
+        }
+        found = {
+            name: (amount, amount * weights[name] * self.scale)
+            for name, amount in amounts.items()
+            if weights.get(name)
+        }
+        if weights.get("distance") or not any(weights.values()):
+            total = self.result["total_distance"]
+            found["distance"] = (total, total * (weights.get("distance") or 1))
+        if found.get("minimize_max_route") and not timed:  # distances are scaled already
+            found["minimize_max_route"] = (longest, longest * weights["minimize_max_route"])
+        if any(rule for _, rule in overtimes):
+            paid = sum(time * rule["cost"] for time, rule in overtimes if rule)
+            found["overtime"] = (sum(time for time, _ in overtimes), paid * self.scale)
+        if self.penalties:
+            found["penalties"] = (len(skipped), sum(skipped) * self.scale)
+        return found
+
+    def late(self, k: int) -> int:
+        nodes, times = self.routes[k]["nodes"], self.routes[k].get("arrival_times") or []
+        windows = [self.locations[node]["time_window"] for node in nodes]
+        return sum(
+            max(0, at - window[1])
+            for at, window in zip(times, windows, strict=False)
+            if window and self.weights.get("tardiness")
+        )
+
+    def resources_left(self, k: int) -> int:
+        usage, left = (self.cfg["resources"] or {}).get("usage"), 0
+        for node in self.routes[k]["nodes"][:-1] if usage else []:
+            left = max(0, left + usage[node])
+        return left
+
     def check_objective(self) -> None:
-        """Recompute objectives made only of arc, vehicle, longest route and drop costs."""
-        if {name for name, weight in self.weights.items() if weight} - {
-            "distance",
-            "vehicles_used",
-            "fixed_costs",
-            "minimize_max_route",
-        }:
-            return
-        per_distance = (self.weights.get("distance") or 0) if any(self.weights.values()) else 1
-        per_vehicle = self.weights.get("vehicles_used", 0.0)
-        per_fixed_cost = self.weights.get("fixed_costs", 0.0)
-        # Everything but distance, which is scaled already.
-        cost = float(sum(self.penalties.get(node, 0) for node in self.dropped))
-        cost += sum(
-            self.overtime(k) * vehicle["overtime"]["cost"]
-            for k, vehicle in enumerate(self.vehicles)
-            if vehicle["overtime"]
-        )
-        for k, route in enumerate(self.routes):
-            if route["used"]:
-                cost += per_vehicle + per_fixed_cost * (self.vehicles[k]["fixed_cost"] or 0)
-        longest = self.weights.get("minimize_max_route", 0) * max(
-            map(self.route_length, self.routes)
-        )
-        if self.has_time_dimension():
-            cost += longest
-        cost = cost * self.scale + per_distance * self.result["total_distance"]
-        if not self.has_time_dimension():
-            cost += longest
+        cost = sum(cost for _, cost in self.costs().values())
         if abs(self.result["objective"] - cost) > 0.51:
             self.fail(f"objective: {self.result['objective']} reported, costs add up to {cost:g}")
+
+    def explanations(self) -> list[str]:
+        self.check_cost_parts()
+        for k, route in enumerate(self.routes):
+            if route["used"]:
+                self.check_time_use(k, route)
+                self.check_limits(k, route)
+        return self.found
+
+    def check_cost_parts(self) -> None:
+        expected = self.costs()
+        if self.result["costs"] is None:
+            self.fail("costs: missing")
+            return
+        reported = {part["name"]: part for part in self.result["costs"]}
+        if reported.keys() != expected.keys():
+            self.fail(f"costs: {sorted(reported)} reported, {sorted(expected)} count")
+            return
+        for name, (amount, cost) in expected.items():
+            part = reported[name]
+            if abs(part["amount"] - amount) > 1e-6 or abs(part["cost"] - cost) > 0.01:
+                self.fail(f"costs: {part} reported, {name} is {amount:g} and costs {cost:g}")
+
+    def check_time_use(self, k: int, route: Data) -> None:
+        if not (times := route.get("arrival_times")):
+            return
+        nodes, use = route["nodes"], route["time_use"]
+        travel = travel_time(self.cfg, self.vehicles[k])
+        first, last = self.locations[nodes[0]], self.locations[nodes[-1]]
+        expected = {
+            "driving": sum(travel(a, b) for a, b in pairwise(nodes)),
+            "service": sum(self.locations[node]["service_time"] or 0 for node in nodes[:-1]),
+            "loading": (first["loading_time"] or 0) + (last["unloading_time"] or 0),
+            "breaks": sum(item["duration"] for item in route.get("breaks") or []),
+        }
+        expected["waiting"] = times[-1] - times[0] - sum(expected.values())
+        if use != expected or expected["waiting"] < 0:
+            self.fail(f"time use: vehicle {k} reports {use}, its route has {expected}")
+        if (route.get("late") or 0) != self.late(k):
+            self.fail(f"lateness: vehicle {k} reports {route.get('late')}, not {self.late(k)}")
+
+    def check_limits(self, k: int, route: Data) -> None:
+        vehicle, expected = self.vehicles[k], {}
+        if self.limits["capacity"]:
+            change = (
+                self.pair_loads() if self.pairs else [loc["demand"] or 0 for loc in self.locations]
+            )
+            stops = route["nodes"][1:-1]
+            on_board = [sum(change[node] for node in stops[:end]) for end in range(len(stops) + 1)]
+            expected["capacity"] = (max(on_board), vehicle["capacity"])
+        if resources := self.cfg["resources"]:
+            held = peak = 0
+            for node in route["nodes"][:-1]:
+                held = max(0, held + resources["usage"][node])
+                peak = max(peak, held)
+            expected["resource"] = (peak, resources["capacities"][k])
+        own = vehicle["max_route_distance"]
+        if limit := self.limits["max_route_distance"] if own is None else own:
+            expected["max_route_distance"] = (
+                route["distance"],
+                min(math.floor(limit * self.scale + 1e-6), 2**53),  # longer than any route
+            )
+        if limit := self.route_time_limit(vehicle):
+            expected["max_route_time"] = (self.route_length(route), limit)
+        reported = {item["name"]: (item["used"], item["limit"]) for item in route["limits"]}
+        if reported != expected:
+            self.fail(f"limits: vehicle {k} reports {reported}, its route has {expected}")

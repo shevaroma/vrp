@@ -156,6 +156,7 @@ describe("routeColors", () => {
       location_ids: [0, 0],
       distance: 0,
       breaks: [],
+      limits: [],
     });
 
     const colors = routeColors([

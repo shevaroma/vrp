@@ -257,6 +257,57 @@
         "type": "object",
         "title": "Constraints"
       },
+      "CostPart": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "distance",
+              "vehicles_used",
+              "fixed_costs",
+              "total_time",
+              "overtime",
+              "tardiness",
+              "resource_usage",
+              "minimize_max_route",
+              "penalties"
+            ],
+            "title": "Name"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "distance",
+              "time",
+              "vehicles",
+              "stops",
+              "cost",
+              "units"
+            ],
+            "title": "Measure",
+            "description": "What `amount` counts. `minimize_max_route` is a time or a distance."
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount",
+            "description": "For example the total distance or the late minutes."
+          },
+          "cost": {
+            "type": "number",
+            "title": "Cost",
+            "description": "In the units of `objective`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "measure",
+          "amount",
+          "cost"
+        ],
+        "title": "CostPart",
+        "description": "What one goal, or the penalties or overtime, adds to the objective."
+      },
       "DistanceMetric": {
         "type": "string",
         "enum": [
@@ -803,6 +854,38 @@
             "title": "Overtime",
             "description": "Route time past `overtime.after`; present when the vehicle has it."
           },
+          "time_use": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeUse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present for a used vehicle when times are modeled."
+          },
+          "late": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late",
+            "description": "Total lateness at the stops; present when it has a price."
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/RouteLimit"
+            },
+            "type": "array",
+            "title": "Limits",
+            "description": "How close a used vehicle gets to each limit that is on.",
+            "default": []
+          },
           "path": {
             "anyOf": [
               {
@@ -859,6 +942,44 @@
           "duration"
         ],
         "title": "RouteBreak"
+      },
+      "RouteLimit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "capacity",
+              "resource",
+              "max_route_distance",
+              "max_route_time"
+            ],
+            "title": "Name"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used",
+            "description": "The most on board or in use at once, or the route's distance or time, in solver units."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit",
+            "description": "Null when this vehicle has no limit."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "used",
+          "limit"
+        ],
+        "title": "RouteLimit"
       },
       "RoutingConfig": {
         "properties": {
@@ -1153,6 +1274,21 @@
             "title": "Objective",
             "description": "Total cost in solver units, without the penalty `allow_partial_solution` uses."
           },
+          "costs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CostPart"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costs",
+            "description": "What `objective` consists of, before rounding. Null if the parts wouldn't add up to it."
+          },
           "total_distance": {
             "type": "integer",
             "title": "Total Distance"
@@ -1230,6 +1366,42 @@
           "hours"
         ],
         "title": "TimeUnit"
+      },
+      "TimeUse": {
+        "properties": {
+          "driving": {
+            "type": "integer",
+            "title": "Driving"
+          },
+          "service": {
+            "type": "integer",
+            "title": "Service",
+            "description": "Service time at the stops."
+          },
+          "loading": {
+            "type": "integer",
+            "title": "Loading",
+            "description": "Loading at the start and unloading at the end."
+          },
+          "breaks": {
+            "type": "integer",
+            "title": "Breaks"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          }
+        },
+        "type": "object",
+        "required": [
+          "driving",
+          "service",
+          "loading",
+          "breaks",
+          "waiting"
+        ],
+        "title": "TimeUse",
+        "description": "How a vehicle spends its route time; the parts add up to it."
       },
       "TravelBy": {
         "type": "string",

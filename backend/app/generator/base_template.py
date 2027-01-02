@@ -11,8 +11,9 @@ import urllib.error
 import urllib.request
 from array import array
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from ortools.util import optional_boolean_pb2
@@ -56,6 +57,9 @@ __DATA_FUNCTIONS__
 __SETTINGS_FUNCTIONS__
 
 __ROAD_FUNCTIONS__
+
+
+__REPORT_FUNCTIONS__
 
 
 def solve_from_data(data: dict[str, Any]) -> dict[str, Any]:
@@ -323,6 +327,13 @@ def _solve(
     default_penalties: dict[int, int] = {}  # the ones allow_partial_solution adds
     refill_savings: dict[int, int] = {}  # stop with negative usage -> resource cost it saves
     warnings: list[str] = []
+    changes: dict[str, list[int]] = {}  # "capacity" or "resource" -> what each location adds
+    route_limits: list[dict[str, int | None]] = [{} for _ in vehicles]  # for the result
+
+    def register_limit(name: str, added: list[int], limits: list[int | None]) -> None:
+        changes[name] = added
+        for own, limit in zip(route_limits, limits):
+            own[name] = limit
 
     def check_travel_times() -> None:
         has_speeds = data.get("speed") or all(v.get("speed") for v in vehicles)
@@ -578,51 +589,60 @@ __BLOCKS__
     for improve in improve_times:
         solution = improve(solution, read_routes)
     time_dimension = routing.GetDimensionOrDie("Time") if has_dimension("Time") else None
-    total_distance = instant_trips = 0
+    tables = Tables(
+        dist_matrix,
+        travel_time,
+        service_times,
+        loading_times,
+        unloading_times,
+        [(loc.get("time_window") or [0, None])[1] for loc in locations]
+        if weight("tardiness")
+        else None,
+        changes,
+    )
+    instant_trips = distance_cost = resource_used = 0
     routes: list[dict[str, Any]] = []
-    for vehicle_id in range(num_vehicles):
+    for vehicle_id, vehicle in enumerate(vehicles):
         index = routing.Start(vehicle_id)
         nodes: list[int] = []
-        arrival_times: list[int] = []
+        times: list[int] = []
         while True:
             nodes.append(manager.IndexToNode(index))
             if time_dimension is not None:
-                arrival_times.append(solution.Min(time_dimension.CumulVar(index)))
+                times.append(solution.Min(time_dimension.CumulVar(index)))
             if routing.IsEnd(index):
                 break
             index = solution.Value(routing.NextVar(index))
 
-        used = routing.IsVehicleUsed(solution, vehicle_id)
-        route_distance = (
-            sum(dist_matrix[a][b] for a, b in zip(nodes, nodes[1:])) if used else 0
-        )
-        total_distance += route_distance
-        if used and time_dimension is not None and (time_matrix is None or metric == "roads"):
-            instant_trips += sum(
-                lengths[a][b] > 0 and travel_time(a, b, vehicle_speeds[vehicle_id]) == 0
-                for a, b in zip(nodes, nodes[1:])
-            )
         route: dict[str, Any] = {
-            "vehicle_id": vehicles[vehicle_id].get("id", vehicle_id),
+            "vehicle_id": vehicle["id"],
             "vehicle_index": vehicle_id,
-            "used": used,
+            "used": routing.IsVehicleUsed(solution, vehicle_id),
             "location_ids": [locations[node]["id"] for node in nodes],
-            "distance": route_distance,
+            "distance": 0,
         }
-        if arrival_times:
-            route["arrival_times"] = arrival_times
-        if used and break_intervals[vehicle_id]:
-            taken = [
-                {"start": solution.StartValue(item), "duration": solution.DurationValue(item)}
-                for item in break_intervals[vehicle_id]
-                if solution.PerformedValue(item)
-                and arrival_times[0] <= solution.StartValue(item) < arrival_times[-1]
-            ]
-            route["breaks"] = sorted(taken, key=lambda item: item["start"])
-        if overtime := vehicles[vehicle_id].get("overtime"):
-            route_time = arrival_times[-1] - arrival_times[0] if used else 0
-            route["overtime"] = max(0, route_time - overtime["after"])
         routes.append(route)
+        if not route["used"]:
+            route |= {"arrival_times": times} if times else {}
+            route |= {"overtime": 0} if vehicle.get("overtime") else {}
+            continue
+
+        taken = [
+            {"start": solution.StartValue(item), "duration": solution.DurationValue(item)}
+            for item in break_intervals[vehicle_id]
+            if solution.PerformedValue(item) and times[0] <= solution.StartValue(item) < times[-1]
+        ]
+        breaks = sorted(taken, key=lambda item: item["start"]) if break_intervals[vehicle_id] else None
+        limits, speed = route_limits[vehicle_id], vehicle_speeds[vehicle_id]
+        route |= route_report(vehicle, nodes, times, breaks, limits, tables, speed)
+        legs = list(pairwise(nodes))
+        distance_cost += sum(round(dist_matrix[a][b] * cost_per_distance) for a, b in legs)
+        if "resource" in changes:
+            resource_used += levels([changes["resource"][node] for node in nodes[:-1]])[1]
+        if times and (time_matrix is None or metric == "roads"):
+            instant_trips += sum(
+                lengths[a][b] > 0 and travel_time(a, b, speed) == 0 for a, b in legs
+            )
 
     dropped_nodes = [
         manager.IndexToNode(index)
@@ -652,10 +672,17 @@ __BLOCKS__
     # Leave out costs that exist only inside the solver.
     objective = solution.ObjectiveValue() - sum(refill_savings.values())
     objective -= sum(default_penalties.get(node, 0) for node in dropped_nodes)
+    skipped = [drop_penalties[node] for node in dropped_nodes if node not in default_penalties]
+
+    def units(value: float) -> int:
+        return round(value * distance_scale * cost_precision)
+
+    parts = cost_parts(data, routes, skipped, resource_used, distance_cost, units, cost_precision)
     return {
         "status": "success",
         "objective": round(objective / cost_precision),
-        "total_distance": total_distance,
+        "costs": reconciled(parts, objective, cost_precision),
+        "total_distance": sum(route["distance"] for route in routes),
         "routes": routes,
         "dropped_location_ids": dropped_location_ids,
         "warnings": warnings,

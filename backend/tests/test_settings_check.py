@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import itertools
+import random
 import re
+from collections import Counter
 from typing import Any
 
 import pytest
+
+from app.generator.report import levels
+from app.generator.settings_check import setting_warnings
 
 from .conftest import line_locations, solve
 
@@ -161,3 +167,30 @@ def test_refills_make_the_resource_cost_depend_on_the_order() -> None:
 def test_resource_cost_is_constant_without_refills() -> None:
     [warning] = solve(with_usage([0, 4, 6]))["warnings"]
     assert CONSTANT_COST in warning
+
+
+def resource_costs(cfg: dict[str, Any]) -> set[int]:
+    """What the vehicles can have in use at the end, over every way to serve the stops."""
+    usage, vehicles = cfg["resources"]["usage"], len(cfg["vehicles"])
+    found = set()
+    for order in itertools.permutations(range(1, len(usage))):
+        for cuts in itertools.combinations_with_replacement(range(len(order) + 1), vehicles - 1):
+            edges = [0, *cuts, len(order)]
+            routes = [order[a:b] for a, b in itertools.pairwise(edges)]
+            found.add(sum(levels([usage[i] for i in (0, *route)])[1] for route in routes if route))
+    return found
+
+
+def test_resource_warning_is_right_for_every_plan() -> None:
+    rnd = random.Random(1)
+    seen = Counter()
+    for _ in range(300):
+        usage = [rnd.choice([0, 0, 3, -3])] + [rnd.choice([0, 2, 5, -4]) for _ in range(3)]
+        vehicles = [{"id": i} for i in range(rnd.randint(1, 2))]
+        cfg = with_usage(usage, vehicles=vehicles)
+        warned = any(CONSTANT_COST in warning for warning in setting_warnings(cfg))
+        constant = len(resource_costs(cfg)) == 1
+        assert constant or not warned, usage
+        seen[warned, constant] += 1
+    assert seen[True, True] > 20
+    assert seen[False, False] > 20

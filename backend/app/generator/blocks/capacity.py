@@ -17,6 +17,7 @@ for node, load in enumerate(loads):
         loads[node] = 0  # demand at start/end nodes doesn't count
     elif pairs and load and node not in paired_nodes:
         raise ValueError(f"{_label(node)} has a `demand`, but is not in a pickup/delivery pair.")
+register_limit("capacity", loads, [vehicle.get("capacity") for vehicle in vehicles])
 unlimited = sum(load for load in loads if load > 0)
 routing.AddDimensionWithVehicleCapacity(
     register_node_transit(loads),

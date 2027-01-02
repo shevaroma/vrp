@@ -11,6 +11,7 @@ resource_usage = [
 ]
 resource_capacities = resource_cfg["capacities"]
 resource_name = resource_cfg.get("name") or "Resource"
+register_limit("resource", resource_usage, resource_capacities)
 
 resource_index = register_node_transit(resource_usage)
 resource_indices = [resource_index] * num_vehicles
