@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Download, LoaderCircle, Play, RefreshCcw } from "lucide-react";
+import { Download, LoaderCircle, Play, RefreshCcw, Square } from "lucide-react";
 import { useState } from "react";
 import { useForm, type Resolver, type UseFormReturn } from "react-hook-form";
 
@@ -105,7 +105,7 @@ export default function BuilderPage() {
     form,
     editors,
   );
-  const { solve, isSolving, onSolve } = useSolve(editors);
+  const { solve, isSolving, onSolve, onStop } = useSolve(editors);
   const rejection = useConfigCheck(preview.json);
   const problems = rejection
     ? [locateRejection(rejection, editors, preview.values.distance_metric)]
@@ -378,17 +378,21 @@ export default function BuilderPage() {
                 <Button
                   type="button"
                   className="gap-2"
-                  disabled={isSolving || problem !== null}
-                  onClick={() => {
-                    void form.handleSubmit(onSolve)();
+                  disabled={!isSolving && problem !== null}
+                  onClick={({ detail }) => {
+                    if (!isSolving) {
+                      void form.handleSubmit(onSolve)();
+                    } else if (detail < 2) {
+                      onStop(); // not with the second half of a double-click
+                    }
                   }}
                 >
                   {isSolving ? (
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                    <Square className="h-4 w-4" />
                   ) : (
                     <Play className="h-4 w-4" />
                   )}
-                  Solve
+                  {isSolving ? "Stop" : "Solve"}
                 </Button>
               </div>
             </div>

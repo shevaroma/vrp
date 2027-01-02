@@ -32,7 +32,7 @@ const describeFailure = ({ reason, solver_status }: SolveNoSolution) => {
     return `No solution: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`;
   }
   return solver_status === TIMED_OUT
-    ? "No solution found in time: either the limits are too tight for any plan, or the search needs longer. Loosen the limits, allow partial solutions, or raise the search time (up to 60 s here, longer in a downloaded script)."
+    ? "No solution found in time: either the limits are too tight for any plan, or the search needs longer. Loosen the limits, allow partial solutions, or raise the search time."
     : "No solution: the plan is valid, but no routes can serve every stop within its limits. Loosen them, add vehicles, or allow partial solutions.";
 };
 

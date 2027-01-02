@@ -12,6 +12,7 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.models import MAX_TIME_LIMIT_SECONDS
 from app.routers import generate, solve
 from app.routers.service import MAX_REQUEST_BYTES
 
@@ -294,9 +295,13 @@ def test_solve_times_out_and_kills_the_solver(
     assert not solve._slots.locked()
 
 
+@pytest.mark.parametrize(
+    ("sign_of_life", "status"), [(20, solve.CLIENT_CLOSED_REQUEST), (0.05, 200)]
+)
 def test_solve_stops_when_the_client_disconnects(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, sign_of_life: float, status: int
 ) -> None:
+    monkeypatch.setattr(solve, "SIGN_OF_LIFE_SECONDS", sign_of_life)
     pid_file = tmp_path / "pid"
     hang = (
         f"import os, time\nopen({str(pid_file)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
@@ -309,7 +314,7 @@ def test_solve_stops_when_the_client_disconnects(
     async def receive() -> dict[str, Any]:
         if message := next(requests, None):
             return message
-        while not (pid_file.exists() and pid_file.read_text()):
+        while not (pid_file.exists() and pid_file.read_text() and (sent or status != 200)):
             await asyncio.sleep(0.02)
         return {"type": "http.disconnect"}
 
@@ -335,9 +340,54 @@ def test_solve_stops_when_the_client_disconnects(
     asyncio.run(app(scope, receive, send))
 
     assert time.perf_counter() - started < 5
-    assert sent[0]["status"] == solve.CLIENT_CLOSED_REQUEST
+    assert sent[0]["status"] == status
     with pytest.raises(ProcessLookupError):
         os.kill(int(pid_file.read_text()), 0)
+    assert not solve._slots.locked()
+
+
+@pytest.mark.parametrize("sign_of_life", [20, 0.05])
+def test_long_solve_sends_signs_of_life_before_the_same_result(
+    monkeypatch: pytest.MonkeyPatch, sign_of_life: float
+) -> None:
+    async def slow_run(*_args: object) -> dict[str, Any]:
+        await asyncio.sleep(0.3)
+        return {"status": "no_solution", "solver_status": 4}
+
+    monkeypatch.setattr(solve, "run_solver_script", slow_run)
+    monkeypatch.setattr(solve, "SIGN_OF_LIFE_SECONDS", sign_of_life)
+    response = client.post("/model/solve", json=payload())
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/json"
+    assert response.headers["x-operation-id"]
+    assert response.text.startswith("  ") == (sign_of_life < 1)
+    assert response.json() == {
+        "status": "no_solution",
+        "solver_status": 4,
+        "reason": None,
+        "warnings": [],
+    }
+
+
+def test_long_solve_reports_a_late_failure_in_the_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    failures: list[Exception] = [
+        solve.SolverTimeoutError(),
+        solve.RequestValidationError([{"type": "value_error", "loc": ("body",), "msg": "No."}]),
+    ]
+
+    async def failing_run(*_args: object) -> dict[str, Any]:
+        await asyncio.sleep(0.2)
+        raise failures.pop(0)
+
+    monkeypatch.setattr(solve, "run_solver_script", failing_run)
+    monkeypatch.setattr(solve, "SIGN_OF_LIFE_SECONDS", 0.05)
+    late = client.post("/model/solve", json=payload())
+    assert late.status_code == 200
+    assert late.json()["detail"]["id"] == late.headers["x-operation-id"]
+    assert "did not finish within" in late.json()["detail"]["error"]
+    invalid = client.post("/model/solve", json=payload())
+    assert invalid.json()["detail"]["errors"][0]["msg"] == "No."
     assert not solve._slots.locked()
 
 
@@ -428,6 +478,10 @@ def test_solve_location_cap_comes_from_the_environment(monkeypatch: pytest.Monke
     assert solve.SolveSettings.from_env().max_locations == 500
     monkeypatch.delenv("SOLVE_MAX_LOCATIONS")
     assert solve.SolveSettings.from_env().max_locations == 2_000
+
+
+def test_solve_searches_as_long_as_a_downloaded_script() -> None:
+    assert solve.SolveSettings().max_time_limit_seconds == MAX_TIME_LIMIT_SECONDS
 
 
 @pytest.mark.parametrize(("requested", "applied"), [(5, 5), (600, 60), (0, 60)])

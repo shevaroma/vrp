@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.routers import generate, solve, validate
-from app.routers.service import MAX_REQUEST_BYTES, OPERATION_ID_HEADER, new_id, sanitize_errors
+from app.routers.service import MAX_REQUEST_BYTES, OPERATION_ID_HEADER, new_id, validation_detail
 
 logger = logging.getLogger("vrp")
 logging.basicConfig(
@@ -112,11 +112,11 @@ async def operation_context(
 @app.exception_handler(RequestValidationError)
 def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     op_id = request.state.op_id
-    errors = sanitize_errors([dict(e) for e in exc.errors()])
-    logger.info("op=%s validation failed: %s", op_id, [e.get("msg") for e in errors])
+    detail = validation_detail(op_id, exc)
+    logger.info("op=%s validation failed: %s", op_id, [e.get("msg") for e in detail["errors"]])
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content={"detail": {"id": op_id, "errors": errors}},
+        content={"detail": detail},
     )
 
 

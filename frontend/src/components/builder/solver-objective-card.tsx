@@ -216,7 +216,7 @@ export function SolverObjectiveCard({
               name="solver_options.time_limit_seconds"
             />
             <p className="text-xs text-muted-foreground">
-              Solve uses at most 60; a downloaded script can go on longer.
+              At most 3600 (1 hour).
             </p>
           </div>
         </div>

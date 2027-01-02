@@ -1,19 +1,22 @@
 import asyncio
+import json
 import logging
 import os
 import time
-from collections.abc import Coroutine
+from collections.abc import AsyncIterator, Coroutine
 from dataclasses import dataclass
 from typing import Any, Self
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import StreamingResponse
 from pydantic import TypeAdapter, ValidationError
 
 from app import roads
 from app.generator.builder import build_script
 from app.generator.road_tables import RoadServerError
 from app.models import (
+    MAX_TIME_LIMIT_SECONDS,
     DistanceMetric,
     ErrorResponse,
     RoutingConfig,
@@ -21,12 +24,14 @@ from app.models import (
     SolveSuccess,
     sentence,
 )
+from app.routers.service import validation_detail
 from app.solver_process import SolverProcessError, SolverTimeoutError, run_solver_script
 
 logger = logging.getLogger("vrp")
 router = APIRouter()
 
 RETRY_AFTER_SECONDS = 5
+SIGN_OF_LIFE_SECONDS = 20  # Safari gives up after a minute without one
 CLIENT_CLOSED_REQUEST = 499  # nginx's code for a client that left; only the log shows it
 
 
@@ -41,7 +46,7 @@ def _env_int(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class SolveSettings:
-    max_time_limit_seconds: int = 60
+    max_time_limit_seconds: int = MAX_TIME_LIMIT_SECONDS
     timeout_grace_seconds: int = 10
     max_concurrency: int = 2
     max_locations: int = 2_000
@@ -108,8 +113,25 @@ async def _road_tables(config: dict[str, Any], op_id: str) -> dict[str, Any]:
         ]) from None
 
 
+async def _with_signs_of_life(work: asyncio.Task[SolveResult], op_id: str) -> AsyncIterator[bytes]:
+    """A space now and then until the result, which stays valid JSON."""
+    try:
+        while not (await asyncio.wait({work}, timeout=SIGN_OF_LIFE_SECONDS))[0]:
+            yield b" "
+        try:
+            yield _result_adapter.dump_json(work.result())
+        except HTTPException as exc:
+            yield json.dumps({"detail": exc.detail}).encode()
+        except RequestValidationError as exc:
+            yield json.dumps({"detail": validation_detail(op_id, exc)}).encode()
+    finally:
+        work.cancel()
+        await asyncio.wait({work})
+
+
 @router.post(
     "/solve",
+    response_model=SolveResult,
     responses={
         422: {
             "description": (
@@ -135,9 +157,25 @@ async def _road_tables(config: dict[str, Any], op_id: str) -> dict[str, Any]:
         },
     },
 )
-async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
-    """Run the generated solver in a child process, with a capped time limit and location count."""
+async def solve(cfg: RoutingConfig, request: Request) -> Any:
+    """Run the generated solver in a child process, with a capped time limit and location count.
+
+    After 20 seconds, the response starts with status 200 and spaces until the result is there.
+    If the solve fails after that, the body has the `detail` of an error response.
+    """
     op_id: str = request.state.op_id
+    work = asyncio.create_task(_solve(cfg, request, op_id))
+    try:
+        done, _ = await asyncio.wait({work}, timeout=SIGN_OF_LIFE_SECONDS)
+    except asyncio.CancelledError:
+        work.cancel()
+        raise
+    if done:
+        return work.result()
+    return StreamingResponse(_with_signs_of_life(work, op_id), media_type="application/json")
+
+
+async def _solve(cfg: RoutingConfig, request: Request, op_id: str) -> SolveResult:
     if len(cfg.locations) > settings.max_locations:
         raise RequestValidationError([
             {
@@ -153,7 +191,7 @@ async def solve(cfg: RoutingConfig, request: Request) -> SolveResult:
         raise _error(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             op_id,
-            "All solver slots are busy. Try again in a few seconds.",
+            "Too many searches are running at once. Stop one, or wait until it ends.",
             {"Retry-After": str(RETRY_AFTER_SECONDS)},
         )
 

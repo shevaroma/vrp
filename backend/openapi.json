@@ -41,7 +41,7 @@
           "solver"
         ],
         "summary": "Solve",
-        "description": "Run the generated solver in a child process, with a capped time limit and location count.",
+        "description": "Run the generated solver in a child process, with a capped time limit and location count.\n\nAfter 20 seconds, the response starts with status 200 and spaces until the result is there.\nIf the solve fails after that, the body has the `detail` of an error response.",
         "operationId": "solve_model_solve_post",
         "requestBody": {
           "content": {

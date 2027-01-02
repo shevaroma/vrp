@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import { zSolveResult } from "@/api/schemas";
 import { readError } from "@/lib/api-errors";
 import {
@@ -18,6 +20,7 @@ import type {
 export const useSolve = (editors: BuilderEditors) => {
   const solve = useBuilderStore((state) => state.solve);
   const setSolve = useBuilderStore((state) => state.setSolve);
+  const previous = useRef<SolveState>({ status: "idle" });
 
   const onSolve = async (values: BuilderFormValues) => {
     let payload;
@@ -28,9 +31,10 @@ export const useSolve = (editors: BuilderEditors) => {
       return;
     }
 
+    previous.current = solve.status === "done" ? solve : { status: "idle" };
     const pending: SolveState = { status: "loading" };
     setSolve(pending);
-    // A Reset (or a newer solve) replaces `pending`; cancel this request then.
+    // Stop, Reset or a newer solve replaces `pending`; cancel this request then.
     const isCurrent = () => useBuilderStore.getState().solve === pending;
     const { signal, unsubscribe } = abortWhenReplaced(isCurrent);
 
@@ -43,7 +47,12 @@ export const useSolve = (editors: BuilderEditors) => {
         body: JSON.stringify(payload),
         signal,
       });
-      body = await response.json().catch(() => null);
+      body = await response.json().catch((error: unknown) => {
+        if (error instanceof SyntaxError) {
+          return null;
+        }
+        throw error;
+      });
     } catch (error) {
       unsubscribe();
       if (isCurrent()) {
@@ -60,11 +69,13 @@ export const useSolve = (editors: BuilderEditors) => {
     }
 
     const operationId = response.headers.get("X-Operation-ID") ?? undefined;
-    if (!response.ok) {
+    // A long search answers 200 early, and can still fail after that.
+    const failure = readError(body);
+    if (!response.ok || failure !== null) {
       setSolve({
         status: "error",
         message:
-          readError(body) ??
+          failure ??
           `The request failed with status ${response.status.toString()}.`,
         operationId,
       });
@@ -89,5 +100,10 @@ export const useSolve = (editors: BuilderEditors) => {
     });
   };
 
-  return { solve, isSolving: solve.status === "loading", onSolve };
+  /** Cancels the search and shows the result from before it again. */
+  const onStop = () => {
+    setSolve(previous.current);
+  };
+
+  return { solve, isSolving: solve.status === "loading", onSolve, onStop };
 };
